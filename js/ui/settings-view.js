@@ -5,6 +5,7 @@ import * as Cloud from '../firebase/cloud-save.js';
 import { on } from '../core/events.js';
 import { $, action, ask, closeDialog, openDialog, refreshDialog, esc, more } from './dom.js';
 import { health } from './world-view.js';
+import { faults } from '../core/loop.js';
 import { HEROES } from '../data/hero-config.js';
 import { openIntro } from './intro-view.js';
 import * as Pf from '../platform/platform.js';
@@ -35,7 +36,7 @@ const sheet = () => `<h1>Réglages</h1>
   <div>${opt('sound', 'Sons')}${opt('shake', 'Secousses d\'écran')}${opt('floats', 'Nombres de dégâts')}${opt('tips', 'Conseils du guide')}</div>
   <div class="row"><button class="btn grow" data-act="prologueAgain">Revoir le prologue</button><button class="btn grow" data-act="tipsAgain">Revoir le tutoriel</button></div>
   ${installBlock()}
-  ${(() => { const h = health(); return h ? more('gpu', `<p>${esc(h.gpu)}</p><p>${h.fps} images par seconde, finesse ${5 - h.level} sur 5.</p>`, 'Affichage') : ''; })()}
+  ${(() => { const h = health(); return more('gpu', `${h ? `<p>${esc(h.gpu)}</p><p>${h.fps} images par seconde, finesse ${5 - h.level} sur 5.</p>` : '<p>3D éteinte</p>'}${faults.length ? `<p>${faults.map(esc).join('<br>')}</p>` : ''}`, 'Affichage'); })()}
   <section class="stack" style="gap:10px"><h2>Sauvegarde en ligne</h2>${cloudBlock()}</section>
   <section class="stack" style="gap:10px"><h2>Transférer la partie</h2>
     <div class="row wrap"><button class="btn grow" data-act="exportCopy">Copier la sauvegarde</button>${framed ? '' : '<button class="btn grow" data-act="exportFile">Télécharger en JSON</button>'}</div>

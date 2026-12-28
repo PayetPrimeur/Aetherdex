@@ -28,8 +28,10 @@ const bricks = () => Array.from({ length: 26 }, (_, i) => { const y = 24 + Math.
 
 /** Nappes de nuages au pied de chaque décor : la même brume partout. */
 const clouds = (tint) => [[610, 0.16, '#cfd4ff', 62, 0], [672, 0.2, tint, 70, 31], [736, 0.3, '#2b3264', 84, 12]].map(([y, o, c, r, d]) => `<g fill="${c}" opacity="${o}">${Array.from({ length: 8 }, (_, i) => `<circle cx="${i * 60 - 18 + d}" cy="${y + ((i * 37 + d) % 26)}" r="${r * (0.62 + ((i * 53 + d) % 40) / 100)}"/>`).join('')}<rect y="${y + 14}" width="390" height="300"/></g>`).join('');
+/** Décor peint de chaque lieu (images de Romain, dossier art/). */
+const PAINTED = { lanterne: 'lieux/chargement', cercle: 'lieux/sanctuaire', tente: 'fonds/lumiere', forge: 'fonds/feu', rune: 'fonds/ombre', arche: 'fonds/terre', mur: 'fonds/air', foret: 'intro/scene-5', ravine: 'fonds/terre' };
 export function backdrop(kind) {
-  return artUrl(`fonds/${kind}`) || once(`f${kind}`, () => {
+  return artUrl(PAINTED[kind] || `fonds/${kind}`) || once(`f${kind}`, () => {
     const s = SCENE[kind];
     return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="${s.sky[0]}"/><stop offset=".55" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient><linearGradient id="f" x2="0" y2="1"><stop stop-color="${s.floor[0]}"/><stop offset="1" stop-color="${s.floor[1]}"/></linearGradient><radialGradient id="g"><stop stop-color="${s.glow}" stop-opacity=".75"/><stop offset=".45" stop-color="${s.glow}" stop-opacity=".22"/><stop offset="1" stop-color="${s.glow}" stop-opacity="0"/></radialGradient><linearGradient id="r" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
       <rect width="390" height="780" fill="url(#s)"/><path d="M0 500Q195 470 390 500V780H0Z" fill="url(#f)"/>${s.extra()}<ellipse cx="195" cy="330" rx="260" ry="280" fill="url(#g)"/><ellipse cx="195" cy="556" rx="210" ry="62" fill="url(#g)"/><path d="M150 0h34l70 560H60ZM240 0h18l110 520h-90Z" fill="url(#r)" fill-opacity=".32"/>${clouds(s.glow)}

@@ -10,7 +10,7 @@ import * as I from '../systems/idle.js';
 import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
 import { $, action, elIco, esc, icon, openDialog, refreshNeeds, resIco, tok, tokens } from './dom.js';
-import { drawing, itemImg, runeImg } from './stage-art.js';
+import { artUrl, drawing, itemImg, runeImg } from './stage-art.js';
 import { HEROES } from '../data/hero-config.js';
 import { orb } from './collection-view.js';
 import './hero-view.js';
@@ -27,7 +27,7 @@ const chestSvg = `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60"
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="camp-s"><button class="chest" id="chest" data-act="chest">${chestSvg}</button>
+  view.innerHTML = `<div class="camp-s"><button class="chest" id="chest" data-act="chest">${artUrl('rendus/ncoffre') ? `<img src="${artUrl('rendus/ncoffre')}" alt="">` : chestSvg}</button>
       <div class="glean"><b id="chest-gold"></b><span class="chest-fill"><i id="chest-bar"></i></span><small id="chest-time"></small></div>
       <div class="row"><button class="btn line grow" data-act="quick" id="quick"></button><button class="btn main grow" data-act="chest">Ouvrir</button></div>
       <div class="boosts" id="ups"></div>

@@ -1,6 +1,7 @@
 // Le monde à l'écran : caméra, commandes tactiles et clavier, brume, lumière, interactions. Seul le héros s'y promène : l'équipe reste dans ses menus et ses combats.
 import { S, markDirty } from '../core/state.js';
 import { on } from '../core/events.js';
+import { fault, faults } from '../core/loop.js';
 import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
@@ -20,9 +21,9 @@ import * as Duel from './duel.js';
 import * as Alive from './alive.js';
 import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
-import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
+import { $, action, icon, more, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
-import { backdrop, drawing } from './stage-art.js';
+import { artUrl, backdrop, drawing } from './stage-art.js';
 import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
 import { EXTRAS } from '../data/zones-config.js';
@@ -152,7 +153,7 @@ function update(dt) {
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.x, p.y);
-  if (z !== lastZone) { lastZone = z; $('#quick-nav').hidden = z < 0; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
+  if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
 function reward(n, r) {
   sfx.ok(); haptic();
@@ -200,9 +201,10 @@ const REST = () => 82;
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
 const HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9"/></svg>';
+/** Toutes les activités du hameau, plus la forge des runes : on y accède d'où qu'on soit, sans bouger. */
 function quickNav() {
-  $('#quick-nav').innerHTML = `<button class="named" data-act="goHome"><span class="round home">${HOME}</span><small>Camp</small></button>`
-    + W.PLACES.filter((p) => ['collection', 'quetes'].includes(p.view)).map((p) => `<button class="named" data-act="go" data-to="${p.view}"><span class="round">${icon[p.view]}</span><small>${esc(p.name)}</small><span class="pip" hidden></span></button>`).join('');
+  const seen = new Set(), l = [...W.PLACES.map((p) => [p.view, p.name])].filter(([v]) => !seen.has(v) && seen.add(v));
+  $('#quick-nav').innerHTML = l.map(([v, name]) => `<button class="named" data-act="go" data-to="${v}" data-view="${v}"><span class="round">${icon[v] || HOME}</span><small>${esc(name)}</small><span class="pip" hidden></span></button>`).join('');
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
@@ -267,7 +269,16 @@ export const ready = () => waking.promise;
 export const health = () => three?.health();
 /** Prévient une fois si le navigateur dessine sans la carte graphique : c'est la cause des jeux saccadés sur un bon ordinateur. */
 export function checkGpu() { const h = three?.health(); if (!h?.software || document.querySelector('dialog[open]')) { if (h?.software) setTimeout(checkGpu, 8000); return; } openDialog(() => `<h1>Carte graphique éteinte</h1><p>Ton navigateur calcule l'image sans elle : le jeu sera lent et flou.</p><p><b>Chrome et Edge.</b> Réglages, Système, active « Accélération graphique », puis relance le navigateur.</p><p><b>Firefox.</b> Paramètres, Général, Performances, active l'accélération matérielle.</p><button class="btn main full" data-act="close">Compris</button>`); }
-async function wake3d() { try { const m = await import('../ui3d/world3d.js'); m.start($('#world3d')); m.size(VW, VH); three = m; waking.resolve(true); } catch (e) { waking.resolve(false); console.warn('3D indisponible', e); $('#world3d').remove(); } }
+/** Un canevas dont le contexte est perdu ou raté ne resservira pas : on en pose un neuf. */
+function freshCanvas() { const a = $('#world3d'), b = a.cloneNode(false); a.replaceWith(b); return b; }
+async function wake3d(tries = 2) {
+  try { await (await import('../ui3d/load.js')).load(); const m = await import('../ui3d/world3d.js'), c = $('#world3d'); m.start(c); m.size(VW, VH); three = m; waking.resolve(true);
+    // iOS reprend parfois la carte graphique quand l'app passe en arrière-plan : une page neuve repart de la sauvegarde
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fault('carte graphique reprise par le téléphone', '3D'); if (!sessionStorage.getItem('aetherdex-3d')) { sessionStorage.setItem('aetherdex-3d', '1'); location.reload(); } });
+  } catch (e) { fault(e, '3D'); if (tries && !three) { freshCanvas(); await new Promise((r) => setTimeout(r, 900)); return wake3d(tries - 1); } waking.resolve(false); $('#world3d').hidden = true;
+    setTimeout(() => openDialog(() => `<h1>Le monde 3D n'a pas démarré</h1><p>Ferme les autres onglets, puis recharge.</p><button class="btn main full" data-act="reload">Recharger</button>${more('faute', `<p>${esc(faults.join(' | '))}</p>`, 'Détails')}`), 1500); }
+}
+action('reload', () => location.reload());
 const STILL = new Set(['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore', 'voute']);
 /** Chaque lieu se tourne un peu vers le centre du camp. */
 const FACE = { cercle: 0.5, tente: -0.45, forge: 0.35, arche: 0.55, tableau: -0.4 };
@@ -285,7 +296,7 @@ function draw3d(dt) {
   for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.place('m' + l.id, l.x, l.y, 1.05);
   Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, mark, project: C.project });
   for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
-  for (const v of Villagers.tick(dt, p, three.health().level > 2 ? 4 : 8)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
+  for (const v of Villagers.tick(dt, p, three.health().level > 1 ? 4 : 6)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
@@ -299,7 +310,7 @@ function draw3d(dt) {
     else if (t.foe) { const us = t.foe.units, lead = us.find((u) => u.boss) || us[0]; [lead, ...us.filter((u) => u !== lead).slice(0, 2)].forEach((u, i) => { const look = foeLook(u.sp, !!u.boss); folk.push({ id: t.id + i, key: `${u.sp.id}${!!u.boss}`, look, x: t.x + [0, -66, 66][i], y: t.y - (i ? 26 : 0), face: near, tall: u.boss ? 1.55 : 1 }); }); if (far < 420) pin(t.x, t.y, lead.boss ? 190 : 124, '#ff9a85'); }
   }
   three.render(dt, cam, folk);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH);
+  Land.use(g, dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH);
   if (goal) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
   for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
   const row = items.map(([y, fn, x]) => ({ q: C.project(x, y), x, y, fn })).filter((o) => o.q && o.q.v < C.FAR), wide = VW / cam.zoom * 1.05 + 160, B = 170;
@@ -312,6 +323,16 @@ function draw3d(dt) {
   hud(p, tags);
 }
 
+/** Combat dans le décor 3D : mêmes lieux, mêmes arbres, les corps en volume, les effets par-dessus. */
+let warmed = null;
+function duel3d(dt) {
+  const A = Duel.center(), inside = (x, y, m = 200) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -80 && q.y < VH + 260 * q.s; };
+  for (const l of World.landmarks) if (inside(l.x, l.y, 300) && !Duel.inArena(l.x, l.y)) three.place('m' + l.id, l.x, l.y, 1.05);
+  for (const t of W.PLACES) if (inside(t.x, t.y, 300)) three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
+  World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300) && !Duel.inArena(q.x, q.y)) three.place('p' + q.kind, q.x, q.y, q.s, 0); });
+  Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH); const L = Duel.layers(g, dpr); L.ground(); g.setTransform(dpr, 0, 0, dpr, 0, 0); air(); Duel.over();
+}
 const FLAT = new Set(['mare', 'morsure', 'nenuphars']);              // couchés sur le sol : dessinés avant tout le reste
 /** Le sol prend la couleur du bosquet qu'il porte. */
 function tints() {
@@ -434,11 +455,11 @@ function hud(p, tags) {
   if (!speech()) for (const t of tags) { g.globalAlpha = t.show; label(t); } g.globalAlpha = 1;
   // Butin ramassé
   const at = S.hero.name && C.project(p.x, p.y);
-  if (at) { const y = at.y + 21; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
+  if (at) { const y = at.y + 21; g.font = "600 13.5px Forum, serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
   for (const b of bits) {
     const o = C.project(b.x, b.y, b.h); if (!o) continue;
     g.globalAlpha = Math.min(1, b.t * 2);
-    if (b.text) { g.font = "400 18px 'Share Tech Mono', monospace"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
+    if (b.text) { g.font = "800 20px Forum, serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement
@@ -449,12 +470,11 @@ function hud(p, tags) {
 const TOP = { lanterne: 205, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
   const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.x, t.y, h); if (!o) return;
-  const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px 'Chakra Petch', sans-serif`;
+  const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px Forum, serif`;
   const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
-  // Un petit panneau de bois
-  const l = o.x - w / 2, top = o.y - k; g.fillStyle = t.hot ? '#8a3a30' : '#6b4a35'; g.strokeStyle = '#24160f'; g.lineWidth = 2; g.beginPath(); g.moveTo(l + 2, top + 1); g.lineTo(l + w * 0.4, top - 1); g.lineTo(l + w - 2, top + 1); g.lineTo(l + w + 3, o.y); g.lineTo(l + w - 1, o.y + k); g.lineTo(l + w * 0.55, o.y + k + 1.5); g.lineTo(l + 1, o.y + k - 1); g.lineTo(l - 3, o.y); g.closePath(); g.fill(); g.stroke();
-  g.strokeStyle = '#ffe7bd33'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l + 4, top + 4); g.lineTo(l + w - 4, top + 3); g.stroke();
+  // Verre de nuit, filet d'or, pointes taillées
+  const l = o.x - w / 2, r = l + w, top = o.y - k, low = o.y + k; g.fillStyle = t.hot ? '#5a1c30d9' : '#0e1430cc'; g.strokeStyle = t.hot ? '#ff9d8a' : '#e8c987'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l, top); g.lineTo(r, top); g.lineTo(r + 8, o.y); g.lineTo(r, low); g.lineTo(l, low); g.lineTo(l - 8, o.y); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
 function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
@@ -479,7 +499,7 @@ export function frame(now) {
   clock += dt;
   if (Duel.active()) {
     stick = null; me.moving = false; keys.clear(); Duel.update(dt);
-    const [qx, qy] = Duel.quake(), cy = cam.cy; cam.x += qx / cam.zoom; cam.cy += qy; draw(); cam.x -= qx / cam.zoom; cam.cy = cy;
+    const [qx, qy] = Duel.quake(), cy = cam.cy; cam.x += qx / cam.zoom; cam.cy += qy; if (three) duel3d(dt); else draw(); cam.x -= qx / cam.zoom; cam.cy = cy;
     if (ms < 200) ease(ms); return;
   }
   if (!blocked()) update(dt); else { stick = null; me.moving = false; }
@@ -502,28 +522,24 @@ function size(keep) {
 }
 
 /* ---------- Carte : elle se dessine au fur et à mesure de la marche ---------- */
-function mapUrl() {
-  const n = World.FOG_N, k = 12, c = document.createElement('canvas'), t = c.getContext('2d'), u = n * k / W.WIDTH; c.width = c.height = n * k;
-  t.fillStyle = '#8f8aa8'; t.fillRect(0, 0, c.width, c.height);
-  for (let j = 0; j < n * 3; j++) for (let i = 0; i < n * 3; i++) { const x = (i + 0.5) * World.FOG_CELL / 3, y = (j + 0.5) * World.FOG_CELL / 3, z = World.zoneAt(x, y), o = World.openness(x, y); t.fillStyle = z >= 0 && !World.isOpen(z) ? '#8f8aa8' : o > -20 ? '#8fa878' : o > -90 ? '#4f7560' : '#2f5148'; t.fillRect(i * k / 3, j * k / 3, k / 3 + 0.5, k / 3 + 0.5); }
-  t.lineCap = t.lineJoin = 'round';
-  for (const r of World.map().rivers) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], z = World.zoneAt(b.x, b.y); if (z >= 0 && !World.isOpen(z)) continue; t.strokeStyle = '#4aa3b8'; t.lineWidth = b.w * 2.6 * u; t.beginPath(); t.moveTo(a.x * u, a.y * u); t.lineTo(b.x * u, b.y * u); t.stroke(); }
-  for (const r of World.map().trails) { if (!World.isOpen(r.zone)) continue; t.strokeStyle = r.main ? '#e9d6a6' : '#b9ad86'; t.lineWidth = r.main ? 4 : 2; t.beginPath(); r.pts.forEach((p, i) => t[i ? 'lineTo' : 'moveTo'](p.x * u, p.y * u)); t.stroke(); }
-  // Ce qui n'a pas été vu reste sous le parchemin.
-  const m = document.createElement('canvas'); m.width = m.height = n; const q = m.getContext('2d'); q.fillStyle = '#3a3654';
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!World.seen(i, j)) q.fillRect(i, j, 1, 1);
-  t.imageSmoothingEnabled = true; t.drawImage(m, 0, 0, c.width, c.height);
+/** Nuages posés sur ce qui n'a pas été vu : une petite image agrandie, donc des bords doux. */
+function veilUrl() {
+  const n = World.FOG_N, k = 10, c = document.createElement('canvas'), t = c.getContext('2d'), m = document.createElement('canvas'), q = m.getContext('2d'); c.width = c.height = n * k; m.width = m.height = n; q.fillStyle = '#d5d6f2';
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!World.seen(i, j)) { q.globalAlpha = 0.97; q.fillRect(i, j, 1, 1); }
+  t.imageSmoothingQuality = 'high'; t.drawImage(m, 0, 0, c.width, c.height);
+  // Relief des nuages : des boules claires et ombrées, toujours les mêmes
+  for (let k2 = 0; k2 < n * n * 1.6; k2++) { const a = Math.sin(k2 * 12.9898) * 43758.5453, b = Math.sin(k2 * 78.233) * 12543.123, x = (a - Math.floor(a)) * n, y = (b - Math.floor(b)) * n, i = Math.floor(x), j = Math.floor(y); let shut = true; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (i + u >= 0 && j + v >= 0 && i + u < n && j + v < n && World.seen(i + u, j + v)) shut = false; if (!shut) continue; const r = k * (0.7 + (k2 % 7) * 0.16), g2 = t.createRadialGradient(x * k - r * 0.25, y * k - r * 0.4, 0, x * k, y * k, r); g2.addColorStop(0, 'rgba(255,255,255,.75)'); g2.addColorStop(0.6, 'rgba(236,236,255,.35)'); g2.addColorStop(1, 'rgba(150,152,205,0)'); t.fillStyle = g2; t.fillRect(x * k - r, y * k - r, r * 2, r * 2); }
   return c.toDataURL();
 }
+const PIN = { f: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11 11M20 4 9 15M6 13l5 5M18 13l-5 5M7 17l-3 3M17 17l3 3"/></svg>', x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M12 8.500 15.500 12 12 15.500 8.500 12Z" fill="currentColor"/></svg>', c: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M4 11V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v3ZM4 11h16v8H4ZM12 10v4"/></svg>', g: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V11a7 7 0 0 1 14 0v10M3 21h18M12 12v5M9.500 14.500 12 12l2.500 2.500"/></svg>' };
 function mapHtml() {
   World.discover();
-  const pos = (o) => `left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${(o.y / W.HEIGHT * 100).toFixed(1)}%`, dot = (o, c) => `<i class="${c}" style="${pos(o)}"></i>`, f = World.stagePos(S.campaign.best);
-  const names = W.ZONES.map((z, i) => (World.isOpen(i) ? `<button class="mz " data-act="zoneInfo" data-i="${i}" style="${pos({ x: z.at[0], y: z.at[1] })}">${z.name}<small>${Explore.zoneLine(i)}</small></button>` : `<span class="mz off" style="${pos({ x: z.at[0], y: z.at[1] })}">?</span>`)).join('');
-  const marks = World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => `<button class="gate-m" data-act="travel" data-id="${l.id}" style="${pos(l)}" aria-label="Voyager vers ${esc(l.name)}">◆</button>`).join('');
-  return `<div class="scene atlas"><div class="plate"><h1>Carte</h1>${Explore.worldLine()}</div>
-    <div class="wmap"><img src="${mapUrl()}" alt="">${names}${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? dot(f, 'f') : ''}${marks}${dot(S.world, 'me')}</div>
-    <ul class="legend"><li><span class="key me"></span>Toi</li><li><span class="key f"></span>Combat</li><li><span class="key x"></span>Énigme</li><li><span class="key x c"></span>Coffre</li><li><span class="dia">◆</span>Voyage</li></ul>
-    <button class="btn main big" data-act="goHome">Campement</button></div>`;
+  const pos = (o) => `left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${(o.y / W.HEIGHT * 100).toFixed(1)}%`, f = World.stagePos(S.campaign.best), pin = (o, k, t) => `<span class="pinm ${k}" role="img" aria-label="${t}" style="${pos(o)}">${PIN[k]}</span>`;
+  const names = W.ZONES.map((z, i) => (World.isOpen(i) ? `<button class="mz" data-act="zoneInfo" data-i="${i}" style="${pos({ x: z.at[0], y: z.at[1] - 240 })}">${z.name}<small>${Explore.zoneLine(i)}</small></button>` : '')).join('');
+  const gates = World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => `<button class="pinm gate-m" data-act="travel" data-id="${l.id}" style="${pos(l)}" aria-label="Voyager vers ${esc(l.name)}">${PIN.g}</button>`).join('');
+  // Au premier affichage, la vue se centre sur le héros
+  setTimeout(() => { const p = $('.atlas .pan'), m = $('.atlas .wmap'); if (p && !p.dataset.set) { p.dataset.set = 1; p.scrollLeft = S.world.x / W.WIDTH * m.offsetWidth - p.clientWidth / 2; p.scrollTop = S.world.y / W.HEIGHT * m.offsetHeight - p.clientHeight / 2; } }, 0);
+  return `<div class="scene atlas"><div class="pan"><div class="wmap"><img src="${artUrl('lieux/carte') || ''}" alt=""><img class="veil-m" src="${veilUrl()}" alt="">${Explore.mapDots().map((s) => pin(s, s.chest ? 'c' : 'x', s.chest ? 'Coffre' : 'Énigme')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? pin(f, 'f', 'Combat') : ''}${gates}${names}<i class="meh" style="${pos(S.world)}"></i></div></div><div class="plate"><h1>Carte</h1>${Explore.worldLine()}</div></div>`;
 }
 
 export function init() {
@@ -556,5 +572,4 @@ action('interact', () => near?.run());
 function fold(open) { document.body.classList.toggle('open-menu', open); $('#fold').setAttribute('aria-expanded', open); try { localStorage.setItem('aetherdex-menu', open ? '1' : ''); } catch { /* navigation privée */ } }
 action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
-action('goHome', () => { World.home(); goal = goalAct = null; closeDialog(); sfx.skill(); });
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

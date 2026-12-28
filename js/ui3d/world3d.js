@@ -3,23 +3,33 @@
 // 50 unités de la carte = 1 mètre ici. Aucune règle de jeu dans ce fichier.
 import * as T from '../vendor/three.module.min.js';
 import { clamp, fbm, lerp, noise, rnd, smooth } from './light.js';
-import { BARK, FLORA, NOISE, foliage, leafOf, painted, sprig, uHero, uOpen, uPace, uTime, uView } from './models.js';
+import { BARK, FLORA, NOISE, foliage, leafOf, painted, sprig, uArena, uHero, uNz, uOpen, uPace, uTime, uView } from './models.js';
 import { alive, uCape, uInk } from './people.js';
 import { makePainter } from './painter.js';
 import * as Decor from './decor.js';
+import * as Spells from './spells.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
 import { depthOf, openness } from '../systems/terrain.js';
 import { PITCH } from '../ui/camera.js';
 
 const M = 1 / 50, SIN = Math.sin(PITCH), COS = Math.cos(PITCH), WW = W.WIDTH * M, WH = W.HEIGHT * M, MIST = new T.Color('#7fb0b8');
-let renderer, scene, camera, painter, sun, fill, dust, ratio = 1, lag = 16, calm = 0, turn = 0, last = null, level = 0, fixed = false, software = false, gpu = '', stamp = 0;
-/** Paliers de finesse : décor (fraction de l'écran), personnages, ombres (toutes les n images, 0 = figées), brins d'herbe. Le jeu descend tout seul si l'appareil peine. */
-const LEVELS = [{ q: 1, max: 2, folk: 1.5e6, shade: 2, grass: true }, { q: 0.8, max: 1.4, folk: 9e5, shade: 4, grass: true }, { q: 0.62, max: 1, folk: 5e5, shade: 10, grass: true }, { q: 0.45, max: 0.7, folk: 2.6e5, shade: 40, grass: false }, { q: 0.33, max: 0.5, folk: 1.5e5, shade: 0, grass: false }];
+let renderer, scene, camera, painter, sun, fill, dust, ratio = 1, lag = 16, turn = 0, last = null, level = 0, fixed = false, software = false, gpu = '', stamp = 0;
+/** Paliers de finesse, en points réels par point d'écran : out = image finale, deco = décor. folk : personnages (points au plus).
+    Le jeu descend s'il peine et remonte quand il respire. Un téléphone ne passe jamais sous 1,55 : au-dessous, l'image se voit en carrés. Le dernier palier est réservé aux ordinateurs sans carte graphique. */
+const LEVELS = [{ out: 3, deco: 2.7, folk: 2.3e6, grass: true }, { out: 3, deco: 2.3, folk: 2e6, grass: true }, { out: 2.6, deco: 1.9, folk: 1.5e6, grass: true }, { out: 2.2, deco: 1.55, folk: 1e6, grass: false }, { out: 1, deco: 0.6, folk: 1.6e5, grass: false }];
+const floor = () => (software ? 4 : 3), times = []; let settled = 0, ceiling = 0, good = 0;
+/** Durée médiane des dernières images : un à-coup isolé (chargement, compilation) ne compte pas. */
+function tune(ms) {
+  if (fixed || document.hidden || ms > 900) { times.length = 0; return; } settled += ms; if (settled < 5000) return;   // la première seconde de jeu compile encore ses matières
+  times.push(ms); if (times.length < 90) return; const mid = times.sort((a, b) => a - b)[45]; times.length = 0; lag = mid;
+  if (mid > 37 && level < floor()) { ceiling = level + 1; level++; good = 0; size(size.w, size.h); }                  // 30 images par seconde suffisent (mode économie d'énergie)
+  else if (mid < 20) { if (++good > 5 && level > ceiling) { level--; good = 0; size(size.w, size.h); } } else good = 0;
+}
 /** Finesse imposée (contrôle des écrans) : n = 0 à 4. */
 export function hold(n = 0) { fixed = true; level = n; if (size.w) size(size.w, size.h); }
 export const health = () => ({ gpu, software, level, fps: Math.round(1000 / Math.max(1, lag)) });
-const people = new Map(), boards = new Map(), blades = [];
+const shade = { x: NaN, z: 0, n: 0 }, people = new Map(), boards = new Map(), blades = [];
 
 /* ---------- Relief : plat là où l'on marche, il se soulève dans les fourrés et se creuse sous la rivière ---------- */
 export function height(x, y) {
@@ -47,7 +57,7 @@ function fieldMap() {
 }
 
 function ground(paths, field, feet) {
-  const mat = new T.MeshStandardMaterial({ roughness: 1 }); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, { paths: { value: paths }, field: { value: field }, feet: { value: feet } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
+  const mat = new T.MeshStandardMaterial({ roughness: 1 }); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uNz, paths: { value: paths }, field: { value: field }, feet: { value: feet } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
     s.fragmentShader = `varying vec3 vW; uniform sampler2D paths, field, feet;\n${NOISE}` + s.fragmentShader.replace('#include <color_fragment>', `{ vec2 p = vW.xz, u = p/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)}); vec4 f = texture2D(field, u); float o = f.r*255. - 160., w = f.g*255. - 160.;
       float a = gn(p*.9)*.6 + gn(p*2.3)*.4, b = gn(vec2(p.x*7. + p.y*2., p.y*1.6 - p.x*.5)), e = gn(p*11.), big = gn(p*.13 + 7.)*.65 + gn(p*.31)*.35;
       vec3 herbe = mix(vec3(.052,.16,.108), vec3(.112,.253,.122), smoothstep(.25,.62,big*.6 + a*.4)); herbe = mix(herbe, vec3(.24,.38,.15), smoothstep(.55,.85,big*.5 + a*.5)*.6); herbe = mix(herbe, vec3(.03,.105,.095), smoothstep(-30.,-120.,o)*.75);
@@ -59,7 +69,7 @@ function ground(paths, field, feet) {
   const far = new T.Mesh(new T.PlaneGeometry(WW * 2, WH * 2).rotateX(-Math.PI / 2).translate(WW / 2, -1.2, WH / 2), new T.MeshStandardMaterial({ color: '#2f5a55', roughness: 1 })); scene.add(far);
 }
 /** L'eau : bleu profond au milieu, claire au bord, avec une écume qui respire. */
-const waterMat = (field, pond) => new T.ShaderMaterial({ transparent: true, uniforms: { t: uTime, field: { value: field } }, vertexShader: 'varying vec3 vW; varying vec2 vU; void main() { vU = uv; vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: `varying vec3 vW; varying vec2 vU; uniform float t; uniform sampler2D field; ${NOISE}
+const waterMat = (field, pond) => new T.ShaderMaterial({ transparent: true, uniforms: { uNz, t: uTime, field: { value: field } }, vertexShader: 'varying vec3 vW; varying vec2 vU; void main() { vU = uv; vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: `varying vec3 vW; varying vec2 vU; uniform float t; uniform sampler2D field; ${NOISE}
   void main() { vec2 p = vW.xz; float n = gn(p*.9 + vec2(t*.10, t*.22)), m = gn(p*2.4 - vec2(t*.16, t*.1)); ${pond ? 'float w = (1. - length(vU - .5)*2.)*70. - 22. + (n - .5)*9.; if (w < -20.) discard;' : `float w = texture2D(field, p/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)})).g*255. - 160.; if (w < -46.) discard;`}
     vec3 c = mix(vec3(.17,.42,.44), vec3(.045,.2,.3), smoothstep(-14., 46., w)); c += vec3(.05,.11,.11)*smoothstep(.55,.78, n*.6 + m*.4); float trait = smoothstep(.025,.0, abs(gn(vec2(p.x*.7, p.y*2.2) + t*.12) - .52))*smoothstep(0.,30.,w); c += trait*vec3(.16,.2,.19);
     float ec = smoothstep(.52,.6, n*.5 + m*.35 + smoothstep(4.,-22.,w)*.42); c = mix(c, vec3(.72,.82,.78), ec*smoothstep(16.,-10.,w)*.75); gl_FragColor = vec4(c, ${pond ? 'smoothstep(-20.,-12.,w)*.94' : '.9'}); }` });
@@ -69,7 +79,7 @@ const KIND = { chene: ['CommonTree_5', 'chene', 1.02], hetre: ['CommonTree_3', '
 const LOW = { fougere: ['Fern_1', 0.13], hortensia: ['Bush_Common_Flowers', 0.6], rosier: ['Bush_Common_Flowers', 0.6], baies: ['Bush_Common', 0.58], buisson: ['Bush_Common', 0.68], spores: ['Mushroom_Laetiporus', 0.5], fleurs: ['Flower_3_Group', 0.34], lys: ['Flower_4_Group', 0.3], bruyere: ['Bush_Common_Flowers', 0.42], clochette: ['Flower_4_Group', 0.28], tournelune: ['Flower_3_Group', 0.4], roseau: ['Plant_1', 0.75], champignon: ['Mushroom_Common', 1.6], rocher: ['Rock_Medium_1', 0.42], tronc: ['Rock_Medium_3', 0.34], souche: ['Rock_Medium_2', 0.36], nenuphars: ['Plant_7_Big', 0.8], morsure: ['Rock_Medium_2', 0.3], soleil: ['Rock_Medium_3', 0.36] };
 const PALETTES = { verger: ['#2d5a4c', '#66905c', '#b8bd7c'], cerisier: ['#5a4a62', '#a77b8c', '#d9b3b8'], erable: ['#4c4a3e', '#8d7246', '#c4a368'], saule: ['#28584f', '#5a8a62', '#a3b878'] }, extra = {};
 const leaves = (map, pal) => (PALETTES[pal] ? (extra[map + pal] ||= foliage(map, PALETTES[pal], 0.07)) : leafOf(map, pal, 0.07));
-const CELL = 620, plots = new Map(), at = new T.Object3D();
+const CELL = 340, plots = new Map(), at = new T.Object3D();
 /** Range une plante dans son carré de terrain. */
 function plant(kind, x, y, s, turnY, mat, cast, part = null, tilt = 0, dy = 0) {
   const id = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`; at.position.set(x * M, height(x, y) + dy, y * M); at.rotation.set(tilt, turnY, tilt * 0.7); at.scale.setScalar(s); at.updateMatrix();
@@ -79,7 +89,7 @@ function forest() {
   const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms'), Flowers: painted('Flowers', { alpha: 0.4 }), Leaves: painted('Leaves', { alpha: 0.4, tint: '#a9b98f' }), Leaves_NormalTree_C: leafOf('Leaves_NormalTree_C', 'buisson', 0.03), Leaves_TwistedTree_C: leafOf('Leaves_TwistedTree_C', 'chene', 0.03) }, low = (m) => st[m], feet = [], wood = (m) => !!BARK[m];
   for (const q of World.map().props) {
     const t = KIND[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
-    if (t) { const o = openness(q.x, q.y); if (o < -250 && (q.x + q.y) % 3 === 0) continue; const s = t[2] * q.s, deep = o < -185; plant(t[0], q.x, q.y, s, turnY, (m) => BARK[m] || leaves(m, t[1]), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
+    if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = t[2] * q.s, deep = o < -185; plant(t[0], q.x, q.y, s, turnY, (m) => BARK[m] || leaves(m, t[1]), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
@@ -113,29 +123,32 @@ function bridges() {
 let haloTex; const lamps = [];
 function halo(size, color) { if (!haloTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.85)'); r.addColorStop(0.3, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); haloTex = new T.CanvasTexture(c); } const s = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); s.scale.setScalar(size * 2); return s; }
 function lanterns() {
-  const wood = new T.MeshStandardMaterial({ color: '#6b4f3c', roughness: 1 }), glow = new T.MeshBasicMaterial({ color: new T.Color('#ffd58a').multiplyScalar(1.9) }), arm = new T.TubeGeometry(new T.CatmullRomCurve3([[0, -0.2, 0], [0.04, 1.3, 0], [0, 2.35, 0], [-0.3, 2.72, 0], [-0.72, 2.6, 0]].map((v) => new T.Vector3(...v))), 22, 0.065, 8), bulb = new T.SphereGeometry(0.24, 12, 10).scale(1, 1.25, 1), cap = new T.ConeGeometry(0.3, 0.22, 10);
+  const post = Decor.lampPost(), pool = new T.MeshBasicMaterial({ map: haloTex || (halo(1, '#fff'), haloTex), color: '#ffc46a', transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }), disc = new T.PlaneGeometry(5.4, 5.4).rotateX(-Math.PI / 2);
   for (const t of World.map().trails.filter((k) => k.main)) for (let i = 9; i < t.pts.length - 6; i += 17) {
     const p = t.pts[i], n = t.pts[i + 1], d = Math.hypot(n.x - p.x, n.y - p.y) || 1, s = (i / 17 | 0) % 2 ? 1 : -1, x = p.x - (n.y - p.y) / d * s * 86, y = p.y + (n.x - p.x) / d * s * 86; if (depthOf(x, y) > -60 || openness(x, y) < -60) continue;
-    const o = new T.Group(), a = new T.Mesh(arm, wood), b = new T.Mesh(bulb, glow), c = new T.Mesh(cap, wood), h = halo(1.1, '#ffc56b'); a.castShadow = true; b.position.set(-0.7, 2.2, 0); c.position.set(-0.7, 2.56, 0); h.position.copy(b.position); o.add(a, b, c, h); o.position.set(x * M, height(x, y), y * M); if (p.x > x) o.rotation.y = Math.PI; o.userData.g = a; scene.add(o); lamps.push(o);
+    const o = post.clone(true), h = halo(1.5, '#ffc56b'), l = new T.Mesh(disc, pool); h.position.set(0.7, 1.82, 0); l.position.set(0.7, 0.09, 0); o.add(h, l); o.position.set(x * M, height(x, y), y * M); if (p.x < x) o.rotation.y = Math.PI; o.userData.g = post; scene.add(o); lamps.push(o);
   }
 }
 
 /* ---------- Mise en route ---------- */
 export function start(canvas) {
-  renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu); if (software) level = 3; } renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.LinearSRGBColorSpace;
+  renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu); if (software) level = 4; else if (matchMedia('(pointer: coarse)').matches) level = 1; } renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.LinearSRGBColorSpace;
   scene = new T.Scene(); scene.background = MIST; scene.fog = new T.Fog(MIST, 30, 62); camera = new T.PerspectiveCamera(40, 1, 0.5, 160);
-  const sky = new T.HemisphereLight('#a9d3ea', '#3a6468', 1.75); sun = new T.DirectionalLight('#ffe6c0', 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; fill = new T.DirectionalLight('#ffe2c4', 0.85); scene.add(sky, sun, sun.target, fill, fill.target); for (const l of [sky, sun, fill]) l.layers.enable(1);
+  const sky = new T.HemisphereLight('#a9d3ea', '#3a6468', 1.75); sun = new T.DirectionalLight('#ffe6c0', 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; fill = new T.DirectionalLight('#ffe2c4', 0.85); scene.add(sky, sun, sun.target, fill, fill.target); for (const l of [sky, sun, fill]) l.layers.enable(1);
   const field = fieldMap(), feet = forest(); ground(pathMap(), field, footMap(feet)); const river = new T.Mesh(new T.PlaneGeometry(WW, WH).rotateX(-Math.PI / 2).translate(WW / 2, -0.4, WH / 2), waterMat(field, false)); scene.add(river);
   const pond = waterMat(field, true); for (const p of World.map().props) if (p.kind === 'mare') { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pond); m.scale.set(6.6 * p.s, 1, 4.6 * p.s); m.position.set(p.x * M, height(p.x, p.y) + 0.05, p.y * M); scene.add(m); }
   bridges(); lanterns();
   { const n = 90, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([rnd(-14, 14), rnd(0.4, 5), rnd(-14, 14)], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); dust = new T.Points(g, new T.PointsMaterial({ map: haloTex, color: '#ffe7a8', size: 0.3, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); dust.frustumCulled = false; scene.add(dust); }
-  Decor.open(scene); painter = makePainter(renderer, () => [...people.values()].filter((p) => p.root.visible).map((p) => [p.root.position, p.tall]));
+  Decor.open(scene); Spells.open(scene); painter = makePainter(renderer, () => [...people.values()].filter((p) => p.root.visible).map((p) => [p.root.position, p.tall]));
 }
-export function size(w, h) { const L = LEVELS[level]; ratio = clamp(devicePixelRatio || 1, 1, 3); if (level > 1) ratio = Math.min(ratio, level > 3 ? 0.75 : 1); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); const q = renderer.getDrawingBufferSize(new T.Vector2()); painter.size(q.x, q.y, Math.min(L.q * Math.min(ratio, 2), L.max) / ratio, L.folk, level > 2 ? 0 : 4); for (const m of blades) m.visible = L.grass; size.w = w; size.h = h; }
+export function size(w, h) { const L = LEVELS[level]; ratio = Math.min(Math.max(1, devicePixelRatio || 1), L.out); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); const q = renderer.getDrawingBufferSize(new T.Vector2()); painter.size(q.x, q.y, Math.min(1, L.deco / ratio), L.folk, level > 3 ? 0 : 4); for (const m of blades) m.visible = L.grass; size.w = w; size.h = h; }
 
 /** Un dessin posé debout dans le décor, face à la caméra (lieux et monuments pas encore modélisés). */
 /** Un objet du monde : modèle 3D s'il existe, sinon ancien dessin dressé. x, y : unités de la carte. */
 export function place(key, x, y, s = 1, ry = 0, lift = 0) { if (!Decor.has(key)) return false; Decor.place(key, x * M, 0.02 + lift * M, y * M, s, ry); return true; }
+/** Sorts en volume du combat : { kind, el, x, y, h, power, wait, big }, en unités de la carte. */
+export const spell = (o) => Spells.cast({ ...o, x: o.x * M, z: o.y * M, h: (o.h || 50) * M, from: o.from && { x: o.from.x * M, z: o.from.y * M, h: o.from.h * M } });
+export const warm = () => Spells.warm(renderer, camera);
 export const flies = (l) => Decor.butterflies(l.map((f) => ({ ...f, x: f.x * M, y: f.y * M, h: f.h * M })));
 export function board(id, art, x, y, s = 1, lift = 0) {
   let b = boards.get(id); if (!b || b.userData.art !== art) { if (b) b.removeFromParent(); const t = new T.CanvasTexture(art.img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; b = new T.Mesh(new T.PlaneGeometry(art.w * M, art.h * M).translate(0, (art.h / 2 - 8) * M, 0), new T.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.25 })); b.userData.art = art; b.rotation.x = PITCH - Math.PI / 2 + Math.PI / 2 - 0.92; boards.set(id, b); scene.add(b); }
@@ -145,23 +158,40 @@ export function board(id, art, x, y, s = 1, lift = 0) {
 function folk(dt, list) {
   for (const f of list) {
     let p = people.get(f.id); if (p && p.key !== f.key) { p.who.dispose(); people.delete(f.id); p = null; }
-    if (!p) { const who = alive(f.look, f.idle); scene.add(who.root); people.set(f.id, p = { who, root: who.root, key: f.key, face: f.face, tall: (f.tall || 1) * 2.7 }); who.root.traverse((q) => { if (q.isLight) q.layers.enable(1); }); }
-    p.seen = turn; p.root.visible = true; p.root.position.set(f.x * M, Math.max(0, height(f.x, f.y)) * 0 + (f.h || 0) * M, f.y * M); p.root.scale.setScalar(f.tall || 1); const d = Math.atan2(Math.sin(f.face - p.face), Math.cos(f.face - p.face)); p.face += d * Math.min(1, dt * 11); p.root.rotation.y = p.face; p.pace = p.who.move(dt, f.pace || 0);
+    if (!p) { const who = alive(f.look, f.idle, f.arme); scene.add(who.root); people.set(f.id, p = { who, root: who.root, key: f.key, face: f.face, tall: (f.tall || 1) * 2.7 }); who.root.traverse((q) => { if (q.isLight) q.layers.enable(1); }); }
+    p.seen = turn; p.root.visible = true; p.root.position.set(f.x * M, Math.max(0, height(f.x, f.y)) * 0 + (f.h || 0) * M, f.y * M); p.root.scale.setScalar(f.tall || 1); const d = Math.atan2(Math.sin(f.face - p.face), Math.cos(f.face - p.face)); p.face += d * Math.min(1, dt * 11); p.root.rotation.y = p.face; p.pace = p.who.move(dt, f.pace || 0); if (f.shot && p.shot !== f.shot.id) { p.shot = f.shot.id; p.who.act(f.shot.clip, f.shot.last, f.shot.stay); } p.who.hold(dt); if (f.hide) p.root.visible = false; if (f.tip) p.root.rotation.z = f.tip; else p.root.rotation.z = 0;
   }
   for (const [id, p] of people) if (p.seen !== turn) { p.root.visible = false; if (people.size > 26) { p.who.dispose(); people.delete(id); } }
 }
+/** Ombre d'une personne : une tache douce, étirée dans le sens du soleil. Rien à recalculer. */
+let blobs; const blobAt = new T.Object3D();
+function shadows() {
+  if (!blobs) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,.72)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); blobs = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#0e2430', alphaMap: null, map: new T.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 2; scene.add(blobs); }
+  let n = 0; for (const p of people.values()) { if (!p.root.visible || n >= 40) continue; const k = p.tall / 2.7; blobAt.position.set(p.root.position.x + 0.32 * k, Math.max(0, height(p.root.position.x / M, p.root.position.z / M)) + 0.07, p.root.position.z + 0.2 * k); blobAt.rotation.y = -0.65; blobAt.scale.set(2 * k, 1, 0.86 * k); blobAt.updateMatrix(); blobs.setMatrixAt(n++, blobAt.matrix); } blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
+}
 /** Dessine une image. cam : caméra du jeu. hero et les autres : voir folk(). */
-export function render(dt, cam, list) {
-  turn++; uTime.value += dt; Decor.settle(); const hero = list[0]; folk(dt, list); const p = people.get(hero.id); uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
+/** center : { x, y, open } pour un combat, où aucun héros ne se promène. */
+export function render(dt, cam, list, center = null) {
+  turn++; uTime.value += dt; const shown = Decor.settle(); const hero = list[0]; folk(dt, list); const p = center ? { pace: 0, root: { position: new T.Vector3(center.x * M, 0, center.y * M) } } : people.get(hero.id); uArena.value.set(center ? center.x * M : 0, center ? center.y * M : 0, center ? 6.6 : 0); if (!!center !== shade.duel) { shade.duel = !!center; shade.x = NaN; } if (center) uHero.value.set(0, -99, 0); else uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
   for (const b of boards.values()) b.visible = b.userData.seen === turn - 1 || b.userData.seen === turn;
   // Même point de vue que la caméra du jeu : inclinaison, recul, focale, et point de fuite décalé
   const x = cam.x * M, z = cam.y * M, D = cam.D * M; camera.aspect = cam.w / cam.h; camera.fov = 2 * Math.atan(cam.h / 2 / cam.F) * 57.29578; camera.position.set(x - cam.sin * D * COS * 1, D * SIN, z + cam.cos * D * COS); camera.up.set(0, 1, 0); camera.lookAt(x, 0, z); camera.setViewOffset(cam.w, cam.h, 0, cam.h / 2 - cam.cy, cam.w, cam.h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  uView.value.set(p.root.position.x, p.root.position.y + 0.9, p.root.position.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = 0.07; uInk.value = 1.1; uCape.value.set(p.pace * 0.5, 0, uTime.value * (3 + p.pace * 6));
-  sun.position.set(x - 15, 30, z - 13); sun.target.position.set(x, 0, z - 3); fill.position.set(x + 5, 9, z + 14); fill.target.position.set(x, 0, z); dust.position.set(x, 0, z);
-  for (const l of lamps) { l.visible = Math.abs(l.position.x - x) < 26 && Math.abs(l.position.z - z) < 40; }
-  const L = LEVELS[level]; if (turn < 4 || (L.shade && turn % L.shade === 0)) renderer.shadowMap.needsUpdate = true; painter.draw(scene, camera);
+  uView.value.set(p.root.position.x, p.root.position.y + 0.9, p.root.position.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = center ? center.open : 0.07; uInk.value = 1.1; uCape.value.set(p.pace * 0.5, 0, uTime.value * (3 + p.pace * 6));
+  // Le soleil avance par pas de 5 m : entre deux pas, les ombres du décor sont gardées telles quelles (la moitié du travail en moins)
+  const sx = Math.round(x / 5) * 5, sz = Math.round(z / 5) * 5; if (sx !== shade.x || sz !== shade.z || shown !== shade.n || turn < 6) { Object.assign(shade, { x: sx, z: sz, n: shown }); sun.position.set(sx - 15, 30, sz - 13); sun.target.position.set(sx, 0, sz - 3); renderer.shadowMap.needsUpdate = true; }
+  fill.position.set(x + 5, 9, z + 14); fill.target.position.set(x, 0, z); dust.position.set(x, 0, z);
+  for (const l of lamps) { l.visible = !(center && Math.hypot(l.position.x - center.x * M, l.position.z - center.y * M) < 8) && Math.abs(l.position.x - x) < 26 && Math.abs(l.position.z - z) < 40; }
+  shadows(); painter.draw(scene, camera, Spells.step(center ? dt : 9, camera));
   // Le temps réel entre deux images décide de la finesse ; une longue pause (onglet caché, menu) ne compte pas
-  const now = performance.now(), ms = now - stamp; stamp = now; if (ms < 900) { lag += (ms - lag) * (ms > 90 ? 0.18 : 0.05); calm++; } else calm = 0;
-  if (!fixed && level < LEVELS.length - 1 && calm > (lag > 90 ? 12 : 110) && lag > 41) { level++; calm = 0; lag = 24; size(size.w, size.h); }
+  const now = performance.now(), ms = now - stamp; stamp = now; tune(ms);
 }
-export const stats = () => renderer.info.render;
+/** Coût de la dernière image, toutes passes comprises (contrôles). */
+export const stats = () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
+export const probe = () => ({ T, renderer, scene, camera, painter, sun });
+
+/** Vue aérienne du monde entier, pour la carte (outil : tools/carte.py). Une tuile à la fois : col, row sur n. */
+export function photo(n, col, row) {
+  const fog = scene.fog, w = WW / n, h = WH / n, x = (col + 0.5) * w, z = (row + 0.5) * h, c = new T.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 130); scene.fog = null; dust.visible = false; turn++; Decor.settle(); for (const l of lamps) l.visible = true; for (const p of people.values()) p.root.visible = false;
+  c.position.set(x, 70, z + 0.01); c.up.set(0, 0, -1); c.lookAt(x, 0, z); c.setViewOffset(size.w, size.h, 0, 0, size.w, size.h); c.updateProjectionMatrix(); c.updateMatrixWorld(); uView.value.set(0, 0, 0.001); uHero.value.set(0, -99, 0);
+  sun.position.set(x - 15, 30, z - 13); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); fill.position.set(x + 5, 9, z + 14); fill.target.position.set(x, 0, z); renderer.shadowMap.needsUpdate = true; painter.draw(scene, c); const url = renderer.domElement.toDataURL('image/png'); scene.fog = fog; dust.visible = true; return url;
+}

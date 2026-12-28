@@ -1,9 +1,8 @@
 /* Terminal de terrain : nuit pétrole, boutons « étiquette de spécimen » couleur papier.
    Les couleurs vives sont réservées aux types et aux raretés. */
-@font-face { font-family: 'Chakra Petch'; src: url('../fonts/chakra-petch-600.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
-@font-face { font-family: 'Chakra Petch'; src: url('../fonts/chakra-petch-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Plus Jakarta Sans'; src: url('../fonts/plus-jakarta-sans.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: 'Share Tech Mono'; src: url('../fonts/share-tech-mono.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Cinzel Decorative'; src: url('../fonts/cinzel-decorative.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Cinzel Decorative'; src: url('../fonts/cinzel-decorative-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Forum'; src: url('../fonts/forum.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 
 :root {
   color-scheme: dark;
@@ -25,9 +24,10 @@
   --legendaire: #f6c04a;
   --mythique: #ff7ab8;
 
-  --display: 'Chakra Petch', 'Trebuchet MS', sans-serif;               /* titres, bannières, boutons d'invocation */
-  --font: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;       /* menus et descriptions */
-  --mono: 'Share Tech Mono', ui-monospace, 'Courier New', monospace;    /* chiffres : puissance, coûts, pity, runes */
+  --titre: 'Cinzel Decorative', 'Palatino Linotype', serif;       /* grands titres et bannières */
+  --display: 'Forum', 'Palatino Linotype', serif;               /* boutons, noms, onglets */
+  --font: 'Forum', 'Palatino Linotype', serif;                  /* menus et descriptions */
+  --mono: 'Forum', 'Palatino Linotype', serif;                  /* chiffres */
   --gilt: #dcb76c;         /* dorure : coffre, victoire, énergie */
   --r-s: 6px;
   --r-m: 10px;
@@ -49,7 +49,7 @@
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 400 16px/1.45 var(--font); font-variant-numeric: tabular-nums; overflow-x: clip;
+  font: 400 18.5px/1.35 var(--font); font-variant-numeric: tabular-nums lining-nums; overflow-x: clip;
 }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 h1 { font: 700 30px/1.1 var(--display); }

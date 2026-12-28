@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 import { LEGENDS, NIGHT } from '../data/prologue.js';
 import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc } from './dom.js';
+import { $, action, bust, esc } from './dom.js';
 import * as Duel from './duel.js';
 import { sceneOf } from './sprites.js';
 import { coach, hide } from './coach.js';
@@ -26,7 +26,7 @@ export function play(end) {
   K.startPrologue(LEGENDS); K.C.hold = true;              // battle-view monte l'écran, on l'habille pour l'occasion
   const bt = $('#battle .bt'); bt.classList.add('night'); $('.bt-top', bt).innerHTML = '<button class="btn" data-act="proSkip">Passer</button>';
   bt.insertAdjacentHTML('beforeend', '<div class="carton" id="carton"></div>');
-  cards(NIGHT.open, begin);
+  cards(NIGHT.open, placing);
 }
 /** Cartons noirs : une phrase, on touche pour continuer. */
 function cards(list, then) {
@@ -34,17 +34,35 @@ function cards(list, then) {
   const show = () => { const [text, pic] = [].concat(list[i]), src = pic && sceneOf(pic); c.innerHTML = `${src ? `<img class="scene-pic s${pic}" src="${esc(src)}" alt="">` : ''}<p>${esc(text)}</p>`; c.classList.toggle('pic', !!src); }; c.classList.add('on'); show();
   c.onclick = () => { sfx.tap(); if (++i < list.length) return show(); c.onclick = null; c.classList.remove('on'); then(); };
 }
+/* ---------- Placement : le joueur pose lui-même les cinq héros ---------- */
+/** Rectangle qui entoure plusieurs places du terrain. */
+const area = (l) => () => { const p = l.map((i) => Duel.slotOn(0, i)).filter(Boolean); if (!p.length) return null; const x = p.map((q) => q.x), y = p.map((q) => q.y); return { left: Math.min(...x) - 38, top: Math.min(...y) - 26, width: Math.max(...x) - Math.min(...x) + 76, height: Math.max(...y) - Math.min(...y) + 52 }; };
+function placing() {
+  P.stage = 'place'; K.C.hold = true; Duel.setPlacing(true); const bt = $('#battle .bt'); bt.classList.add('placing'); for (const u of us()) Duel.show(u.uid, false);
+  bt.insertAdjacentHTML('beforeend', `<div class="posts" id="place">${us().map((u, i) => `<button class="post free" data-i="${i}" aria-label="Place ${i < 2 ? 'devant' : 'derrière'}"><span class="disc"></span></button>`).join('')}</div>
+    <div class="prep-foot" id="pfoot"><div class="bench" id="pbench">${us().map((u, i) => `<button data-i="${i}" data-rar="${u.sp.rarity}" aria-label="${esc(u.sp.name)}">${bust(u.sp)}</button>`).join('')}</div><button class="btn main full" id="pgo" disabled>Combattre</button></div>`);
+  const card = (i) => `#pbench [data-i="${i}"]`, spot = (i) => `#place [data-i="${i}"]`, left = new Set([0, 1, 2, 3, 4]);
+  const hold = (i) => { $(card(i)).classList.add('held'); $(spot(i)).classList.add('on'); sfx.tap(); };
+  const put = (i) => { left.delete(i); Duel.show(`0-${i}`, true); $(card(i)).classList.remove('held'); $(card(i)).classList.add('in'); $(spot(i)).classList.remove('on', 'free'); sfx.skill(); haptic(); };
+  let next = null;
+  const last = () => coach({ text: NIGHT.element, at: around('0-4'), then: () => { $('#pgo').disabled = false; coach({ text: NIGHT.go, at: '#pgo', press: () => { $('#place').remove(); $('#pfoot').remove(); bt.classList.remove('placing'); Duel.setPlacing(false); begin(); } }); } });
+  $('#pbench').onclick = (e) => { const b = e.target.closest('button'), i = Number(b?.dataset.i); if (!b || !next || !left.has(i)) return; hold(i); put(i); if (!left.size) { next = null; later(0.7, last); } };
+  later(0.8, () => coach({ text: NIGHT.place, then: () => coach({ text: NIGHT.front, at: area([0, 1]), then: () => coach({ text: NIGHT.pick, at: card(0), press: () => { hold(0); coach({ text: NIGHT.drop, at: spot(0), press: () => { put(0);
+    later(0.7, () => coach({ text: NIGHT.second, at: card(1), press: () => { hold(1); coach({ text: NIGHT.drop2, at: spot(1), press: () => { put(1); later(0.7, () => coach({ text: NIGHT.back, at: area([2, 3, 4]), then: () => { next = true; $('#pbench').classList.add('go'); } })); } }); } })); } }); } }) }) }));
+}
+/** Les places restent collées au sol, où que soit la caméra. */
+function follow() { for (const n of document.querySelectorAll('#place .post')) { const p = Duel.slotOn(0, Number(n.dataset.i)); if (p) n.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; } }
 /** File d'actions espacées dans le temps, avancée par frame(). */
 const later = (d, f) => P.queue.push([d, f]);
 function begin() {
   P.stage = 'lecon'; sfx.charge();
-  later(1.1, () => say('0-1', NIGHT.line, () => {
+  later(0.9, () => say('0-1', NIGHT.line, () => coach({ text: NIGHT.auto, at: around('0-0'), then: () => {
     K.C.hold = false;
     later(2.6, () => {
       K.C.hold = true; const u = unit('0-1'); u.energy = 100;
       coach({ text: NIGHT.ult, at: `.ult[data-id="${u.uid}"]`, press: () => { K.C.hold = false; K.castUlt(u.uid); later(3.4, aim); } });
     });
-  }));
+  } })));
 }
 function aim() {
   K.C.hold = true; const add = foes().find((u) => !u.boss) || boss();
@@ -76,9 +94,9 @@ function fall(uid) {
   const u = unit(uid), b = boss(); u.hp = 0; u.alive = false; u.energy = 0; u.st = [];
   emit('battle', [{ t: 'hit', u: uid, by: b.uid, v: 999999, crit: true, aff: 2 }, { t: 'dead', u: uid }]); haptic('heavy');
 }
-function finish() { if (!P) return; const { end, speed } = P; P = null; K.C.hold = false; hide(); S.settings.speed = speed; action.run('leave'); end?.(); }
+function finish() { if (!P) return; Duel.setPlacing(false); const { end, speed } = P; P = null; K.C.hold = false; hide(); S.settings.speed = speed; action.run('leave'); end?.(); }
 export function frame(dt) {
-  if (!P || document.hidden) return;
+  if (!P || document.hidden) return; follow();
   // Personne ne tombe avant l'heure, et le monstre non plus.
   if (P.stage !== 'fin' && K.C.battle) { for (const u of us()) u.hp = Math.max(u.hp, u.max * 0.45); const b = boss(); if (b) b.hp = Math.max(b.hp, b.max * 0.32); }
   if (P.queue.length && !document.querySelector('.coach') && (P.queue[0][0] -= dt) <= 0) P.queue.shift()[1]();
