@@ -11,6 +11,12 @@ body { position: fixed; inset: 0; }
 #compass { position: fixed; z-index: 20; top: calc(env(safe-area-inset-top, 0px) + 58px); left: 8px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 9px; border: 0; border-radius: 18px; background: #0c1820c7; font-weight: 600; font-size: 15px; pointer-events: none; }
 #compass i { width: 0; height: 0; border: 6px solid transparent; border-top: 0; border-bottom: 14px solid var(--gilt); }
 
+#quick-nav { position: fixed; z-index: 20; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 64px); max-height: calc(100dvh - 170px); display: flex; flex-flow: column wrap-reverse; gap: 8px; pointer-events: none; }
+#quick-nav .round { position: relative; pointer-events: auto; }
+#quick-nav .home { background: var(--paper); color: var(--paper-ink); }
+#quick-nav .pip { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gilt); box-shadow: 0 0 0 2px #0c1820; }
+.panel #quick-nav { display: none; }
+
 #prompt { position: fixed; z-index: 20; left: 50%; translate: -50%; bottom: calc(var(--safe-b) + 14px); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 16px; padding: 9px 9px 9px 20px; border-radius: 30px; background: #0c1820e0; box-shadow: inset 0 0 0 1.5px #dcb76c80; animation: pop .18s ease-out; }
 #prompt b { display: block; font: 400 20px/1.15 var(--display); }
 #prompt small { display: block; }

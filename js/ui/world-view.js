@@ -12,7 +12,7 @@ import { readyCount } from '../systems/quests.js';
 import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, resName, openDialog, closeDialog, esc } from './dom.js';
+import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { toast } from './toasts.js';
 
 let cv, g, dark, dg, VW = 0, VH = 0, zoom = 1, dpr = 1;
@@ -96,7 +96,7 @@ function update(dt) {
   if (near?.id !== prev) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.y);
-  if (z !== lastZone) { lastZone = z; banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
+  if (z !== lastZone) { lastZone = z; $('#quick-nav').hidden = z < 0; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
 function reward(n, r) {
   sfx.ok(); haptic();
@@ -125,6 +125,18 @@ function compass() {
 }
 
 const REST = () => 82;
+
+/* ---------- Accès rapide : visible seulement hors du campement ---------- */
+const HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9"/></svg>';
+const LANTERN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6a3 3 0 0 1 6 0M7 6h10l-1 3H8ZM8 9h8v9H8ZM7 21h10M12 12v3"/></svg>';
+function quickNav() {
+  $('#quick-nav').innerHTML = `<button class="round home" data-act="goHome" aria-label="Rentrer au campement">${HOME}</button>`
+    + W.PLACES.map((p) => `<button class="round" data-act="go" data-to="${p.view}" aria-label="${esc(p.name)}">${p.id === 'lanterne' ? LANTERN : icon[p.view]}<span class="pip" hidden></span></button>`).join('');
+}
+/** Pastille sur la Lanterne (coffre plein) et sur les quêtes prêtes. */
+function pips() {
+  for (const [view, on] of [['arene', chest().full], ['quetes', readyCount() > 0]]) $(`#quick-nav [data-to="${view}"] .pip`).hidden = !on;
+}
 
 /* ---------- Rendu ---------- */
 const hop = (step, moving) => (moving ? Math.abs(Math.sin(step * 3.14)) * 7 : 0);
@@ -250,7 +262,8 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size();
+  World.place(); size(); quickNav();
+  setInterval(() => { if (!document.hidden && lastZone >= 0) pips(); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   trail = Array.from({ length: 24 }, (_, i) => ({ x: S.world.x, y: S.world.y + i * 6, d: 1 }));
   addEventListener('resize', size);
@@ -273,4 +286,4 @@ export function init() {
 }
 action('interact', () => near?.run());
 action('map', () => openDialog(mapHtml));
-action('goHome', () => { World.home(); trail = []; goal = null; closeDialog(); });
+action('goHome', () => { World.home(); trail = []; goal = goalAct = null; closeDialog(); sfx.skill(); });
