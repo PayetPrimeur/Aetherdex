@@ -1,8 +1,13 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-47ed164bf6';
+const CACHE = 'aetherdex-9a07b8efb7';
 const FILES = [
  "./",
+ "art/fonds/air.webp",
+ "art/fonds/feu.webp",
+ "art/fonds/terre.webp",
+ "art/personnages/orsalde-buste.webp",
+ "art/personnages/orsalde.webp",
  "art3d/gens.bin",
  "art3d/n_Bark_DeadTree.webp",
  "art3d/n_Bark_NormalTree.webp",
@@ -107,6 +112,7 @@ const FILES = [
  "js/ui/hero-view.js",
  "js/ui/horizon.js",
  "js/ui/intro-view.js",
+ "js/ui/portrait.js",
  "js/ui/prologue.js",
  "js/ui/quests-view.js",
  "js/ui/runes-view.js",

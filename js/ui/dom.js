@@ -2,7 +2,7 @@
 import { TYPES } from '../data/types.js';
 import { S } from '../core/state.js';
 import { byId } from '../data/characters.js';
-import { spriteUrl } from './sprites.js';
+import { faceOf, fondOf, spriteUrl } from './sprites.js';
 import { SIGIL } from './figures.js';
 import { sfx } from '../core/audio.js';
 import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
@@ -70,7 +70,7 @@ export const elIco = (t) => `<svg class="el" viewBox="-20 -30 40 40" role="img" 
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${elIco(t)}${TYPES[t].label}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
 /** Portrait en buste, pour les cartes. */
-export const bust = (sp, shiny) => `<span class="bust">${img(sp, shiny)}</span>`;
+export const bust = (sp, shiny) => (faceOf(sp) && !shiny) ? `<span class="bust painted"${fondOf(sp) ? ` style="background-image:url(${esc(fondOf(sp))})"` : ''}><img src="${esc(faceOf(sp))}" alt="" draggable="false" loading="lazy"></span>` : `<span class="bust">${img(sp, shiny)}</span>`;
 export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
 /** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
 export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
