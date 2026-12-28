@@ -20,9 +20,9 @@ export const MINIBOSS = {
 };
 
 export const PIECES = {
-  meche: { name: 'la mèche', from: 'au fond de la Ravine aux racines' },
-  huile: { name: 'l\'huile', from: 'au Camp des rôdeurs' },
-  verre: { name: 'le verre', from: 'chez Vieille-Écorce, au bout du sentier' },
+  meche: { name: 'la mèche', from: 'Ravine' },
+  huile: { name: 'l\'huile', from: 'Rôdeurs' },
+  verre: { name: 'le verre', from: 'Vieille-Écorce' },
 };
 
 // Leur place est choisie dans systems/terrain.js. hidden : invisible de loin.

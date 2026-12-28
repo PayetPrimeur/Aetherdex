@@ -11,7 +11,7 @@ import * as P from '../systems/progression.js';
 import { autoEquip } from '../systems/runes.js';
 import { autoGear, autoTeamGear } from '../systems/gear.js';
 import { ROLES, STATUS, kitOf, roleOf } from '../data/skills.js';
-import { action, ask, bar, bust, elIco, costTxt, esc, essIco, img, monCard, more, openDialog, rankTxt, resIco, typeTag, $ } from './dom.js';
+import { action, ask, bar, bust, chips, costTxt, elIco, esc, icon, img, monCard, more, openDialog, rankTxt, refreshDialog, resIco, tok, typeTag, $ } from './dom.js';
 import { backdrop, ghost, itemImg, runeImg } from './stage-art.js';
 import { toast } from './toasts.js';
 
@@ -61,8 +61,7 @@ function filtered() {
   }[f.sort];
   return list.sort((a, b) => b.fav - a.fav || by(a, b));
 }
-const opts = (list, val) => list.map(([v, t]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${esc(t)}</option>`).join('');
-const sel = (k, label, list) => `<label class="field">${label}<select id="f-${k}" data-change="filter" data-k="${k}">${opts(list, f[k])}</select></label>`;
+const sel = (k, label, list) => chips('filter', k, label, list, f[k]);
 
 const ICO = {
   auto: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.600 6.200L21 9l-5 4.200L17.600 20 12 16.200 6.400 20 8 13.200 3 9l6.400-.800Z"/></svg>',
@@ -119,15 +118,22 @@ function sheet() {
         <button class="btn ${fu.ok ? 'main' : ''} hold" data-act="fuseInfo">${fu.max ? 'Aube' : 'Fusion'}${fu.max ? '' : `<span class="c-i">${m.copies}/${fu.copies}</span>`}</button></div>
       <div class="orbs">${orb('auto', 'Équiper', 'autoAll', `data-id="${m.id}"`)}${orb('book', 'Sorts', 'monSkills')}${orb('stats', 'Stats', 'monStats')}${orb('heart', 'Favori', 'fav', `data-id="${m.id}" aria-pressed="${m.fav}"`, m.fav)}${orb(inTeam ? 'out' : 'plus', inTeam ? 'Retirer' : 'Équipe', 'toggleTeam', `data-id="${m.id}"`, inTeam)}</div></div></div>`;
 }
-const backBtn = () => '<button class="btn full" data-act="monBack">Retour</button>';
-const skills = () => { const sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = kitOf(sp), alt = STATUS[kit.status]; return `<h1>${esc(sp.name)}</h1><p><b>${esc(kit.ult)}</b><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p><p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>${more('skills', `<p>${esc(sp.lore)}</p><p>${cls.label} : ${cls.desc}</p><p>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</p>`)}${backBtn()}`; };
-const stats = () => { const m = S.mons[openId], c = P.monStats(m), t = c.gear, up = F.powerOf(c.battle) / F.powerOf(P.monStats(m, []).battle) - 1; return `<h1>${esc(byId(openId).name)}</h1><div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])}</b></div>`).join('')}<div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}</div>
+const backBtn = () => '<button class="btn line grow" data-act="monBack">Retour</button>';
+const skills = () => { const sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[sp.cls], kit = kitOf(sp), alt = STATUS[kit.status]; return `<div class="scene arts"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em></div><div class="idol" data-rar="${sp.rarity}">${img(sp, S.mons[openId].shiny)}</div>
+  <div class="art"><i class="big">${elIco(sp.types[0])}</i><b>${esc(kit.ult)}</b><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></div><div class="art"><i>${ICO.auto}</i><b>${role.active.name}</b><small>${role.active.desc}.</small></div>
+  <p class="lore">${esc(sp.lore)}</p>${backBtn()}</div>`; };
+const stats = () => { const m = S.mons[openId], c = P.monStats(m), t = c.gear, up = F.powerOf(c.battle) / F.powerOf(P.monStats(m, []).battle) - 1; const sp = byId(openId); return `<div class="scene arts"><div class="plate"><h1>${esc(sp.name)}</h1><em>${F.fmt(P.monPower(m))}</em></div><div class="idol" data-rar="${sp.rarity}">${img(sp, m.shiny)}</div><div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])}</b></div>`).join('')}<div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}</div>
   ${up > 0.005 ? more('gtotal', `<ul class="subs">${Object.entries(t.stats).filter(([, v]) => Math.abs(v) > 1e-6).map(([k, v]) => `<li><span>${GSTATS[k].label}</span><b class="num ${v < 0 ? 'neg' : ''}">${statText(k, v)}</b></li>`).join('')}</ul>${t.sets.filter((s) => s.n >= 2).map((s) => `<p><b>${esc(GEAR_SETS[s.id].label)}</b> ${s.n}/5</p>`).join('')}`, `Équipement : +${Math.round(up * 100)} %`) : ''}
-  ${more('iv', `<p>Caractère : ${NATURES[m.nat].label}. Potentiel : ${STATS.map((s) => `${STAT_LABEL[s]} ${m.iv[s]}`).join(', ')}.</p>`)}${backBtn()}`; };
-const fuseSheet = () => { const m = S.mons[openId], sp = byId(openId), fu = P.fuseCheck(m), frag = RARITY[sp.rarity].frags; if (fu.max) return `<h1>Rang Aube</h1><p class="rank-line">${rankTxt(m.rank)}</p>${m.copies ? `<button class="btn full" data-act="break" data-id="${m.id}">Briser 1 doublon ${resIco('frags', frag)}</button>` : ''}${backBtn()}`;
-  return `<h1>${F.RANKS[m.rank]} ▸ ${F.RANKS[m.rank + 1]}</h1><p class="rank-line">${rankTxt(m.rank)} ▸ ${rankTxt(m.rank + 1)}</p><div class="odds"><span class="ok"><b>×${(F.RANK_MULT[m.rank + 1] / F.RANK_MULT[m.rank]).toFixed(2).replace('.', ',')}</b><small>stats</small></span><span class="ok"><b>${F.levelCap(m.rank + 1)}</b><small>niveau max</small></span></div>
-    <div class="row wrap" style="justify-content:center"><span class="c-i ${fu.levelOk ? '' : 'no'}">Niv. ${F.levelCap(m.rank)}</span><span class="c-i ${fu.missing ? 'no' : ''}">Doublons ${m.copies}/${fu.copies}</span>${essIco(fu.type, `${fu.have}/${fu.essence}`, fu.have >= fu.essence)}${fu.larmes ? resIco('larmes', `${S.res.larmes}/1`) : ''}${fu.missing ? resIco('frags', fu.frags, `data-need="frags:${fu.frags}"`) : ''}</div>
-    <button class="btn main full" data-act="fuse" data-id="${m.id}" ${fu.ok ? '' : 'disabled'}>Fusionner</button>${m.copies ? `<button class="btn full" data-act="break" data-id="${m.id}">Briser 1 doublon ${resIco('frags', frag)}</button>` : ''}${more('fuse', `<p>${F.RANK_PERK[m.rank + 1]}.${fu.missing ? ' Les doublons manquants sont remplacés par des fragments.' : ''}</p>`)}${backBtn()}`; };
+  ${more('iv', `<p>Caractère : ${NATURES[m.nat].label}. Potentiel : ${STATS.map((s) => `${STAT_LABEL[s]} ${m.iv[s]}`).join(', ')}.</p>`)}${backBtn()}</div>`; };
+/** Fusion : la même personne, deux fois. À gauche aujourd'hui, à droite ce qu'elle devient. */
+const fuseSheet = () => { const m = S.mons[openId], sp = byId(openId), fu = P.fuseCheck(m), frag = RARITY[sp.rarity].frags, melt = m.copies ? `<button class="btn" data-act="break" data-id="${m.id}">Briser ${resIco('frags', frag)}</button>` : '';
+  if (fu.max) return `<div class="scene fuse"><div class="plate"><h1>Rang Aube</h1></div><div class="pair"><div class="idol dawned">${img(sp, m.shiny)}</div></div><p class="rank-line">${rankTxt(m.rank)}</p><div class="row">${melt}${backBtn()}</div></div>`;
+  const need = (ok, ico, txt, label) => tok(ico, txt, label, ok ? 'ok' : 'no');
+  return `<div class="scene fuse"><div class="plate"><h1>${F.RANKS[m.rank]} ▸ ${F.RANKS[m.rank + 1]}</h1></div>
+    <div class="pair" data-rar="${sp.rarity}"><div class="idol now">${img(sp, m.shiny)}${rankTxt(m.rank)}</div><span class="to">▸</span><div class="idol next">${img(sp, m.shiny)}${rankTxt(m.rank + 1)}</div></div>
+    <div class="gains"><b>×${(F.RANK_MULT[m.rank + 1] / F.RANK_MULT[m.rank]).toFixed(2).replace('.', ',')}<small>force</small></b><b>${F.levelCap(m.rank + 1)}<small>niveau max</small></b></div>
+    <div class="toks">${need(fu.levelOk, '<em>Niv</em>', F.levelCap(m.rank), 'niveau requis')}${need(!fu.missing, bust(sp, m.shiny), `${m.copies}/${fu.copies}`, 'doublons')}${need(fu.have >= fu.essence, elIco(fu.type), `${fu.have}/${fu.essence}`, 'essences')}${fu.larmes ? need(S.res.larmes > 0, icon.larmes, `${S.res.larmes}/1`, 'larme d\'aube') : ''}${fu.missing ? need(S.res.frags >= fu.frags, icon.frags, fu.frags, 'fragments à la place des doublons') : ''}</div>
+    <button class="btn main big" data-act="fuse" data-id="${m.id}" ${fu.ok ? '' : 'disabled'}>Fusionner</button><div class="row">${melt}${backBtn()}</div></div>`; };
 action('monSkills', () => openDialog(skills)); action('monStats', () => openDialog(stats)); action('fuseInfo', () => openDialog(fuseSheet));
 action('monBack', () => openMon(openId));
 action('monStep', ({ d }) => { const l = order(), i = l.indexOf(openId); openMon(l[(i + Number(d) + l.length) % l.length]); });
@@ -138,7 +144,7 @@ const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
 action('unknown', ({ id }) => toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
 action('scope', ({ v }) => { f.scope = v; shown = 60; drawList(); action.run('listTools'); });
-action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); });
+action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); refreshDialog(); });
 action('more', () => { shown += 90; drawList(); });
 action('autoTeam', () => { P.autoTeam(); autoTeamGear(); for (const id of S.team) if (id) autoEquip(id); sfx.ok(); });
 action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord quelqu\'un.'); if (r === 'last') toast('Garde au moins un personnage dans l\'équipe.'); });

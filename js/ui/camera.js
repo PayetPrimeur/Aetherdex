@@ -5,14 +5,16 @@ export const FAR = 1750;                        // au-delà, tout s'est fondu da
 const SIN = Math.sin(PITCH), COS = Math.cos(PITCH), NEAR = 0.26;
 
 /** x, y : point du sol visé. yaw : cap de la caméra. F : focale. D : recul. */
-export const cam = { x: 0, y: 0, yaw: 0, cos: 1, sin: 0, w: 0, h: 0, cy: 0, F: 1, D: 1, zoom: 1 };
+export const cam = { x: 0, y: 0, yaw: 0, cos: 1, sin: 0, w: 0, h: 0, cy: 0, F: 1, D: 1, zoom: 1, base: 1 };
 
 export function lens(w, h) {
   const tall = h > w;
   cam.w = w; cam.h = h; cam.cy = h * (tall ? 0.57 : 0.6);
-  cam.zoom = Math.min(1.05, Math.max(0.56, Math.min(w, h) / (tall ? 540 : 700)));
+  cam.base = cam.zoom = Math.min(1.05, Math.max(0.56, Math.min(w, h) / (tall ? 540 : 700)));
   cam.D = 1180; cam.F = cam.D * cam.zoom;
 }
+/** Se rapproche (k > 1) ou recule, sans changer d'angle. */
+export const lean = (k) => { cam.zoom = cam.base * k; cam.F = cam.D * cam.zoom; };
 export const turn = (yaw) => { cam.yaw = yaw; cam.cos = Math.cos(yaw); cam.sin = Math.sin(yaw); };
 
 /** Point du monde → repère de la caméra : u vers la droite, v vers le fond. */

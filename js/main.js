@@ -16,6 +16,7 @@ import * as World from './ui/world-view.js';
 import { PLACES } from './data/world-config.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
+import * as Duel from './ui/duel.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
@@ -39,7 +40,7 @@ const VIEWS = {
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
 const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur' };
-const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons']);          // écrans qui tiennent sans défiler
+const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene']);          // écrans qui tiennent sans défiler
 const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'] };
 let current = null;
 const dirtyViews = new Set();
@@ -129,7 +130,7 @@ async function start() {
   else Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) });
 
   startLoop({
-    tick: K.tick,
+    tick: (dt) => K.tick(dt * Duel.pace()),
     render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
     away: () => { greet(); },
   });

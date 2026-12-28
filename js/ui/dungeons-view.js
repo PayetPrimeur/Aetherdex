@@ -10,7 +10,7 @@ import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
 import { $, action, closeDialog, img, openDialog, resIco, rewardTxt, refreshNeeds, elIco } from './dom.js';
 import { artUrl } from './stage-art.js';
-import { lootHtml } from './arena-view.js';
+import { spoils } from './arena-view.js';
 import { sceneUrl } from './sprites.js';
 import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
@@ -59,5 +59,5 @@ action('sweep', ({ k, f }) => {
   const r = K.sweep(k, Number(f), o.runs, { type: typeOf(k), stopRare: o.stopRare });
   if (!r?.done) { sfx.no(); return toast(r?.reason || 'Étage pas encore gagné.'); }
   sfx.reveal(2);
-  openDialog(() => `<h1>Butin</h1>${lootHtml(r.loot)}<button class="btn main full" data-act="close">Continuer</button>`);
+  spoils('Butin', r.loot);
 });

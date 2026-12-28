@@ -73,6 +73,11 @@ export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, 
 /** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
 export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
 export const essIco = (t, n, ok = true) => `<span class="c-i ${ok ? '' : 'no'}" role="img" aria-label="${n} essences ${TYPES[t].label}">${elIco(t)}${n}</span>`;
+/** Jeton : une grande icône ronde et son nombre. C'est la forme des récompenses sur les écrans de jeu. */
+export const tok = (ico, n, label, cls = '') => `<span class="tok ${cls}" role="img" aria-label="${esc(String(n))} ${esc(label)}"><i>${ico}</i><b>${typeof n === 'number' ? fmt(n) : n}</b></span>`;
+export const tokens = (r, cls = '') => Object.entries(r).filter(([, n]) => n).map(([k, n]) => tok(icon[k] || '', n, resLabel(k, n) || k, cls)).join('');
+/** Choix par pastilles, à la place d'une liste déroulante. */
+export const chips = (act, k, label, opts, val) => `<div class="chips" role="group" aria-label="${esc(label)}"><b>${esc(label)}</b><div>${opts.map(([v, t]) => `<button data-act="${act}" data-k="${k}" data-value="${esc(String(v))}" aria-pressed="${String(v) === String(val)}">${esc(t)}</button>`).join('')}</div></div>`;
 export const rewardIco = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => resIco(k, n)).join('');
 export const bar = (ratio, color) => `<div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})${color ? `;background:${color}` : ''}"></i></div>`;
 export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, n, `data-need="${k}:${n}"`)).join('');
@@ -99,15 +104,17 @@ const opened = new Set();
 export const more = (key, html, label = 'Détails') => `<details class="more" data-more="${key}" ${opened.has(key) ? 'open' : ''}><summary>${label}</summary><div>${html}</div></details>`;
 document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; if (k) { if (e.target.open) opened.add(k); else opened.delete(k); } }, true);
 
-/* ---------- Fenêtre unique ---------- */
+/* ---------- Écran superposé : toujours plein cadre, jamais une boîte ---------- */
 let render = null;
-/** scene : décor plein écran (fiche de personnage) ; sinon une fenêtre encadrée. */
-export function openDialog(fn, scene = '') { render = fn; const d = $('#dialog'); d.classList.toggle('stage', !!scene); d.style.backgroundImage = scene ? `url("${scene}")` : ''; refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
+/** fn renvoie le contenu : un écran composé (class="scene …"), ou des éléments simples, alors centrés sur le décor.
+ *  scene : décor à montrer. Sans précision, celui du lieu ouvert, ou le monde assombri. */
+export function openDialog(fn, scene = null) { render = fn; const d = $('#dialog'), here = document.body.classList.contains('panel') ? $('#panel').style.backgroundImage : ''; d.className = 'stage'; d.style.backgroundImage = scene ? `url("${scene}")` : here; d.classList.toggle('veil', !scene && !here); refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
 export function refreshDialog() {
   if (!render) return;
   const d = $('#dialog'), top = d.scrollTop, focus = document.activeElement?.id;
   const typed = [...d.querySelectorAll('textarea')].map((t) => [t.id, t.value]);
-  d.innerHTML = `<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Fermer">${icon.close}</button></div><div class="dlg">${render()}</div>`;
+  const body = render(), whole = /^\s*<div class="(scene|hero-s)\b/.test(body);
+  d.innerHTML = `<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Fermer">${icon.close}</button></div><div class="dlg ${whole ? '' : 'flow'}">${body}</div>`;
   for (const [id, v] of typed) { const t = document.getElementById(id); if (t) t.value = v; }   // ne jamais perdre une saisie
   d.scrollTop = top;
   if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
@@ -118,6 +125,6 @@ export const dialogOpen = () => $('#dialog').open;
 
 /** Confirmation intégrée (confirm() est bloqué dans certains cadres). */
 export function ask(text, label, onYes) {
-  openDialog(() => `<h2>${esc(text)}</h2><div class="row"><button class="btn line grow" data-act="close">Annuler</button><button class="btn danger grow" data-act="yes">${esc(label)}</button></div>`);
+  openDialog(() => `<h2 class="ask">${esc(text)}</h2><div class="row"><button class="btn line grow" data-act="close">Annuler</button><button class="btn danger grow" data-act="yes">${esc(label)}</button></div>`);
   action('yes', () => { closeDialog(); onYes(); });
 }

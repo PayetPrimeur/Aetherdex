@@ -8,8 +8,9 @@ import * as World from '../systems/world.js';
 import * as E from '../systems/explore.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, bar, esc, openDialog, rewardIco, rewardTxt } from './dom.js';
-import { lootHtml } from './arena-view.js';
+import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
+import { spoils } from './arena-view.js';
+import { backdrop, drawing } from './stage-art.js';
 import { toast } from './toasts.js';
 
 const NOTES = ['#8fd8e8', '#ffd98a', '#c9a6ff', '#a6e8a0'];
@@ -55,7 +56,7 @@ function openChest(s) {
   if (!l) return;
   sfx.reveal(3); haptic('medium');
   const p = E.progress(s.zone), n = Object.values(l.poincons).reduce((a, b) => a + b, 0);
-  openDialog(() => `<h1>${esc(s.name)}</h1>${lootHtml({ ...l, punches: n })}<div class="row between"><small>${esc(W.ZONES[s.zone].name)}</small><b class="num">${pct(p.ratio)}</b></div>${bar(p.ratio)}<button class="btn main full" data-act="close">Prendre</button>`);
+  spoils(s.name, { ...l, punches: n }, `<div class="done-z"><b>${esc(W.ZONES[s.zone].name)}</b><span class="num">${pct(p.ratio)}</span>${bar(p.ratio)}</div>`, backdrop('foret'));
 }
 /* ---------- Miroirs, autel, statues ---------- */
 function rotate(s, i) {
@@ -206,17 +207,19 @@ export function target(p) {
 export const mapDots = () => E.open().filter((s) => E.state(s.id) != null).map((s) => ({ ...s, chest: E.state(s.id) === X.OPENABLE }));
 export const zoneLine = (i) => `${pct(Math.floor(E.progress(i).ratio * 100) / 100)}`;
 export const mapPip = () => E.prizesReady() > 0;
+/** Une zone : son monument, ce qu'il reste à y trouver, et trois coffres à ouvrir en chemin. */
 function zoneSheet(i) {
-  const z = W.ZONES[i], p = E.progress(i), next = E.nextPrize(i), got = E.claimed(i);
-  return `<button class="btn line" data-act="map">Revenir à la carte</button><h1>${esc(z.name)}</h1><div class="row between"><b>${pct(Math.floor(p.ratio * 100) / 100)}</b><small>${p.n} sur ${p.of}</small></div>
-    <div class="prize-bar">${bar(p.ratio)}${X.PRIZES.map((k, n) => `<i class="${n < got ? 'got' : p.ratio >= k.at ? 'ready' : ''}" style="left:${k.at * 100}%"></i>`).join('')}</div>
-    <ul class="subs">${p.rows.map((r) => `<li class="${r.n === r.of ? 'full' : ''}"><span>${r.label}</span><b class="num">${r.n} sur ${r.of}</b></li>`).join('')}</ul>
-    ${X.PRIZES.map((k, n) => `<div class="act"><div><h3>${k.at === 1 ? 'Zone complète' : pct(k.at)}</h3><p class="cost">${rewardIco(k.reward)}</p></div><button class="btn ${next?.i === n && next.ready ? 'main' : ''}" data-act="xPrize" data-i="${i}" ${next?.i === n && next.ready ? '' : 'disabled'}>${n < got ? 'Reçu' : 'Réclamer'}</button></div>`).join('')}`;
+  const z = W.ZONES[i], p = E.progress(i), next = E.nextPrize(i), got = E.claimed(i), mark = Art.markArt(z.id).img, seen = World.found(z.id);
+  return `<div class="scene zone"><div class="plate"><h1>${esc(z.name)}</h1></div>
+    <div class="monument ${seen ? '' : 'unknown'}"><img src="${mark.src || mark.toDataURL()}" alt="${seen ? esc(z.landmark.name) : 'Monument à découvrir'}"><b class="num">${pct(Math.floor(p.ratio * 100) / 100)}</b></div>
+    <ul class="rings">${p.rows.map((r) => `<li style="--p:${(r.n / r.of * 100).toFixed(0)}%" aria-label="${r.label} : ${r.n} sur ${r.of}"><i><b class="num">${r.n}<small>/${r.of}</small></b></i><small>${r.label.split(' ')[0]}</small></li>`).join('')}</ul>
+    <div class="prizes">${bar(p.ratio)}${X.PRIZES.map((k, n) => { const ready = next?.i === n && next.ready; return `<button class="${n < got ? 'got' : ready ? 'ready' : ''}" style="left:${k.at * 100}%" data-act="xPrize" data-i="${i}" ${ready ? '' : 'disabled'} aria-label="${pct(k.at)} : ${rewardTxt(k.reward)}">${drawing('coffre')}<small>${pct(k.at)}</small></button>`; }).join('')}</div>
+    <div class="row"><button class="btn line grow" data-act="map">Carte</button>${seen ? `<button class="btn main grow" data-act="travel" data-id="${z.id}">Y aller</button>` : ''}</div></div>`;
 }
 export function worldLine() {
   const t = E.total();
-  return `<div class="row between"><span>Monde <b>${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div>`;
+  return `<div class="world-p"><span>Monde <b class="num">${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div>`;
 }
-action('zoneInfo', ({ i }) => openDialog(() => zoneSheet(Number(i))));
-action('xPrize', ({ i }) => { const r = E.claimPrize(Number(i)); if (r) { sfx.reveal(3); toast(`+${rewardTxt(r)}`, 'legendaire'); openDialog(() => zoneSheet(Number(i))); } });
+action('zoneInfo', ({ i }) => openDialog(() => zoneSheet(Number(i)), backdrop('foret')));
+action('xPrize', ({ i }) => { const r = E.claimPrize(Number(i)); if (r) { sfx.reveal(3); toast(`+${rewardTxt(r)}`, 'legendaire'); openDialog(() => zoneSheet(Number(i)), backdrop('foret')); } });
 action('xWorld', () => { const r = E.claimWorld(); if (r) { sfx.reveal(4); toast(`Monde complet : +${rewardTxt(r)}`, 'mythique'); action.run('map'); } });

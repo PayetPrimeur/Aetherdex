@@ -16,8 +16,10 @@ import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
-import { $, action, icon, resName, more, openDialog, closeDialog, esc } from './dom.js';
+import * as Duel from './duel.js';
+import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
+import { backdrop, drawing } from './stage-art.js';
 import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
 import { EXTRAS } from '../data/zones-config.js';
@@ -30,7 +32,7 @@ let cv, g, dark, dg, VW = 0, VH = 0, dpr = 1;
 const { cam } = C;
 const me = { dir: 1, step: 0, moving: false };
 let goal = null, goalAct = null, stick = null, stuck = 0, near = null, clock = 0;
-let bits = [], lastZone = null, saveT = 0;
+let steps = [], bits = [], lastZone = null, saveT = 0;
 const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,9 +67,12 @@ function things() {
   return list;
 }
 
+action('lampLight', ({ z }) => { if (Zones.light(z)) { closeDialog(); sfx.reveal(3); haptic('heavy'); } });
 function lamp(z) {
-  if (Zones.light(z)) { sfx.reveal(3); haptic('heavy'); return; }
-  openDialog(() => `<h1>Lanterne de zone</h1>${Zones.isLit(z) ? '<p>Elle éclaire de nouveau.</p>' : `<ul class="pieces">${Zones.pieces(z).map((k) => `<li class="${k.got ? 'got' : ''}"><b>${k.name[0].toUpperCase() + k.name.slice(1)}</b><small>${k.got ? 'Trouvé' : `À chercher ${k.from}`}</small></li>`).join('')}</ul>`}<button class="btn main full" data-act="close">Continuer</button>`);
+  const lit = Zones.isLit(z), list = Zones.pieces(z), ready = !lit && list.every((k) => k.got);
+  openDialog(() => `<div class="scene lampe ${lit ? 'lit' : ''}"><div class="plate"><h1>${lit ? 'Lanterne allumée' : 'Lanterne éteinte'}</h1></div><span class="flame"></span>
+    <div class="sockets">${lit ? '' : list.map((k) => `<div class="socket ${k.got ? 'got' : ''}" role="img" aria-label="${k.name} : ${k.got ? 'trouvé' : 'à chercher, ' + k.from}"><i>${drawing(k.k)}</i><small>${k.got ? '✓' : k.from}</small></div>`).join('')}</div>
+    ${ready ? `<button class="btn main big" data-act="lampLight" data-z="${z}">Rallumer</button>` : ''}</div>`, backdrop('lanterne'));
 }
 
 /* ---------- Commandes ---------- */
@@ -113,7 +118,8 @@ function update(dt) {
     const want = W.SPEED * dt, got = World.move(p, dx * want, dy * want);
     const side = dx * cam.cos + dy * cam.sin;               // gauche ou droite à l'écran
     if (Math.abs(side) > 0.15) me.dir = side > 0 ? 1 : -1;
-    me.step += got / 26;
+    const was = me.step; me.step += got / 26;
+    if (Math.floor(me.step) > Math.floor(was) && !calm.matches) steps.push({ x: p.x + Math.random() * 14 - 7, y: p.y + 2, t: 0.5 });
     if (got > want * 0.2) stuck = 0;
     else if (goal && (stuck += dt) > 0.5) goal = null;
     if ((saveT += dt) > 2) { saveT = 0; markDirty(); }
@@ -177,10 +183,18 @@ function pips() {
 
 /* ---------- Rendu ---------- */
 const hop = (step, moving) => (moving ? Math.abs(Math.sin(step * 3.14)) * 7 : 0);
-function sprite(a, x, y, size, dir = 1, lift = 0) {
-  g.globalAlpha = 0.3; g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, y, size * 0.3, size * 0.09, 0, 0, 7); g.fill(); g.globalAlpha = 1;
-  if (!a.img) return;
-  g.save(); g.translate(x, y - lift); g.scale(dir, 1); g.drawImage(a.img, -size / 2, -size * 0.92, size, size); g.restore();
+/** Personnage du monde : il respire, et balance le bras en marchant. */
+function sprite(a, x, y, size, dir = 1, lift = 0, walk = null) {
+  const b = calm.matches ? 0 : Math.sin(clock * 2.4 + x * 0.7), s = walk == null || calm.matches ? 0 : Math.sin(walk * 3.14);
+  Art.drawActor(g, a, x, y, size, { dir, lift, sx: 1 - b * 0.012, sy: 1 + b * 0.02 - Math.abs(s) * 0.03, rot: s * 0.05 + (s ? 0.04 : 0), arm: s ? s * 0.32 : b * 0.05 });
+}
+/** Feuillages et herbes penchent avec le vent, pied fixe. */
+const SWAY = { chene: 0.016, bouleau: 0.024, sapin: 0.014, arbre: 0.018, buisson: 0.03, fougere: 0.05, herbe: 0.09, fleurs: 0.07 };
+function windy(q) {
+  const k = calm.matches ? 0 : SWAY[q.kind], a = Art.prop(q.kind, q.v);
+  if (!k) return baked(a, q.x, q.y, q.s);
+  const lean = (Math.sin(clock * 1.3 + q.x * 0.006 + q.y * 0.004) + 0.45 * Math.sin(clock * 3.1 + q.x * 0.05)) * k;
+  g.save(); g.transform(1, 0, -lean, 1, lean * q.y, 0); baked(a, q.x, q.y, q.s); g.restore();
 }
 function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 8) * s, a.w * s, a.h * s); }
 
@@ -210,24 +224,25 @@ function air() {
 
 const FLAT = new Set(['mare', 'morsure']);              // couchés sur le sol : dessinés avant tout le reste
 function draw() {
-  const p = S.world, items = [], floors = [], overs = [], lights = [], flats = [];
+  const duel = Duel.active(), p = duel ? Duel.center() : S.world, items = [], floors = [], overs = [], lights = [], flats = [];
   Land.use(g, dpr); Land.land(); Land.paths();
   Land.disc(W.CAMP.x, W.CAMP.y + 20, W.CAMP.r * 0.8, '#5b6a55', 0.35);
+  if (duel) { Land.disc(p.x, p.y, 400, '#c4cba0', 0.07); Land.disc(p.x, p.y, 290, '#d2d3a6', 0.09); }
   /** À l'écran, avec une marge en unités du monde. */
   const inside = (x, y, m = 130) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -40 && q.y < VH + 260 * q.s; };
 
   // Tout ce qui a une hauteur est trié du fond vers l'avant
   const wide = VW / cam.zoom * 1.05 + 160;
   World.propsIn(cam.x - wide, cam.y - C.FAR, cam.x + wide, cam.y + 900, (q) => {
-    if (!inside(q.x, q.y) || !World.isOpen(World.zoneAt(q.x, q.y))) return;
+    if (!inside(q.x, q.y) || (duel ? Duel.inArena(q.x, q.y) : !World.isOpen(World.zoneAt(q.x, q.y)))) return;
     if (FLAT.has(q.kind)) { flats.push(q); return; }
-    items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s), q.x, 'decor', q]);
+    items.push([q.y, () => windy(q), q.x, 'decor', q]);
   });
-  for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
-  Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
-  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.05), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
+  if (!duel) for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
+  if (!duel) Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
+  for (const l of World.landmarks) if ((duel ? !Duel.inArena(l.x, l.y) : World.isOpen(l.zone)) && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.05), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
   const full = chest().full, quests = readyCount();
-  for (const t of things()) {
+  for (const t of duel ? [] : things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const face = (C.local(t.x, t.y)[0] > 0 ? -1 : 1);
     if (t.view) {
@@ -251,15 +266,19 @@ function draw() {
       lights.push([t.x, t.y, 170, 0.8, 40]);
     }
   }
-  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 96, me.dir, hop(me.step, me.moving)); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
-  items.push([p.y, hero, p.x]);
-  lights.push([p.x, p.y, 420, 1, 20]);
+  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 96, me.dir, hop(me.step, me.moving), me.moving ? me.step : null); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
+  let scene = null;
+  if (duel) { scene = Duel.layers(g, dpr); items.push(...scene.items); lights.push(...scene.lights); } else {
+    items.push([p.y, hero, p.x]); lights.push([p.x, p.y, 420, 1, 20]);
+    for (const d of steps) floors.push([() => { g.globalAlpha = d.t * 0.5; g.fillStyle = '#c9bd9a'; g.beginPath(); g.arc(d.x, d.y, 15 - d.t * 13, 0, 7); g.fill(); g.globalAlpha = 1; }, d.x, d.y]);
+  }
 
   // À plat sur le sol
-  if (goal) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
+  if (goal && !duel) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const q of flats) { const o = C.project(q.x, q.y); if (o) { C.stand(g, dpr, q.x, q.y, o); baked(Art.prop(q.kind, q.v), q.x, q.y + 85 * q.s, q.s); } }
   for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
+  scene?.ground();
   // Debout, du plus loin au plus proche, avec un voile de brume tous les quelques pas
   const mine = C.depth(p.x, p.y); me.sx = C.project(p.x, p.y)?.x ?? VW / 2;
   const line = (y, fn, x, kind) => { const q = C.project(x, y); return q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s ? { v: q.v, q, y, x, fn, kind } : null; };
@@ -268,7 +287,7 @@ function draw() {
   // La brume recouvre les zones fermées, bouffée par bouffée
   const B = 170;
   for (let j = Math.floor((cam.y - C.FAR) / B); j <= (cam.y + 800) / B; j++) for (let i = Math.floor((cam.x - wide) / B); i <= (cam.x + wide) / B; i++) {
-    const x = (i + (j & 1) / 2) * B, y = j * B, z = World.zoneAt(x, y), a = x < -100 || y < -100 || x > W.WIDTH + 100 || y > W.HEIGHT + 100 ? 1 : z < 0 ? 0 : fogs[z];
+    const x = (i + (j & 1) / 2) * B, y = j * B, z = World.zoneAt(x, y), a = duel ? 0 : x < -100 || y < -100 || x > W.WIDTH + 100 || y > W.HEIGHT + 100 ? 1 : z < 0 ? 0 : fogs[z];
     if (a < 0.02) continue;
     const q = C.project(x, y); if (q && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s) row.push({ v: q.v, puff: a, q, i: i * 7 + j * 13 });
   }
@@ -281,7 +300,7 @@ function draw() {
     if (o.kind) {
       // Un arbre ou un bâtiment entre la caméra et le héros devient transparent .
       const im = o.prop && Art.prop(o.prop.kind, o.prop.v), w = im ? im.w * o.prop.s / 2 : 130, h = im ? im.h * o.prop.s : 210;
-      const near = h > 90 && o.v < mine - 10 && o.v > mine - h * 1.25 && Math.abs(o.q.x - me.sx) < (w + 16) * o.q.s, a = near ? 0.2 : o.kind === 'decor' && h > 90 && Explore.covers(o.x, o.y, w, h) ? 0.16 : 1;
+      const near = !duel && h > 90 && o.v < mine - 10 && o.v > mine - h * 1.25 && Math.abs(o.q.x - me.sx) < (w + 16) * o.q.s, a = near ? 0.2 : !duel && o.kind === 'decor' && h > 90 && Explore.covers(o.x, o.y, w, h) ? 0.16 : 1;
       if (near) veiled = true;
       g.globalAlpha = a; o.fn(); g.globalAlpha = 1;
     } else o.fn();
@@ -305,6 +324,7 @@ function draw() {
   const L = C.project(W.CAMP.x + 36, W.CAMP.y, 135);
   if (L && L.v < 1500) { const r = 240 * L.s, gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, r); gr.addColorStop(0, 'rgba(255,214,130,.42)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(L.x - r, L.y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
   air();
+  if (duel) return Duel.over();
   // Butin ramassé, par-dessus la nuit
   g.textAlign = 'center';
   const at = S.hero.name && C.project(p.x, p.y);
@@ -329,9 +349,15 @@ function ease(ms) {
 }
 export function frame(now) {
   const ms = now - prev, dt = Math.min(0.08, ms / 1000); prev = now;
-  if (!cv || document.querySelector('#battle[open]')) return;
+  if (!cv) return;
   clock += dt;
+  if (Duel.active()) {
+    stick = null; me.moving = false; keys.clear(); Duel.update(dt);
+    const [qx, qy] = Duel.quake(), cy = cam.cy; cam.x += qx / cam.zoom; cam.cy += qy; draw(); cam.x -= qx / cam.zoom; cam.cy = cy;
+    if (ms < 200) ease(ms); return;
+  }
   if (!blocked()) update(dt); else { stick = null; me.moving = false; }
+  steps = steps.filter((d) => (d.t -= dt) > 0);
   bits = bits.filter((b) => (b.t -= dt) > 0);
   for (const b of bits) { b.h += (b.vh ?? 26) * dt; if (b.vx) { b.x += b.vx * dt; b.vh -= 260 * dt; } }
   W.ZONES.forEach((_, i) => { const want = World.isOpen(i) ? 0 : 1; fogs[i] = fogs[i] == null || calm.matches ? want : fogs[i] + Math.max(-dt * 0.45, Math.min(dt, want - fogs[i])); });
@@ -363,7 +389,10 @@ function mapHtml() {
   const pos = (o) => `left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${(o.y / W.HEIGHT * 100).toFixed(1)}%`, dot = (o, c) => `<i class="${c}" style="${pos(o)}"></i>`, f = World.stagePos(S.campaign.best);
   const names = W.ZONES.map((z, i) => (World.isOpen(i) ? `<button class="mz " data-act="zoneInfo" data-i="${i}" style="${pos({ x: z.at[0], y: z.at[1] })}">${z.name}<small>${Explore.zoneLine(i)}</small></button>` : `<span class="mz off" style="${pos({ x: z.at[0], y: z.at[1] })}">?</span>`)).join('');
   const marks = World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => `<button class="gate-m" data-act="travel" data-id="${l.id}" style="${pos(l)}" aria-label="Voyager vers ${esc(l.name)}">◆</button>`).join('');
-  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap"><img src="${mapUrl()}" alt="">${names}${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? dot(f, 'f') : ''}${marks}${dot(S.world, 'me')}</div><button class="btn main full" data-act="goHome">Rentrer au campement</button>${more('map', '<p><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir, ◆ monument trouvé : touche-le pour y voyager</p>', 'Légende')}`;
+  return `<div class="scene atlas"><div class="plate"><h1>Carte</h1>${Explore.worldLine()}</div>
+    <div class="wmap"><img src="${mapUrl()}" alt="">${names}${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? dot(f, 'f') : ''}${marks}${dot(S.world, 'me')}</div>
+    <ul class="legend"><li><span class="key me"></span>Toi</li><li><span class="key f"></span>Combat</li><li><span class="key x"></span>Énigme</li><li><span class="key x c"></span>Coffre</li><li><span class="dia">◆</span>Voyage</li></ul>
+    <button class="btn main big" data-act="goHome">Campement</button></div>`;
 }
 
 export function init() {
@@ -392,6 +421,6 @@ export function init() {
   });
 }
 action('interact', () => near?.run());
-action('map', () => openDialog(mapHtml));
+action('map', () => openDialog(mapHtml, backdrop('foret')));
 action('goHome', () => { World.home(); goal = goalAct = null; closeDialog(); sfx.skill(); });
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

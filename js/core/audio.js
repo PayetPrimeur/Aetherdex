@@ -27,6 +27,14 @@ export const sfx = {
     const now = performance.now(); if (now - last < 40) return; last = now;
     note(crit ? 420 : 210 + Math.random() * 40, 0.07, { type: 'square', to: crit ? 180 : 90, vol: crit ? 0.5 : 0.28 });
   },
+  /** Coup porté : un choc grave, plus une couleur propre à l'élément. */
+  blow(el, power = 0.5) {
+    const now = performance.now(); if (now - last < 45) return; last = now;
+    note(150 + Math.random() * 30, 0.1 + power * 0.08, { type: 'square', to: 45, vol: 0.3 + power * 0.3 });
+    const [f, to, type] = { feu: [500, 120, 'sawtooth'], eau: [900, 300, 'sine'], terre: [90, 40, 'square'], air: [1200, 600, 'sine'], ombre: [240, 70, 'sawtooth'], lumiere: [1100, 1500, 'triangle'] }[el] || [300, 100, 'square'];
+    note(f, 0.14 + power * 0.12, { type, to, vol: 0.16 + power * 0.14 });
+  },
+  boom(power = 0.8) { note(120, 0.35 + power * 0.3, { type: 'square', to: 28, vol: 0.4 + power * 0.3 }); note(70, 0.5, { type: 'sawtooth', to: 24, vol: 0.3 * power }); },
   kill() { note(300, 0.13, { to: 620, vol: 0.35 }); },
   skill() { note(180, 0.3, { type: 'sawtooth', to: 720, vol: 0.4 }); },
   push() { note(95, 0.2, { type: 'sawtooth', to: 60, vol: 0.3 }); },

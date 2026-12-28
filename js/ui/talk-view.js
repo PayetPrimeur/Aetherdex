@@ -3,22 +3,23 @@ import { sfx } from '../core/audio.js';
 import { NPCS } from '../data/story-config.js';
 import * as Story from '../systems/story.js';
 import { haptic } from '../platform/platform.js';
-import { action, closeDialog, esc, img, openDialog, rewardIco, rewardTxt } from './dom.js';
+import { action, closeDialog, esc, img, openDialog, rewardTxt, tokens } from './dom.js';
 import { npcLook } from './world-art.js';
 import { toast } from './toasts.js';
 
 let t = null;
+/** Le personnage en grand, sa voix en bas de l'écran. On touche n'importe où pour continuer. */
 const sheet = () => {
   const c = NPCS[t.who], last = t.i >= t.lines.length - 1;
-  return `<div class="talk"><div class="who">${img(npcLook(t.who), false)}<div><h1>${esc(c.name)}</h1><small>${esc(c.job)}</small></div></div>
-    <p class="say" aria-live="polite">${esc(t.lines[t.i])}</p>
-    ${last && t.quest ? `<div class="note"><b>${esc(t.quest.title)}</b><br>${esc(t.mode === 'rendre' ? 'Quête terminée' : t.quest.todo)}<br>${rewardIco(t.quest.reward)}</div>` : ''}
-    <button class="btn main full" id="talk-next" data-act="talkNext">${!last ? 'Continuer' : { offre: 'J\'y vais', rendre: 'Merci' }[t.mode] || 'Au revoir'}</button></div>`;
+  return `<div class="scene vn" data-act="talkNext">${img(npcLook(t.who), false)}
+    ${last && t.quest ? `<div class="deal"><b>${esc(t.mode === 'rendre' ? t.quest.title : t.quest.todo)}</b><div class="toks">${tokens(t.quest.reward)}</div></div>` : '<span></span>'}
+    <div class="voice"><b class="name">${esc(c.name)}<small>${esc(c.job)}</small></b><p class="say" aria-live="polite">${esc(t.lines[t.i])}</p>
+      <button class="${last ? 'btn main' : 'go-on'}" id="talk-next" data-act="talkNext">${!last ? '<span aria-hidden="true">▾</span><span class="sr">Continuer</span>' : { offre: 'J\'y vais', rendre: 'Merci' }[t.mode] || 'Au revoir'}</button></div></div>`;
 };
 export function talk(who) {
   const q = Story.current(), mine = q?.npc === who, mode = mine ? Story.stateOf(q) : null;
   const p = mine && Story.progress(q);
-  const lines = mode === 'offre' ? q.ask : mode === 'rendre' ? q.end : mode === 'cours' ? [`${q.todo}. Tu en es à ${p.n} sur ${p.goal}.`] : [NPCS[who].idle];
+  const lines = mode === 'offre' ? q.ask : mode === 'rendre' ? q.end : mode === 'cours' ? [`${q.todo}. ${p.n} sur ${p.goal}.`] : [NPCS[who].idle];
   t = { who, mode, lines, i: 0, quest: mode === 'offre' || mode === 'rendre' ? q : null };
   openDialog(sheet);
 }
@@ -40,5 +41,5 @@ export function look(i) {
   if (!s) return;
   sfx.ok(); haptic();
   const q = Story.current(), p = Story.progress(q);
-  openDialog(() => `<div class="talk"><p class="say">${esc(s.text)}</p><p class="small">${esc(q.title)}, ${p.n} sur ${p.goal}</p><button class="btn main full" data-act="close">Continuer</button></div>`);
+  openDialog(() => `<div class="scene vn alone" data-act="close"><span></span><span></span><div class="voice"><b class="name">${esc(q.title)}<small>${p.n} / ${p.goal}</small></b><p class="say">${esc(s.text)}</p><button class="btn main" data-act="close">Continuer</button></div></div>`);
 }

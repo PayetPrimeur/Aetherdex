@@ -1,5 +1,5 @@
 // Dessins provisoires du monde : formes simples, pré-rendues une fois. À remplacer lors de l'étape design.
-import { figureSvg } from './figures.js';
+import { figureSvg, pivot } from './figures.js';
 import { artOf } from './sprites.js';
 import { ART } from '../data/art-list.js';
 import { lookOf } from '../data/characters.js';
@@ -112,17 +112,32 @@ export const markArt = (id) => bake('m' + id, 290, 280, MARK[id]);
 export const siteArt = (kind) => { const [w, h, fn] = SITE[kind]; return bake('x' + kind, w, h, fn); };
 export const placeArt = (id) => { const [w, h, fn] = PLACE[id]; return bake('b' + id, w, h, fn); };
 
-/* ---------- Personnages : les portraits existants, convertis une fois en image ---------- */
+/* ---------- Personnages : le corps d'un côté, le bras armé de l'autre, pour les animer ---------- */
+const PX = 360;
+function raster(src, done) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(im, 0, 0, PX, PX); done(c); }; im.src = src; }
+const inline = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', `<svg width="${PX}" height="${PX}" `));
 export function actor(sp, shiny = false) {
   const key = `a${sp.key}${shiny}`;
   if (!cache.has(key)) {
-    const out = { img: null, w: 100, h: 100 };
+    const out = { img: null, arm: null, at: pivot(sp) }, own = artOf(sp, shiny);
     cache.set(key, out);
-    const im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 360; c.getContext('2d').drawImage(im, 0, 0, 360, 360); out.img = c; };
-    im.src = artOf(sp, shiny) || 'data:image/svg+xml,' + encodeURIComponent(figureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="360" height="360" '));
+    if (own) raster(own, (c) => { out.img = c; });
+    else raster(inline(figureSvg(sp, shiny, 'bras')), (arm) => raster(inline(figureSvg(sp, shiny, 'corps')), (c) => { out.arm = arm; out.img = c; }));
   }
   return cache.get(key);
+}
+/** Silhouette blanche, pour l'éclair d'un coup reçu. */
+function white(a, k) { const w = 'w' + k; if (!a[w]) { const c = a[w] = document.createElement('canvas'); c.width = c.height = PX; const t = c.getContext('2d'); t.drawImage(a[k], 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = '#fff'; t.fillRect(0, 0, PX, PX); } return a[w]; }
+/** Personnage debout en (x, y). o : dir, lift, sx, sy, rot, arm (radians, + = vers l'avant), a (opacité), flash. */
+export function drawActor(g, a, x, y, size, o = {}) {
+  const { dir = 1, lift = 0, sx = 1, sy = 1, rot = 0, arm = 0, a: alpha = 1, flash = 0 } = o, k = Math.max(0.4, 1 - lift / 190);
+  g.globalAlpha = 0.32 * alpha * k; g.fillStyle = '#000'; g.beginPath(); g.ellipse(x, y, size * 0.3 * k, size * 0.1 * k, 0, 0, 7); g.fill();
+  if (!a.img) { g.globalAlpha = 1; return; }
+  const px = -size / 2 + a.at[0] * size, py = -size * 0.92 + a.at[1] * size;
+  const body = (im, limb) => { g.drawImage(im, -size / 2, -size * 0.92, size, size); if (limb) { g.save(); g.translate(px, py); g.rotate(arm); g.drawImage(limb, -size / 2 - px, -size * 0.92 - py, size, size); g.restore(); } };
+  g.save(); g.globalAlpha = alpha; g.translate(x, y - lift); g.scale(dir * sx, sy); g.rotate(rot); body(a.img, a.arm);
+  if (flash > 0.02) { g.globalAlpha = alpha * Math.min(0.62, flash * 0.75); body(white(a, 'img'), a.arm && white(a, 'arm')); }
+  g.restore(); g.globalAlpha = 1;
 }
 /** Apparence provisoire du héros, par classe : la même personne, qui change de tenue. */
 const looks = {};
