@@ -12,12 +12,23 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, 
 /* ---------- Scène, lumière, brume ---------- */
 const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
-const scene = new T.Scene(), MIST = new T.Color('#8cbccb'); scene.background = MIST; scene.fog = new T.Fog(MIST, 17, 46);
+const scene = new T.Scene(), MIST = new T.Color('#8cbccb'); scene.background = MIST; scene.fog = new T.Fog(MIST, 23, 56);
 const camera = new T.PerspectiveCamera(38, 1, 0.5, 160);
 scene.add(new T.HemisphereLight('#bfe4ff', '#4c5a34', 1.25));
-const sun = new T.DirectionalLight('#ffe2b0', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const sun = new T.DirectionalLight('#ffe2b0', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
 const fill = new T.DirectionalLight('#ffe9d2', 1.25); scene.add(fill, fill.target);
 const uTime = { value: 0 }, uHero = { value: new T.Vector3() };
+
+/* ---------- Ce qui passe devant le héros s'efface : l'écran reste toujours dégagé ---------- */
+const uView = { value: new T.Vector3(0, 0, 15) }, uAspect = { value: 1 };
+/** Trame fine plutôt que transparence : pas de tri, et rien ne coûte plus cher. */
+const SEE = `
+  { vec3 q = -vViewPosition; float dep = vViewPosition.z, front = smoothstep(uView.z - 0.6, uView.z - 2.2, dep);
+    vec2 a = vViewPosition.xy / dep + uView.xy / uView.z; a.y = -a.y; a.x = -a.x; float ring = smoothstep(uOpen * 0.62, uOpen, length(a * vec2(1., .8)));
+    float keep = min(mix(1., ring, front), smoothstep(uView.z * 0.5, uView.z * 0.72, dep));
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (keep < 0.995 && keep <= grain) discard; }`;
+const uOpen = { value: 0.3 };
+function clearable(m) { const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old?.call(m, s, r); s.uniforms.uView = uView; s.uniforms.uOpen = uOpen; s.fragmentShader = 'uniform vec3 uView; uniform float uOpen;\n' + s.fragmentShader.replace('void main() {', 'void main() {' + SEE); }; return m; }
 
 /* ---------- Relief : un vallon, un sentier, une rivière ---------- */
 const SIZE = 96, riverX = (z) => 9 + Math.sin(z * 0.13) * 3.4 + Math.sin(z * 0.31) * 0.8, pathX = (z) => Math.sin(z * 0.11 + 0.6) * 4.2 - 2.5, CROSS = -3.5;
@@ -43,7 +54,7 @@ const land = new T.Mesh(ground, new T.MeshStandardMaterial({ vertexColors: true,
 const waterMat = new T.ShaderMaterial({ transparent: true, fog: false, uniforms: { t: uTime, mist: { value: MIST } },
   vertexShader: 'varying vec3 w; varying float s; attribute float side; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; s=side; gl_Position=projectionMatrix*viewMatrix*p; }',
   fragmentShader: `varying vec3 w; varying float s; uniform float t; uniform vec3 mist; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){ float a=n(vec2(w.x*1.5,w.z*.7-t*1.1)), b=n(vec2(w.x*3.1+4.,w.z*1.5-t*1.9)); vec3 c=mix(vec3(.05,.25,.33),vec3(.16,.55,.6),a); float edge=smoothstep(.62,1.,abs(s)+b*.22); c=mix(c,vec3(.86,.97,.95),edge*.75); c+=smoothstep(.78,.86,a*.6+b*.45)*.55; float d=length(w-cameraPosition); c=mix(c,mist,smoothstep(17.,46.,d)); gl_FragColor=vec4(c,mix(.86,.97,edge));
+  void main(){ float a=n(vec2(w.x*1.5,w.z*.7-t*1.1)), b=n(vec2(w.x*3.1+4.,w.z*1.5-t*1.9)); vec3 c=mix(vec3(.05,.25,.33),vec3(.16,.55,.6),a); float edge=smoothstep(.62,1.,abs(s)+b*.22); c=mix(c,vec3(.86,.97,.95),edge*.75); c+=smoothstep(.78,.86,a*.6+b*.45)*.55; float d=length(w-cameraPosition); c=mix(c,mist,smoothstep(23.,56.,d)); gl_FragColor=vec4(c,mix(.86,.97,edge));
 #include <colorspace_fragment>
   }` });
 { const v = [], s = [], ix = []; for (let i = 0; i <= 120; i++) { const z = -SIZE / 2 + i * SIZE / 120; for (const k of [-1, 1]) { v.push(riverX(z) + k * 3, -0.42, z); s.push(k); } if (i) { const a = i * 2; ix.push(a - 2, a, a - 1, a - 1, a, a + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('side', new T.Float32BufferAttribute(s, 1)); g.setIndex(ix); scene.add(new T.Mesh(g, waterMat)); }
@@ -73,7 +84,7 @@ function windy(map, power, part = false, cut = 0.5) {
 }
 const leafMap = leafTexture('leaf'), leafMat = windy(leafMap, 0.05), leafGeo = new T.PlaneGeometry(1, 1), tufts = [];
 const tuft = (x, y, z, cx, cy, cz, size, color) => tufts.push({ x, y, z, n: new T.Vector3(x - cx, (y - cy) * 1.15 + 0.35, z - cz).normalize(), size, color });
-const bark = new T.MeshStandardMaterial({ color: '#6b5140', roughness: 1 }), barkParts = [], solids = [];
+const bark = clearable(new T.MeshStandardMaterial({ color: '#6b5140', roughness: 1 })), barkParts = [], solids = [];
 function limb(a, b, r0, r1) { const d = new T.Vector3().subVectors(b, a), g = new T.CylinderGeometry(r1, r0, d.length(), 9, 3); g.translate(0, d.length() / 2, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + (noise(p.getX(i) * 6 + a.x, p.getY(i) * 2 + a.z) - 0.5) * 0.4; p.setX(i, p.getX(i) * n); p.setZ(i, p.getZ(i) * n); } g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())); g.translate(a.x, a.y, a.z); barkParts.push(g); }
 const GREENS = [['#2f5a2c', '#5c8f36', '#a8c451'], ['#2a5433', '#4b8443', '#8fb85a'], ['#4b6a26', '#84a339', '#d0cf60']];
 function blob(cx, cy, cz, r, pal, n) { for (let i = 0; i < n; i++) { const u = rnd(-0.55, 1), a = rnd(6.283), q = Math.sqrt(1 - u * u), k = r * rnd(0.8, 1.02), x = cx + Math.cos(a) * q * k, y = cy + u * k * 0.8, z = cz + Math.sin(a) * q * k, c = new T.Color(pal[0]).lerp(new T.Color(pal[1]), smooth(-0.5, 0.35, u)).lerp(new T.Color(pal[2]), smooth(0.25, 1, u) * rnd(0.4, 0.9)); tuft(x, y, z, cx, cy, cz, r * rnd(0.62, 0.92), c); } }
@@ -89,7 +100,7 @@ for (let i = 0; i < 1500 && placed.length < 62; i++) { const x = rnd(-34, 36), z
 for (const [x, z] of [[-8.5, 5.5], [-9.5, -3], [5.2, 8.5]]) tree(x, z, 1.15);
 
 /* ---------- Pierre moussue, arche géante, rochers ---------- */
-const stoneMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const stoneMat = clearable(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
 /** Peint une pierre : mousse sur tout ce qui regarde le ciel. */
 function moss(g, amount = 0.5, wood = false) { if (wood) g.computeVertexNormals(); g = g.toNonIndexed(); if (!wood) g.computeVertexNormals(); const n = g.attributes.normal, p = g.attributes.position, c = new Float32Array(n.count * 3), a = new T.Color(wood ? '#6b4f3c' : '#6f7780'), b = new T.Color(wood ? '#a07c5c' : '#8d9089'), m = new T.Color('#5f8a35'), l = new T.Color('#a5bd52'), k = new T.Color(); for (let i = 0; i < n.count; i++) { const q = fbm(p.getX(i) * 0.9 + p.getY(i), p.getZ(i) * 0.9), up = smooth(amount - 0.35, amount + 0.15, n.getY(i) + (q - 0.5) * 0.7); k.copy(a).lerp(b, q).lerp(m.clone().lerp(l, smooth(0.45, 0.75, q)), up); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; }
 const stones = [];
@@ -125,9 +136,9 @@ var haloTex; function halo(size, x, y, z, color = '#ffc56b') { if (!haloTex) { c
 { const g = mergeGeometries(stones), m = new T.Mesh(g, stoneMat); m.castShadow = m.receiveShadow = true; scene.add(m); const b = new T.Mesh(mergeGeometries(barkParts), bark); b.castShadow = b.receiveShadow = true; scene.add(b); }
 /* Les touffes : tournées vers la caméra, mais éclairées selon leur place dans le volume */
 { const n = tufts.length, g = new T.InstancedBufferGeometry(); g.index = leafGeo.index; g.setAttribute('position', leafGeo.attributes.position); g.setAttribute('uv', leafGeo.attributes.uv); const pos = new Float32Array(n * 4), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); tufts.forEach((t, i) => { pos.set([t.x, t.y, t.z, t.size], i * 4); nor.set([t.n.x, t.n.y, t.n.z], i * 3); col.set([t.color.r, t.color.g, t.color.b], i * 3); }); g.setAttribute('ip', new T.InstancedBufferAttribute(pos, 4)); g.setAttribute('normal', new T.InstancedBufferAttribute(nor, 3)); g.setAttribute('ic', new T.InstancedBufferAttribute(col, 3)); g.instanceCount = n;
-  const place = (s) => { s.uniforms.t = uTime; s.vertexShader = 'uniform float t; attribute vec4 ip; attribute vec3 ic; varying vec3 vIc;\n' + s.vertexShader.replace('#include <begin_vertex>', `vIc=ic; float an=fract(sin(ip.x*12.9+ip.z*78.2)*43758.5)*6.283+sin(t*1.5+ip.x)*.07; vec2 q=mat2(cos(an),-sin(an),sin(an),cos(an))*position.xy*ip.w*1.5; vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vec3 transformed=ip.xyz+rt*q.x+up*q.y; transformed.x+=sin(t*1.6+ip.x*.5+ip.z*.4)*.06; transformed.y+=sin(t*2.3+ip.z)*.03;`); };
+  const place = (s, eye = true) => { s.uniforms.t = uTime; s.uniforms.uView = uView; s.uniforms.uOpen = uOpen; s.vertexShader = 'uniform float t; uniform vec3 uView; uniform float uOpen; attribute vec4 ip; attribute vec3 ic; varying vec3 vIc;\n' + s.vertexShader.replace('#include <begin_vertex>', `vIc=ic; float an=fract(sin(ip.x*12.9+ip.z*78.2)*43758.5)*6.283+sin(t*1.5+ip.x)*.07; vec2 q=mat2(cos(an),-sin(an),sin(an),cos(an))*position.xy*ip.w*1.5; vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); ${eye ? `vec4 vc=viewMatrix*vec4(ip.xyz,1.); float dep=-vc.z; vec2 a=vc.xy/dep-uView.xy/uView.z; float front=smoothstep(uView.z-.5,uView.z-1.8,dep); q*=min(mix(1.,smoothstep(uOpen*.62,uOpen*1.05,length(a*vec2(1.,.8))),front),smoothstep(uView.z*.5,uView.z*.74,dep));` : ''} vec3 transformed=ip.xyz+rt*q.x+up*q.y; transformed.x+=sin(t*1.6+ip.x*.5+ip.z*.4)*.06; transformed.y+=sin(t*2.3+ip.z)*.03;`); };
   const m = new T.MeshStandardMaterial({ map: leafMap, alphaTest: 0.5, roughness: 0.95 }); m.onBeforeCompile = (s) => { place(s); s.fragmentShader = 'varying vec3 vIc;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb*=vIc*1.12;').replace('#include <opaque_fragment>', 'outgoingLight += vIc*vec3(1.,.95,.6)*.13;\n#include <opaque_fragment>'); };
-  const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafMap, alphaTest: 0.5 }); d.onBeforeCompile = place;
+  const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: leafMap, alphaTest: 0.5 }); d.onBeforeCompile = (s) => place(s, false);
   const k = new T.Mesh(g, m); k.customDepthMaterial = d; k.castShadow = k.receiveShadow = true; k.frustumCulled = false; scene.add(k); }
 
 /* ---------- Herbe et fleurs ---------- */
@@ -155,7 +166,7 @@ const hero = (() => {
   add(head, S(0.335), hair, 0, 0.33, -0.05, null, [1.02, 0.95, 0.98]); for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, up = i % 3, r = 0.27 - up * 0.07, front = Math.cos(a) > 0.55; add(head, new T.ConeGeometry(0.1, front ? 0.24 : 0.34, 7), hair, Math.sin(a) * r, 0.44 + up * 0.09, Math.cos(a) * r - 0.02, [Math.cos(a) * (front ? 1.9 : 1.15), 0, -Math.sin(a) * 1.15]); }
   const arm = (s) => { const a = pivot(chest, s * 0.33, 0.27, 0); add(a, S(0.16), gold, s * 0.03, 0.02, 0, null, [1, 0.8, 1]); add(a, new T.CapsuleGeometry(0.075, 0.18, 4, 12), red, s * 0.03, -0.17, 0); const f = pivot(a, s * 0.03, -0.3, 0); add(f, new T.CapsuleGeometry(0.085, 0.14, 4, 12), dark, 0, -0.09, 0); add(f, new T.TorusGeometry(0.09, 0.022, 6, 14), gold, 0, -0.03, 0, [1.57, 0, 0]); add(f, S(0.095), skin, 0, -0.24, 0); a.userData.f = f; return a; }, L = arm(-1), R = arm(1);
   const sword = pivot(R.userData.f, 0, -0.25, 0.03); sword.rotation.x = 1.35; add(sword, new T.CylinderGeometry(0.028, 0.028, 0.26, 8), dark); add(sword, new T.BoxGeometry(0.32, 0.055, 0.075), gold, 0, 0.15, 0); const bl = new T.CylinderGeometry(0.05, 0.075, 0.95, 4); add(sword, bl, steel, 0, 0.65, 0, [0, 0.785, 0], [1, 1, 0.32]); add(sword, new T.ConeGeometry(0.05, 0.16, 4), steel, 0, 1.2, 0, [0, 0.785, 0], [1, 1, 0.32]); add(sword, S(0.04), gold, 0, -0.15, 0);
-  const leg = (s) => { const l = pivot(body, s * 0.135, 0.56, 0); add(l, new T.CapsuleGeometry(0.095, 0.14, 4, 12), dark, 0, -0.12, 0); const k = pivot(l, 0, -0.27, 0); add(k, new T.CapsuleGeometry(0.105, 0.1, 4, 12), red, 0, -0.08, 0); add(k, S(0.085), gold, 0, 0.02, 0.05); add(k, S(0.125), dark, 0, -0.2, 0.05, null, [0.9, 0.62, 1.35]); l.userData.k = k; return l; }, l = leg(-1), r = leg(1);
+  const leg = (s) => { const l = pivot(body, s * 0.135, 0.56, 0); add(l, new T.CapsuleGeometry(0.095, 0.14, 4, 12), dark, 0, -0.12, 0); const k = pivot(l, 0, -0.27, 0); add(k, new T.CapsuleGeometry(0.105, 0.1, 4, 12), red, 0, -0.08, 0); add(k, S(0.085), gold, 0, 0.02, 0.05); const ft = pivot(k, 0, -0.19, 0); add(ft, S(0.125), dark, 0, -0.01, 0.05, null, [0.9, 0.62, 1.35]); add(ft, S(0.07), gold, 0, 0.04, 0.13, null, [1, 0.5, 0.8]); l.userData.k = k; l.userData.f = ft; return l; }, l = leg(-1), r = leg(1);
   const cg = new T.PlaneGeometry(0.72, 1.02, 8, 10).translate(0, -0.51, 0), cape = add(chest, cg, cloth, 0, 0.32, -0.2); cape.userData.o = cg.attributes.position.array.slice();
   scene.add(root); return { root, body, chest, head, L, R, l, r, cape, sword };
 })();
@@ -189,6 +200,12 @@ function spellsTick(dt) {
 }
 
 /* ---------- Boucle ---------- */
+/* Une foulée en huit poses clés, lissées : appui, amorti, passage, poussée, envol, genou replié, genou haut, extension. */
+const THIGH = [0.62, 0.42, 0.02, -0.5, -0.66, -0.1, 0.78, 0.86], KNEE = [0.18, 0.55, 0.42, 0.14, 0.4, 1.5, 1.5, 0.62], ANKLE = [-0.28, 0.02, 0.1, 0.12, 0.72, 0.5, 0.05, -0.2];
+const pose = (K, ph) => { const u = ((ph % 1) + 1) % 1 * 8, i = Math.floor(u), f = u - i, a = K[(i + 7) % 8], b = K[i % 8], c = K[(i + 1) % 8], d = K[(i + 2) % 8]; return 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); };
+/** Ressort : la tête, le buste et la cape suivent avec un temps de retard, comme de vraies masses. */
+const spring = (k, c) => { let x = 0, v = 0; return (to, dt) => { v += ((to - x) * k - v * c) * dt; x += v * dt; return x; }; };
+const leanX = spring(70, 11), leanZ = spring(60, 9), bob = spring(150, 13), headY = spring(45, 9), nod = spring(80, 9), capeS = spring(26, 5); let prevYaw = 0, prevSpeed = 0;
 let step = 0, speed = 0, idle = 0; const target = new T.Vector3(), look = new T.Vector3(); look.copy(hero.root.position);
 const feet = (x, z) => globalThis.deck(x, z) ?? height(x, z);
 function tick(dt) {
@@ -198,14 +215,26 @@ function tick(dt) {
   const dry = (a, b) => (river(a, b) > 2.35 || globalThis.deck(a, b) !== null) && Math.hypot(a - 1, b) < 24 && b < 14; if (!dry(x, z)) { if (dry(x, p.z)) z = p.z; else if (dry(p.x, z)) x = p.x; else { x = p.x; z = p.z; } }
   p.x = x; p.z = z; p.y += (feet(x, z) - p.y) * Math.min(1, dt * 14); if (want > 0.1 && castT > 0.7) { let a = Math.atan2(dx, dz) - hero.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); hero.root.rotation.y += a * Math.min(1, dt * 11); }
   // Marche, souffle, geste du sort
-  step += dt * speed * 9.5; const s = Math.sin(step), w = speed, b = Math.sin(t * 2.1), c = castT < 0.95 ? castT / 0.95 : 1, up = c < 1 ? (c < 0.4 ? c / 0.4 : 1 - (c - 0.4) / 0.6) : 0;
-  hero.l.rotation.x = s * 0.85 * w; hero.r.rotation.x = -s * 0.85 * w; hero.l.userData.k.rotation.x = Math.max(0, -Math.cos(step)) * 1.05 * w; hero.r.userData.k.rotation.x = Math.max(0, Math.cos(step)) * 1.05 * w;
-  hero.L.rotation.set(-s * 0.75 * w + b * 0.03, 0, -0.16 - up * 0.5); hero.R.rotation.set(s * 0.5 * w - 0.18 - up * 2.75, 0, 0.18); hero.R.userData.f.rotation.x = -0.45 - w * 0.35 + up * 0.3; hero.L.userData.f.rotation.x = -0.25 - w * 0.75;
-  hero.body.position.y = Math.abs(Math.cos(step)) * 0.075 * w + b * 0.008; hero.chest.rotation.set(0.13 * w - up * 0.2, s * 0.13 * w, 0); hero.head.rotation.set(-0.08 * w + b * 0.02, -s * 0.09 * w + Math.sin(t * 0.6) * 0.16 * (1 - w), 0); hero.chest.scale.set(1, 1 + b * 0.012, 1);
-  const cp = hero.cape.geometry.attributes.position, o = hero.cape.userData.o; for (let i = 0; i < cp.count; i++) { const k = -o[i * 3 + 1]; cp.setX(i, o[i * 3] * (0.72 + k * 0.5)); cp.setZ(i, o[i * 3 + 2] - k * k * (0.12 + w * 0.5) - Math.sin(t * 4 + k * 4 + o[i * 3] * 3) * 0.05 * k * (0.6 + w * 1.6) - 0.05 * k); } cp.needsUpdate = true; hero.cape.geometry.computeVertexNormals();
+  const w = smooth(0, 0.85, speed), run = smooth(0.45, 1, speed), b = Math.sin(t * 2.0), c = castT < 0.95 ? castT / 0.95 : 1, up = c < 1 ? (c < 0.4 ? smooth(0, 1, c / 0.4) : 1 - smooth(0, 1, (c - 0.4) / 0.6)) : 0, H = hero;
+  step += dt * (speed > 0.03 ? 1.05 + speed * 0.72 : 0) * (0.94 + 0.06 * Math.sin(step * 12.566)); const ph = step, amp = w * lerp(0.62, 1, run), P = 6.2832 * ph, rest = 1 - w;
+  let yawV = Math.atan2(Math.sin(H.root.rotation.y - prevYaw), Math.cos(H.root.rotation.y - prevYaw)) / Math.max(dt, 0.001); prevYaw = H.root.rotation.y; const acc = (speed - prevSpeed) / Math.max(dt, 0.001); prevSpeed = speed;
+  const lx = leanX(0.2 * run * w + clamp(acc * 0.075, -0.3, 0.3), dt), lz = leanZ(clamp(-yawV * 0.045 * w, -0.32, 0.32), dt), shift = Math.sin(t * 0.55) * rest;
+  // Jambes : la même foulée, décalée d'une demi-phase
+  for (const [leg, o, sd] of [[H.l, 0, -1], [H.r, 0.5, 1]]) { leg.rotation.x = -pose(THIGH, ph + o) * amp + 0.04 * rest; leg.rotation.z = sd * (0.05 + 0.03 * rest) - shift * 0.05; leg.rotation.y = sd * 0.12 * rest; leg.userData.k.rotation.x = pose(KNEE, ph + o) * amp + (0.06 + Math.max(0, shift * sd) * 0.22) * rest; leg.userData.f.rotation.x = pose(ANKLE, ph + o) * amp - (0.1 + Math.max(0, shift * sd) * 0.15) * rest; }
+  // Bassin : il porte le poids d'une jambe sur l'autre, tourne avec elle et rebondit
+  H.body.position.y = bob((0.03 - Math.cos(P * 2 - 1.55) * 0.062) * amp, dt) - Math.abs(shift) * 0.012 - up * 0.05; H.body.position.x = Math.sin(P) * 0.028 * w + shift * 0.035; H.body.rotation.set(lx, Math.sin(P) * 0.2 * amp, lz + Math.sin(P) * 0.055 * w - shift * 0.035);
+  // Buste : il contre le bassin, un peu en retard, et respire
+  H.chest.rotation.set(0.05 * w + Math.sin(P * 2 + 0.5) * 0.045 * w + b * 0.018 * rest - up * 0.26, -Math.sin(P - 0.35) * 0.4 * amp - up * 0.45, -Math.sin(P - 0.3) * 0.075 * w + shift * 0.05); H.chest.scale.set(1 - b * 0.006, 1 + b * 0.016 * (1 + w * 0.4), 1 + b * 0.012);
+  // Bras : souples, coudes qui se referment vers l'avant et s'ouvrent vers l'arrière
+  const sl = Math.sin(P - 0.25), sr = -sl, el = 0.5 + 0.5 * Math.sin(P - 0.75), er = 1 - el;
+  H.L.rotation.set(sl * 0.95 * amp + 0.1 * w + (0.05 + b * 0.035) * rest, 0.18 * w, -0.2 - 0.12 * w - b * 0.02 * rest - up * 0.6); H.L.userData.f.rotation.set(-(0.3 + (0.75 + (1 - el) * 0.75) * w), 0, 0.12 * w);
+  H.R.rotation.set(sr * 0.72 * amp + 0.18 * w + (0.02 - b * 0.03) * rest - up * 2.85, -0.12 * w, 0.2 + 0.14 * w + b * 0.02 * rest); H.R.userData.f.rotation.set(-(0.35 + (0.4 + (1 - er) * 0.55) * w) + up * 0.35, 0, 0);
+  // Tête : elle garde le regard droit, avec un léger retard ; au repos, elle regarde autour
+  const gaze = Math.sin(t * 0.43) * Math.sin(t * 0.17 + 1) * 0.75; H.head.rotation.set(nod(-lx * 0.75 - 0.03 * w - Math.sin(P * 2 + 1.4) * 0.05 * w + b * 0.02 * rest + up * 0.15, dt), headY(gaze * rest + clamp(yawV * 0.05, -0.35, 0.35) + Math.sin(P - 0.35) * 0.22 * amp, dt), -lz * 0.6 + Math.sin(t * 0.7) * 0.04 * rest);
+  const drag = capeS(speed + clamp(acc * 0.05, -0.3, 0.3), dt), flow = lz * 2.2; const cp = hero.cape.geometry.attributes.position, o = hero.cape.userData.o; for (let i = 0; i < cp.count; i++) { const k = -o[i * 3 + 1], ox = o[i * 3]; cp.setX(i, ox * (0.72 + k * 0.5) + flow * k * k * 0.35 + Math.sin(t * 3.1 - k * 3) * 0.03 * k); cp.setZ(i, o[i * 3 + 2] - 0.05 * k - k * k * (0.1 + drag * 0.62) - Math.sin(t * (3 + w * 5) - k * 5.2 + ox * 3) * k * (0.03 + w * 0.075)); } cp.needsUpdate = true; hero.cape.geometry.computeVertexNormals();
   uHero.value.copy(p); spellsTick(dt); lamps.forEach((l, i) => { l.rotation.z = Math.sin(t * 0.9 + i) * 0.09; }); rays.forEach((r) => { r.material.opacity = 0.2 + Math.sin(t * 0.4 + r.userData.p) * 0.08; }); dust.position.set(Math.sin(t * 0.2) * 0.8, Math.sin(t * 0.33) * 0.5, Math.cos(t * 0.17) * 0.8);
   // Caméra haute, qui suit avec douceur
-  const tall = innerHeight > innerWidth, D = tall ? 15.5 : 13.5; target.set(p.x, p.y + 0.9, p.z - (tall ? 0.6 : 0.2)); look.lerp(target, Math.min(1, dt * 4.5)); camera.position.set(look.x + (Math.random() - 0.5) * shake * 0.35, look.y + D * 0.66 + (Math.random() - 0.5) * shake * 0.35, look.z + D * 0.75); camera.lookAt(look.x, look.y, look.z); sun.position.set(look.x - 15, 30, look.z - 13); sun.target.position.copy(look); fill.position.set(look.x + 5, look.y + 9, look.z + 14); fill.target.position.copy(look);
+  const tall = innerHeight > innerWidth, D = (tall ? 20.5 : 17.5) * (globalThis.demo?.zoom || 1); target.set(p.x, p.y + 0.9, p.z - (tall ? 0.6 : 0.2)); look.lerp(target, Math.min(1, dt * 4.5)); camera.position.set(look.x + (Math.random() - 0.5) * shake * 0.35, look.y + D * 0.66 + (Math.random() - 0.5) * shake * 0.35, look.z + D * 0.75); camera.lookAt(look.x, look.y, look.z); camera.updateMatrixWorld(); uView.value.set(p.x, p.y + 0.8, p.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = tall ? 0.21 : 0.2; sun.position.set(look.x - 15, 30, look.z - 13); sun.target.position.copy(look); fill.position.set(look.x + 5, look.y + 9, look.z + 14); fill.target.position.copy(look);
 }
 let ratio = Math.min(1.75, devicePixelRatio || 1); function size() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 44 : 36; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 let last = 0, slow = 0; function frame(now) { const ms = now - last; last = now; tick(Math.min(0.05, ms / 1000)); renderer.render(scene, camera); slow = slow * 0.96 + (ms > 25 && ms < 200 ? 0.04 : 0); if (slow > 0.75 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.3); slow = 0; size(); if (ratio < 1.2) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } requestAnimationFrame(frame); }
