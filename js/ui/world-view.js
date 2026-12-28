@@ -202,7 +202,7 @@ function quickNav() {
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
-  $('#quick-nav [data-to="quetes"] .pip').hidden = !readyCount();
+  $('#quick-nav [data-to="quetes"] .pip').hidden = $('#fold .pip').hidden = !readyCount();
 }
 
 /* ---------- Rendu ---------- */
@@ -285,7 +285,8 @@ function draw() {
   for (const t of duel ? [] : things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const face = (C.local(t.x, t.y)[0] > 0 ? -1 : 1);
-    if (t.tag && Math.hypot(t.x - p.x, t.y - p.y) < (t.view ? 900 : t.gate ? 420 : t.npc ? 240 : 380)) tags.push(t);
+    // Un nom n'apparaît qu'en approchant, en fondu.
+    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0) tags.push(t);
     if (t.view) {
       items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
       if (t.id === 'lanterne') lights.push([t.x + 36, t.y, 560 + Math.sin(clock * 3) * 7, 1, 120]); else lights.push([t.x, t.y, 130, 0.7, 40]);
@@ -369,7 +370,7 @@ function draw() {
   if (duel) return Duel.over();
   // Le nom de chaque lieu, au-dessus de lui, lisible de jour comme de nuit
   g.textAlign = 'center';
-  if (!speech()) for (const t of tags) label(t);
+  if (!speech()) for (const t of tags) { g.globalAlpha = t.show; label(t); } g.globalAlpha = 1;
   // Butin ramassé
   const at = S.hero.name && C.project(p.x, p.y);
   if (at) { const y = at.y + 21; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
@@ -392,7 +393,7 @@ function label(t) {
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
   // Un petit panneau de bois
   const l = o.x - w / 2, top = o.y - k; g.fillStyle = t.hot ? '#8a3a30' : '#6b4a35'; g.strokeStyle = '#24160f'; g.lineWidth = 2; g.beginPath(); g.moveTo(l + 2, top + 1); g.lineTo(l + w * 0.4, top - 1); g.lineTo(l + w - 2, top + 1); g.lineTo(l + w + 3, o.y); g.lineTo(l + w - 1, o.y + k); g.lineTo(l + w * 0.55, o.y + k + 1.5); g.lineTo(l + 1, o.y + k - 1); g.lineTo(l - 3, o.y); g.closePath(); g.fill(); g.stroke();
-  g.strokeStyle = '#ffe7bd'; g.globalAlpha = 0.2; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l + 4, top + 4); g.lineTo(l + w - 4, top + 3); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = '#ffe7bd33'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l + 4, top + 4); g.lineTo(l + w - 4, top + 3); g.stroke();
   g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
 function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
@@ -465,8 +466,8 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); quickNav();
-  setInterval(() => { if (document.hidden) return; if (lastZone >= 0) pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
+  World.place(); size(); quickNav(); let was = ''; try { was = localStorage.getItem('aetherdex-menu'); } catch { /* navigation privée */ } fold(was === '1');
+  setInterval(() => { if (document.hidden) return; pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   World.discover();
   addEventListener('resize', () => size());
@@ -489,6 +490,9 @@ export function init() {
   });
 }
 action('interact', () => near?.run());
+/** Le menu de gauche se déroule ou se range ; le choix est retenu sur cet appareil. */
+function fold(open) { document.body.classList.toggle('open-menu', open); $('#fold').setAttribute('aria-expanded', open); try { localStorage.setItem('aetherdex-menu', open ? '1' : ''); } catch { /* navigation privée */ } }
+action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
 action('goHome', () => { World.home(); goal = goalAct = null; closeDialog(); sfx.skill(); });
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

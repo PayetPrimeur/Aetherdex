@@ -282,6 +282,12 @@ await test('monde : la carte se découvre en marchant, un monument trouvé sert 
   const old = JSON.parse(JSON.stringify(S)); delete old.world.map; old.campaign.best = 22; old.zones.lit = ['lisiere']; old.world.glows = ['lisiere-l1']; const o = hydrate(old); assert.equal(o.world.x, 0); assert.deepEqual(o.world.marks, ['lisiere', 'souches', 'gue']); assert.deepEqual(o.world.glows, ['lisiere-l1']);
   const bad = JSON.parse(JSON.stringify(S)); bad.world.seen = '<img>'; bad.world.marks = ['x', '<b>']; const b = hydrate(bad); assert(/^0+$/.test(b.world.seen)); assert.deepEqual(b.world.marks, []);
 });
+await test('rivières : on ne passe que par les ponts et les gués, chaque gué a ses pierres', () => {
+  newGame(); S.campaign.best = 60; S.zones.lit = ['lisiere']; const m = Wd.map(); assert(m.bridges.length >= 8); let wetN = 0;
+  for (const b of m.bridges) { const c = b.pts[b.pts.length >> 1]; assert(Wd.free(c.x, c.y), b.kind); if (b.kind === 'gue') { const l = Wd.stones(b); assert(l.length >= 3); for (let i = 1; i < l.length; i++) assert(Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y) > 42); for (const k of b.banks) { const p = { ...k }; Wd.move(p, 0, 0); assert(Wd.water(p.x, p.y) < -8, 'rive'); } } }
+  for (const r of m.rivers) for (const q of r.pts) if (m.bridges.every((b) => b.pts.every((k) => Math.hypot(k.x - q.x, k.y - q.y) > 110)) && q.x > 200 && q.y > 200 && q.x < Wc.WIDTH - 200 && q.y < Wc.HEIGHT - 200) { wetN++; assert(!Wd.free(q.x, q.y), 'eau'); }
+  assert(wetN > 60);
+});
 await test('monde : ramassage, repousse, coffre unique, brume respectée', () => {
   newGame(); const now = Date.now(), n = Wd.map().nodes, or = n.find((x) => x.kind === 'or' && x.zone === 0), co = n.find((x) => x.kind === 'coffre' && x.zone === 0), far = n.find((x) => x.zone === 3);
   assert(Wd.pickNode(or, now).gold > 0); assert.equal(Wd.pickNode(or, now), null); assert(Wd.pickNode(or, now + 6.1 * 3600e3));

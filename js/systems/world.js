@@ -97,11 +97,13 @@ export function stones(b) {
   const len = run.at(-1), at = (d) => { const i = Math.max(1, run.findIndex((v) => v >= d)), k = (d - run[i - 1]) / (run[i] - run[i - 1] || 1), p = b.pts[i - 1], q = b.pts[i]; return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; }, m = Math.max(3, Math.round((len - 44) / 56));
   const u = b.pts[0], v = b.pts.at(-1), d = Math.hypot(v.x - u.x, v.y - u.y) || 1, nx = -(v.y - u.y) / d, ny = (v.x - u.x) / d;
   b.stones = Array.from({ length: m }, (_, i) => { const p = at(28 + (len - 56) * (m === 1 ? 0.5 : i / (m - 1))), o = (i % 2 ? 9 : -9); return { x: p.x + nx * o, y: p.y + ny * o }; });
-  const ex = (v.x - u.x) / d * 30, ey = (v.y - u.y) / d * 30; b.banks = [{ x: u.x - ex, y: u.y - ey }, { x: v.x + ex, y: v.y + ey }];
+  // La rive : on prolonge le chemin dans son propre sens, jusqu'à la terre ferme.
+  const bank = (e, from) => { const l = Math.hypot(e.x - from.x, e.y - from.y) || 1, ux = (e.x - from.x) / l, uy = (e.y - from.y) / l; let best = null; for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) { const c = Math.cos(turn), z = Math.sin(turn), x = ux * c - uy * z, y = ux * z + uy * c; for (let k = 14; k < 110; k += 8) { const q = { x: e.x + x * k, y: e.y + y * k }; if (T.depthOf(q.x, q.y) < -34 && T.openness(q.x, q.y) > -30) { if (!best || k < best.k) best = { ...q, k }; break; } } } return best || e; };
+  b.banks = [bank(u, b.pts[2]), bank(v, b.pts.at(-3))];
   return b.stones;
 }
 /** Vrai si on peut se tenir là. */
-export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && move(p, 0, 0) < 0.6; };
+export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && (T.depthOf(x, y) <= -13 || !!T.deckAt(x, y, -8)) && move(p, 0, 0) < 0.6; };
 export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed(); }
 /** Position de départ valide, même après une mise à jour de la carte. */
 export function place() { if (!S.world.x || !allowed(S.world.x, S.world.y) || openness(S.world.x, S.world.y) < T.THICK - 5) home(); move(S.world, 0, 0); }

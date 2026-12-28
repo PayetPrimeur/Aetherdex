@@ -200,7 +200,7 @@ function make() {
   // Une merveille par zone, dans la trouée la plus éloignée du sentier principal
   W.ZONES.forEach((z, zone) => {
     const kind = W.WONDERS[zone], far = (p) => Math.min(...main[zone].map((q) => dist(q, p))), mine = ponds.filter((p) => zoneAt(p.x, p.y) === zone).sort((a, b) => far(b) - far(a));
-    for (const slack of [50, 24, 6]) for (const p of mine) {
+    for (const slack of [50, 24, 6, -25]) for (const p of mine) {
       const y = p.y + 20; if (trails.some((r) => r.pts.some((q) => dist(q, { x: p.x, y }) < W.PROP_R[kind] + slack))) continue;
       for (let i = props.length - 1; i >= 0; i--) if (dist(props[i], { x: p.x, y }) < W.PROP_R[kind] + 60 || (W.PROP_R[props[i].kind] && Math.abs(props[i].x - p.x) < 130 && props[i].y > y && props[i].y < y + 210)) props.splice(i, 1);
       props.push({ kind, x: Math.round(p.x), y: Math.round(y), s: 1, v: 0, wonder: true }); ponds.splice(ponds.indexOf(p), 1); return;
