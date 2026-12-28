@@ -27,7 +27,7 @@ function gate() {
   const gain = first && tier === 1 && c.piece ? tok(drawing(c.piece), '1', PIECES[c.piece].name, 'rare') : '';
   return `<div class="scene rav"><div class="plate"><h1>${esc(c.name)}</h1></div>
     <div class="pit">${trail(-1)}<div class="lord">${img(namedBoss(c.boss.type, c.boss.name), false)}<b>${esc(c.boss.name)}</b></div>
-      <div class="side l">${tokens(expedReward(tier))}</div><div class="side r">${first ? tokens(expedFirst(tier), 'rare') + gain : ''}</div></div>
+      <div class="side west">${tokens(expedReward(tier))}</div><div class="side east">${first ? tokens(expedFirst(tier), 'rare') + gain : ''}</div></div>
     ${top ? `<div class="depth"><button class="arrow" data-act="exTier" data-d="-1" ${tier > 1 ? '' : 'disabled'} aria-label="Moins profond">‹</button><b><small>Profondeur</small><span class="num">${tier}</span></b><button class="arrow" data-act="exTier" data-d="1" ${tier <= top ? '' : 'disabled'} aria-label="Plus profond">›</button></div>` : '<span></span>'}
     <button class="btn main big" data-act="exStart" ${team ? '' : 'disabled'}>${team ? 'Descendre' : 'Équipe vide'}</button></div>`;
 }

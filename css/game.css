@@ -264,12 +264,12 @@ select, input[type='text'], textarea { background: #0b0f1d; border-color: #6b562
 .rav { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .pit { position: relative; width: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; }
 .descent { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 330px); height: 74px; align-items: start; justify-items: center; }
-.descent::before { content: ''; position: absolute; inset: 9px 20px auto; height: 48px; background: linear-gradient(8deg, transparent calc(50% - 1.5px), #e0b46588 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); transform: scaleY(-1); }
+.descent::before { content: ''; position: absolute; inset: 9px 20px auto; height: 48px; background: linear-gradient(189deg, transparent calc(50% - 1.5px), #e0b46588 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .descent i { position: relative; width: 17px; height: 17px; rotate: 45deg; background: #0d1410; box-shadow: 0 0 0 2px #0a0e1c, 0 0 0 3.5px #b98a45; }
 .descent i:nth-child(1) { margin-top: 2px; } .descent i:nth-child(2) { margin-top: 9px; } .descent i:nth-child(3) { margin-top: 16px; } .descent i:nth-child(4) { margin-top: 22px; } .descent i:nth-child(5) { margin-top: 29px; } .descent i:nth-child(6) { margin-top: 35px; } .descent i:nth-child(7) { margin-top: 42px; } .descent i:nth-child(8) { margin-top: 46px; }
 .descent .past { background: #e0b465; } .descent .now { background: #fff6d0; box-shadow: 0 0 0 2px #0a0e1c, 0 0 0 4px #ffe08a, 0 0 16px #ffd257; } .descent .last { width: 24px; height: 24px; background: #7d2b2b; } .descent .last.now { background: #ff9a85; }
 .lord { min-height: 0; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; } .lord img { height: 100%; max-width: 78vw; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 26px #c9e27a66); animation: hover-y 5s ease-in-out infinite; } .lord b { font: 700 20px/1 var(--display); text-shadow: 0 2px 6px #000; }
-.pit .side { position: absolute; bottom: 24px; display: grid; gap: 14px; } .pit .side.l { left: 0; } .pit .side.r { right: 0; }
+.pit .side { position: absolute; bottom: 24px; display: grid; gap: 14px; } .pit .side.west { left: 0; } .pit .side.east { right: 0; }
 .depth { display: flex; align-items: center; gap: 18px; } .depth b { display: grid; justify-items: center; font: 400 30px/1 var(--mono); color: #ffe2a0; } .depth b small { font: 600 13px/1 var(--display); color: #fff; } .depth .arrow:disabled { opacity: .25; }
 .rav.in { grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
 .flee { position: absolute; left: 14px; top: calc(env(safe-area-inset-top, 0px) + 16px); min-height: 44px; padding: 0 12px; border: 0; background: none; color: #ffb3a4; font: 600 15px/1 var(--display); text-shadow: 0 1px 4px #000; z-index: 2; }
@@ -365,3 +365,13 @@ select, input[type='text'], textarea { background: #0b0f1d; border-color: #6b562
 }
 @media (max-height: 660px) and (min-height: 461px) { .scene { gap: 7px; } .tal { min-height: 54px; } .medal span { width: 58px; height: 58px; } .medal small { top: 40px; } .boost i { width: 54px; height: 54px; } .tok i { width: 46px; height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .scene *, .rays, .poster-q, .camp-s *, .best * { animation: none !important; } }
+
+/* ---------- Lieux nommés, onglets de la Forge et des donjons ---------- */
+#quick-nav .named { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: #fff0c8; pointer-events: auto; }
+#quick-nav .named small { font: 700 13px/1 var(--display); text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.smith.tabbed { grid-template-rows: auto minmax(0, 1fr) auto; } .smith.tabbed .tabs3 { grid-column: 1 / -1; }
+.tabs3 { display: flex; gap: 5px; }
+:is(.smith, .view) > .tabs3 button { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0; border: 13px solid transparent; border-image: var(--btn-steel) 15 fill / 13px / 0 stretch; background: none; color: #dfe5ff; font: 600 14.5px/1 var(--display); }
+:is(.smith, .view) > .tabs3 [aria-pressed='true'] { border-image-source: var(--btn-gold); color: #3a1f06; }
+.tabs3.five { margin-bottom: 8px; gap: 2px; } .view > .tabs3.five button { border-width: 9px; border-image-width: 9px; font-size: 13.5px; } .tabs3 .shut { opacity: .5; }
+.view[data-view='donjons'] { display: grid; grid-template-rows: auto minmax(0, 1fr); }

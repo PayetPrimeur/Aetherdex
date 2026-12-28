@@ -18,13 +18,12 @@ Le joueur se déplace dans une grande forêt vue de haut, appelle des compagnons
 
 | Lieu | Fonction |
 |---|---|
-| La Dernière Lanterne | Coffre de veille, améliorations |
-| Le Cercle d'appel | Invocations |
-| La Grande Tente | Équipe et collection |
+| Coffre (la Dernière Lanterne) | Coffre de veille, améliorations |
+| Invoquer (Cercle d'appel) | Invocations |
+| Équipe (Grande Tente) | Équipe et collection |
 | La Forge | Équipement, forge |
-| Le Graveur de runes | Runes |
-| L'Arche des profonds | Donjons, tour, raid |
-| Le Mur des promesses | Quêtes |
+| Donjons (Arche) | Donjons, tour, raid |
+| Quêtes (Mur) | Quêtes |
 
 ## Exploration (`js/data/explore-config.js`, `js/systems/explore.js`)
 
@@ -136,11 +135,11 @@ Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune
 |---|---|---|
 | Or | Coffre, campagne | Niveaux, améliorations |
 | Cristaux | Premiers passages, quêtes, tour, raid, coffre | Invocations, veille accélérée |
-| Fragments | Doublons brisés, tour, raid, Donjon d'Éveil | Niveaux après le 20, doublons manquants |
-| Éclats | Fonderie noyée, pièces brisées, boss, coffre | Niveaux des pièces, poinçons |
+| Fragments | Doublons brisés, tour, raid, Donjon d'essences | Niveaux après le 20, doublons manquants |
+| Éclats | Donjon d'équipement, pièces brisées, boss, coffre | Niveaux des pièces, poinçons |
 | Poinçons | Pièces brisées, 80 éclats l'unité | Forge |
-| Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
-| Essences | Donjon d'Éveil, coffre (éléments de l'équipe) | Fusion |
+| Poussière | Donjon de runes, recyclage, coffre | Amélioration des runes |
+| Essences | Donjon d'essences, coffre (éléments de l'équipe) | Fusion |
 
 ## Formules (`js/core/formulas.js`)
 
@@ -232,9 +231,9 @@ Les parties d'avant (493 créatures, 18 types) sont converties : même rareté, 
 
 | Mode | Ouverture | Coût | Récompense |
 |---|---|---|---|
-| Fonderie noyée (10 étages) | Palier 2 | 2 essais par jour, puis 2 à acheter | Pièces, éclats, clés de forge |
-| Donjon de Runes (10 étages) | Palier 3 | 2 essais par jour, puis 2 à acheter | Runes, poussière |
-| Donjon d'Éveil (10 étages) | Palier 7 | 2 essais par jour, puis 2 à acheter | Essence au choix, fragments |
+| Donjon d'équipement (10 étages) | Palier 2 | 2 essais par jour, puis 2 à acheter | Pièces, éclats, clés de forge |
+| Donjon de runes (10 étages) | Palier 3 | 2 essais par jour, puis 2 à acheter | Runes, poussière |
+| Donjon d'essences (10 étages) | Palier 7 | 2 essais par jour, puis 2 à acheter | Essence au choix, fragments |
 | Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
 | Raid (60 s, record) | Palier 20 | 3 essais par jour | Selon les dégâts |
 

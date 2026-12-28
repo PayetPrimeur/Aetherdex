@@ -35,15 +35,14 @@ export const PROP_R = { morsure: 0, soleil: 17, sapinneige: 19, calcine: 15, cha
 export const CAMP = { x: 3800, y: 6600, r: 560 };
 export const SPAWN = { x: CAMP.x, y: CAMP.y + 190 };
 export const HOUSE = 0.8;                                    // taille des bâtiments
-/** Lieux du campement. view = écran ouvert ; r = collision ; reach = distance d'interaction. */
+/** Lieux du campement. name : écrit au-dessus du lieu, en un mot simple. view = écran ouvert ; r = collision ; reach = distance d'interaction. */
 export const PLACES = [
-  { id: 'lanterne', name: 'La Dernière Lanterne', verb: 'Veiller',       view: 'arene',      x: 0,    y: 0,    r: 40 },
-  { id: 'cercle',   name: 'Le Cercle d\'appel',   verb: 'Invoquer',      view: 'spheres',    x: -235, y: -105, r: 0 },
-  { id: 'tente',    name: 'La Grande Tente',      verb: 'Voir l\'équipe', view: 'collection', x: 250,  y: -95,  r: 56 },
-  { id: 'graveur',  name: 'Le Graveur de runes',  verb: 'Graver',        view: 'runes',      x: 265,  y: 130,  r: 46 },
-  { id: 'forge',    name: 'La Forge',             verb: 'Forger',        view: 'equipement', x: -150, y: 262,  r: 46 },
-  { id: 'arche',    name: 'L\'Arche des profonds', verb: 'Descendre',     view: 'donjons',    x: -270, y: 120,  r: 44 },
-  { id: 'tableau',  name: 'Le Mur des promesses', verb: 'Lire',          view: 'quetes',     x: 118,  y: 235,  r: 30 },
+  { id: 'lanterne', name: 'Coffre', view: 'arene',      x: 0,    y: 0,    r: 40 },
+  { id: 'cercle',   name: 'Invoquer', view: 'spheres',    x: -235, y: -105, r: 0 },
+  { id: 'tente',    name: 'Équipe', view: 'collection', x: 250,  y: -95,  r: 56 },
+  { id: 'forge',    name: 'Forge', view: 'equipement', x: -150, y: 262,  r: 46 },
+  { id: 'arche',    name: 'Donjons', view: 'donjons',    x: -270, y: 120,  r: 44 },
+  { id: 'tableau',  name: 'Quêtes', view: 'quetes',     x: 118,  y: 235,  r: 30 },
 ].map((p) => ({ ...p, x: CAMP.x + p.x * 1.4, y: CAMP.y + p.y * 1.4, r: p.r * HOUSE }));
 
 // Ressources à ramasser. every = heures avant de repousser.

@@ -22,7 +22,7 @@ const { C } = K;
 let el = null, chain = 0, endT = 0, result = null;
 const stick = (n, p) => { if (p) n.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
 
-const title = (x) => (x.title || x.enc?.title ? esc(x.title || x.enc.title) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${DUNGEONS[x.key].label}, ${x.key === 'tour' ? 'palier' : 'étage'} ${x.floor}`);
+const title = (x) => (x.title || x.enc?.title ? esc(x.title || x.enc.title) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${x.key === 'tour' ? 'Tour, palier' : `Donjon ${DUNGEONS[x.key].label}, étage`} ${x.floor}`);
 
 /* ---------- Préparation : on place ses cinq personnages face à l'équipe ennemie ---------- */
 let prep = null;

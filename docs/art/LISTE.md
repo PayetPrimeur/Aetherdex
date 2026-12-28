@@ -78,7 +78,6 @@ Un seul décor pour les six zones.
 | monde/lieu-lanterne.webp | La Dernière Lanterne |
 | monde/lieu-cercle.webp | Le Cercle d'appel |
 | monde/lieu-tente.webp | La Grande Tente |
-| monde/lieu-graveur.webp | Le Graveur de runes |
 | monde/lieu-forge.webp | La Forge |
 | monde/lieu-arche.webp | L'Arche des profonds |
 | monde/lieu-tableau.webp | Le Mur des promesses |

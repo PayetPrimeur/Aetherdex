@@ -37,10 +37,14 @@ function card(key) {
 export function render(view) {
   const keep = root === view ? $('.gates', view)?.scrollLeft : 0;
   root = view;
-  view.innerHTML = `<div class="gates">${Object.keys(DUNGEONS).map(card).join('')}</div>`;
-  if (keep) $('.gates', view).scrollLeft = keep;
+  view.innerHTML = `<div class="tabs3 five">${Object.entries(DUNGEONS).map(([k, d]) => `<button data-act="toGate" data-k="${k}" ${K.isUnlocked(k) ? '' : 'class="shut"'}>${d.label}</button>`).join('')}</div><div class="gates">${Object.keys(DUNGEONS).map(card).join('')}</div>`;
+  const g = $('.gates', view); if (keep) g.scrollLeft = keep;
+  // L'onglet du donjon au centre s'allume tout seul quand on glisse.
+  const lit = () => { const mid = g.scrollLeft + g.clientWidth / 2, all = [...g.children], at = all.reduce((a, c) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? c : a), all[0]); for (const b of view.querySelectorAll('.five button')) b.setAttribute('aria-pressed', b.dataset.k === at.dataset.key); };
+  g.addEventListener('scroll', lit, { passive: true }); lit();
   refreshNeeds();
 }
+action('toGate', ({ k }) => { const g = $('.gates', root), c = $(`.gate[data-key="${k}"]`, g); g.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - g.clientWidth / 2, behavior: 'smooth' }); });
 action('step', ({ k, d }) => { o.floor[k] = Math.min(K.maxFloor(k), Math.max(1, o.floor[k] + Number(d))); render(root); });
 action('gateInfo', ({ k }) => { const d = DUNGEONS[k], n = o.floor[k] || 1, gain = { forge: `${GEAR_PER_RUN} pièces, environ ${eclatGain(n)} éclats, parfois une clé de forge. Légendaires à partir de l'étage 4`, runes: `${RUNES_PER_RUN} runes et de la poussière. Mythiques à partir de l'étage 5`, eveil: `Environ ${essenceGain(n)} essences et des fragments`, tour: rewardTxt(towerReward(S.tower.floor)), raid: S.raid.best ? `Ton rang : ${raidTier(S.raid.best)}` : 'Pas encore de record' }[k];
   openDialog(() => `<h1>${d.label}</h1><p>${d.desc}</p><p>${gain}.</p>${d.sweep ? `<p>Un étage gagné se balaie : tu reçois les récompenses sans rejouer. Deux essais gratuits par jour, puis deux de plus en cristaux. Une défaite ne coûte rien.</p><label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire</label>` : ''}`); });

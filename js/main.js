@@ -34,7 +34,7 @@ const VIEWS = {
   arene:      { label: 'Camp',       mod: Arena,      on: ['stage', 'team', 'mons', 'upgrades'] },
   spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
-  runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
+  runes:      { label: 'Forge',      mod: Runes,      on: ['runes'] },
   equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
@@ -91,7 +91,7 @@ function settle() {
 
 /** Premiers pas : on explique le déplacement une seule fois, puis la boussole guide. */
 function arrive() {
-  World.banner('Le Campement', 'La Dernière Lanterne');
+  World.banner('Le Campement', '');
   setTimeout(() => toast('Glisse le doigt pour marcher, ou touche un lieu. Au clavier : flèches ou ZQSD, et E pour agir.'), 1200);
 }
 

@@ -28,9 +28,12 @@ const list = () => E.gearList().filter((i) => { const t = G.tplOf(i); return (!f
 const sel = (k, label, opts) => chips('gearFilter', k, label, opts, f[k]);
 const punches = () => Object.entries(S.res.poincons).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 
+/** La Forge n'est qu'un lieu : pièces et runes y sont deux onglets. */
+export const forgeTabs = (on) => `<div class="tabs3">${[['equipement', 'Équipement'], ['runes', 'Runes']].map(([v, t]) => `<button data-act="go" data-to="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
+
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith"><div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
+  view.innerHTML = `<div class="smith tabbed">${forgeTabs('equipement')}<div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
     <div class="bag"><div id="glist"></div></div>
     <div class="bagbar">${orb('auto', 'Équiper', 'teamGear')}${orb('sort', 'Trier', 'gearTools')}${orb('stats', `Poinçons ${punches().reduce((n, [, v]) => n + v, 0)}`, 'punches')}${orb('hammer', 'Briser', 'gearMass')}</div></div>`;
   draw();
@@ -129,7 +132,7 @@ action('gearOn', ({ id }) => { if (E.equipGear(current, Number(id))) sfx.ok(); o
 /* Choix d'une pièce depuis la fiche d'un personnage */
 action('pickGear', ({ slot, mon }) => openDialog(() => {
   const l = E.gearList().filter((i) => G.tplOf(i).slot === Number(slot) && i.on !== Number(mon)).sort((a, b) => (a.on != null) - (b.on != null) || SORT.rar(a, b)).slice(0, 40);
-  return `<h1>${G.SLOTS[slot].label}</h1>${l.length ? `<div class="cells">${l.map((i) => gearTile(i, 'gearHere', `data-mon="${mon}"`)).join('')}</div>` : `<div class="empty">Rien en réserve.<br><button class="btn main" data-act="go" data-to="${Number(slot) ? 'donjons' : 'spheres'}">${Number(slot) ? 'Fonderie noyée' : 'Invoquer'}</button></div>`}<button class="btn full" data-act="mon" data-id="${mon}">Retour</button>`;
+  return `<h1>${G.SLOTS[slot].label}</h1>${l.length ? `<div class="cells">${l.map((i) => gearTile(i, 'gearHere', `data-mon="${mon}"`)).join('')}</div>` : `<div class="empty">Rien en réserve.<br><button class="btn main" data-act="go" data-to="${Number(slot) ? 'donjons' : 'spheres'}">${Number(slot) ? 'Donjons' : 'Invoquer'}</button></div>`}<button class="btn full" data-act="mon" data-id="${mon}">Retour</button>`;
 }));
 action('gearHere', ({ id, mon }) => { E.equipGear(id, Number(mon)); sfx.ok(); action.run('mon', { id: mon }); });
 

@@ -40,28 +40,28 @@ const blocked = () => document.body.classList.contains('panel') || !!document.qu
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
-  const list = W.PLACES.map((p) => ({ ...p, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
+  const list = W.PLACES.map((p) => ({ ...p, verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
   const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
-    verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
+    tag: enc.title || (enc.boss ? 'Gardien' : `Palier ${s}`), hot: true, verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
   const q = Story.current(), st = Story.stateOf(q);
-  for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
+  for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, tag: c.name, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
   for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
   const gd = Story.guardian();
-  if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
+  if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', tag: gd.chapter.boss, hot: true, x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
   // Détours, expéditions et lanternes de zone
   for (const d of Zones.openDetours()) {
     const o = Zones.detourPos(d), e = K.encounter('detour', 0, d.id);
     if (d.hidden && Math.hypot(o.x - S.world.x, o.y - S.world.y) > 290) continue;
-    list.push({ id: 'det-' + d.id, x: o.x, y: o.y, reach: 125, foe: e, name: d.name, verb: 'Combattre', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('detour', 0, d.id)) toast('Il te faut une équipe.'); } });
+    list.push({ id: 'det-' + d.id, tag: d.name, hot: true, x: o.x, y: o.y, reach: 125, foe: e, name: d.name, verb: 'Combattre', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('detour', 0, d.id)) toast('Il te faut une équipe.'); } });
   }
   for (const z of Zones.openExtras()) {
     const c = EXTRAS[z].expedition, mine = Exp.run()?.zone === z, lit = Zones.isLit(z), n = Zones.pieces(z).filter((k) => k.got).length;
-    list.push({ id: 'exp-' + z, gate: true, ...Zones.expedPos(z), reach: 115, name: c.name, sub: mine ? `Étape ${Exp.run().step + 1} en cours` : Exp.best(z) ? `Profondeur ${Exp.best(z)} atteinte` : 'Expédition', verb: mine ? 'Reprendre' : 'Entrer', run: () => openExpedition(z) });
-    list.push({ id: 'lamp-' + z, lamp: true, lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
+    list.push({ id: 'exp-' + z, gate: true, tag: 'Expédition', ...Zones.expedPos(z), reach: 115, name: c.name, sub: mine ? `Étape ${Exp.run().step + 1} en cours` : Exp.best(z) ? `Profondeur ${Exp.best(z)} atteinte` : 'Expédition', verb: mine ? 'Reprendre' : 'Entrer', run: () => openExpedition(z) });
+    list.push({ id: 'lamp-' + z, lamp: true, tag: 'Lanterne', lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
   }
   list.push(...Explore.things());
   return list;
@@ -152,7 +152,7 @@ function prompt() {
   shownVerb = near?.verb;
   const el = $('#prompt');
   el.hidden = !near;
-  if (near) el.innerHTML = `<span><b>${esc(near.name)}</b>${near.sub ? `<small>${esc(near.sub)}</small>` : ''}</span>${near.quiet ? '' : `<button class="btn main" data-act="interact">${esc(near.verb)}</button>`}`;
+  if (near) el.innerHTML = `${near.view ? '' : `<span><b>${esc(near.name)}</b>`}${near.sub ? `<small>${esc(near.sub)}</small>` : ''}${near.view ? '' : '</span>'}${near.quiet ? '' : `<button class="btn main" data-act="interact">${esc(near.verb)}</button>`}`;
 }
 let bannerT = 0;
 export function banner(text, sub = '') {
@@ -171,14 +171,13 @@ const REST = () => 82;
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
 const HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9"/></svg>';
-const LANTERN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6a3 3 0 0 1 6 0M7 6h10l-1 3H8ZM8 9h8v9H8ZM7 21h10M12 12v3"/></svg>';
 function quickNav() {
-  $('#quick-nav').innerHTML = `<button class="round home" data-act="goHome" aria-label="Rentrer au campement">${HOME}</button>`
-    + W.PLACES.map((p) => `<button class="round" data-act="go" data-to="${p.view}" aria-label="${esc(p.name)}">${p.id === 'lanterne' ? LANTERN : icon[p.view]}<span class="pip" hidden></span></button>`).join('');
+  $('#quick-nav').innerHTML = `<button class="named" data-act="goHome"><span class="round home">${HOME}</span><small>Camp</small></button>`
+    + W.PLACES.filter((p) => ['collection', 'quetes'].includes(p.view)).map((p) => `<button class="named" data-act="go" data-to="${p.view}"><span class="round">${icon[p.view]}</span><small>${esc(p.name)}</small><span class="pip" hidden></span></button>`).join('');
 }
-/** Pastille sur la Lanterne (coffre plein) et sur les quêtes prêtes. */
+/** Pastille sur les quêtes prêtes. */
 function pips() {
-  for (const [view, on] of [['arene', chest().full], ['quetes', readyCount() > 0]]) $(`#quick-nav [data-to="${view}"] .pip`).hidden = !on;
+  $('#quick-nav [data-to="quetes"] .pip').hidden = !readyCount();
 }
 
 /* ---------- Rendu ---------- */
@@ -224,7 +223,7 @@ function air() {
 
 const FLAT = new Set(['mare', 'morsure']);              // couchés sur le sol : dessinés avant tout le reste
 function draw() {
-  const duel = Duel.active(), p = duel ? Duel.center() : S.world, items = [], floors = [], overs = [], lights = [], flats = [];
+  const duel = Duel.active(), p = duel ? Duel.center() : S.world, items = [], floors = [], overs = [], lights = [], flats = [], tags = [];
   Land.use(g, dpr); Land.land(); Land.paths();
   Land.disc(W.CAMP.x, W.CAMP.y + 20, W.CAMP.r * 0.8, '#5b6a55', 0.35);
   if (duel) { Land.disc(p.x, p.y, 400, '#c4cba0', 0.07); Land.disc(p.x, p.y, 290, '#d2d3a6', 0.09); }
@@ -245,6 +244,7 @@ function draw() {
   for (const t of duel ? [] : things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const face = (C.local(t.x, t.y)[0] > 0 ? -1 : 1);
+    if (t.tag && Math.hypot(t.x - p.x, t.y - p.y) < (t.view || t.gate ? 1200 : 460)) tags.push(t);
     if (t.view) {
       items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
       if (t.id === 'lanterne') lights.push([t.x + 36, t.y, 560 + Math.sin(clock * 3) * 7, 1, 120]); else lights.push([t.x, t.y, 130, 0.7, 40]);
@@ -325,8 +325,10 @@ function draw() {
   if (L && L.v < 1500) { const r = 240 * L.s, gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, r); gr.addColorStop(0, 'rgba(255,214,130,.42)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(L.x - r, L.y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
   air();
   if (duel) return Duel.over();
-  // Butin ramassé, par-dessus la nuit
+  // Le nom de chaque lieu, au-dessus de lui, lisible de jour comme de nuit
   g.textAlign = 'center';
+  for (const t of tags) label(t);
+  // Butin ramassé
   const at = S.hero.name && C.project(p.x, p.y);
   if (at) { const y = at.y + 21; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
   for (const b of bits) {
@@ -338,6 +340,17 @@ function draw() {
   // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement
   const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 128;
   if (!blocked()) { g.globalAlpha = stick?.on ? 0.3 : 0.16; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = stick?.on ? 0.85 : 0.4; g.beginPath(); g.arc(jx + (stick?.dx || 0) * 52, jy + (stick?.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
+}
+/** Hauteur de l'étiquette au-dessus du sol, selon ce qu'elle nomme. */
+const TOP = { lanterne: 205, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
+function label(t) {
+  const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.x, t.y, h); if (!o) return;
+  const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px 'Chakra Petch', sans-serif`;
+  const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
+  if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
+  g.fillStyle = t.hot ? '#4a1518e0' : '#101833e0'; g.strokeStyle = t.hot ? '#ff9a85' : '#e2b65a'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(o.x - w / 2 - 6, o.y); g.lineTo(o.x - w / 2, o.y - k); g.lineTo(o.x + w / 2, o.y - k); g.lineTo(o.x + w / 2 + 6, o.y); g.lineTo(o.x + w / 2, o.y + k); g.lineTo(o.x - w / 2, o.y + k); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
 function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
 

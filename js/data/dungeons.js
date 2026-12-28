@@ -1,23 +1,23 @@
 // Les modes du campement. tries : essais par jour ; une défaite n'en coûte pas, sauf au raid. Un nouveau donjon = une entrée ici + son cas dans rewards() (systems/combat.js).
 export const DUNGEONS = {
   forge: {
-    label: 'La Fonderie noyée', desc: 'Pièces d\'équipement et éclats. Chaque pièce a ses propres jets.',
+    label: 'Équipement', desc: 'Pièces d\'équipement et éclats. Chaque pièce a ses propres jets.',
     tries: 2, floors: 10, sweep: true, unlock: 2, types: ['feu', 'eau', 'terre'], mult: (f) => 0.7 * 1.85 ** (f - 1),
   },
   runes: {
-    label: 'Donjon de Runes', desc: 'Runes à effet et poussière. Les étages hauts en donnent de plus rares.',
+    label: 'Runes', desc: 'Runes à effet et poussière. Les étages hauts en donnent de plus rares.',
     tries: 2, floors: 10, sweep: true, unlock: 3, types: ['terre', 'ombre', 'lumiere'], mult: (f) => 0.75 * 1.85 ** (f - 1),
   },
   eveil: {
-    label: 'Donjon d\'Éveil', desc: 'Essences de l\'élément choisi, pour les fusions.',
+    label: 'Essences', desc: 'Essences de l\'élément choisi, pour les fusions.',
     tries: 2, floors: 10, sweep: true, unlock: 7, chooseType: true, mult: (f) => 0.65 * 1.85 ** (f - 1),
   },
   tour: {
-    label: 'Tour de Combat', desc: '100 paliers de plus en plus rudes. Remise à zéro chaque mois.',
+    label: 'Tour', desc: '100 paliers de plus en plus rudes. Remise à zéro chaque mois.',
     floors: 100, unlock: 15, mult: (f) => 1.1 * 1.075 ** (f - 1),
   },
   raid: {
-    label: 'Boss de Raid', desc: 'Un colosse, 60 secondes, un record à battre. 3 essais par jour.',
+    label: 'Raid', desc: 'Un colosse, 60 secondes, un record à battre. 3 essais par jour.',
     floors: 1, unlock: 20, tries: 3, time: 60, endless: true, mult: () => 2.2,
   },
 };
