@@ -1,5 +1,5 @@
 // Petits outils d'interface partagés par toutes les vues.
-import { TYPES, RARITY } from '../data/types.js';
+import { TYPES } from '../data/types.js';
 import { S } from '../core/state.js';
 import { byId } from '../data/catalog-provider.js';
 import { spriteUrl } from './sprites.js';
@@ -65,8 +65,12 @@ export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', d
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${TYPES[t].label}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
 export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
+/** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
+export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
+export const essIco = (t, n, ok = true) => `<span class="c-i ${ok ? '' : 'no'}" role="img" aria-label="${n} essences ${TYPES[t].label}"><i class="orb" style="background:${TYPES[t].color}"></i>${n}</span>`;
+export const rewardIco = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => resIco(k, n)).join('');
 export const bar = (ratio, color) => `<div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})${color ? `;background:${color}` : ''}"></i></div>`;
-export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => `<span data-need="${k}:${n}">${fmt(n)} ${resName[k]}</span>`).join(' et ');
+export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, n, `data-need="${k}:${n}"`)).join('');
 
 /** Carte de créature possédée. */
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
@@ -92,7 +96,8 @@ document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; i
 
 /* ---------- Fenêtre unique ---------- */
 let render = null;
-export function openDialog(fn) { render = fn; refreshDialog(); const d = $('#dialog'); if (!d.open) d.showModal(); d.scrollTop = 0; }
+/** scene : décor plein écran (fiche de créature) ; sinon une fenêtre encadrée. */
+export function openDialog(fn, scene = '') { render = fn; const d = $('#dialog'); d.classList.toggle('stage', !!scene); d.style.backgroundImage = scene ? `url("${scene}")` : ''; refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
 export function refreshDialog() {
   if (!render) return;
   const d = $('#dialog'), top = d.scrollTop, focus = document.activeElement?.id;

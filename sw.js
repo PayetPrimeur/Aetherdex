@@ -1,11 +1,12 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-157f566e14';
+const CACHE = 'aetherdex-4eb1035959';
 const FILES = [
  "./",
  "css/animations.css",
  "css/battle.css",
  "css/components.css",
+ "css/game.css",
  "css/intro.css",
  "css/layout.css",
  "css/tokens.css",
@@ -26,6 +27,7 @@ const FILES = [
  "js/core/loop.js",
  "js/core/rng.js",
  "js/core/state.js",
+ "js/data/art-list.js",
  "js/data/banners.js",
  "js/data/catalog-provider.js",
  "js/data/classes.js",
@@ -74,6 +76,7 @@ const FILES = [
  "js/ui/runes-view.js",
  "js/ui/settings-view.js",
  "js/ui/sprites.js",
+ "js/ui/stage-art.js",
  "js/ui/talk-view.js",
  "js/ui/toasts.js",
  "js/ui/world-art.js",

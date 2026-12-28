@@ -3,10 +3,10 @@
 export const GUARDIANS_TOTAL = 9;
 export const CHAPTERS = [
   // from : palier à atteindre avant le gardien. level : palier dont il a la force.
-  { id: 1, name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', type: 'sol', from: 61, level: 103, time: 120, reward: { crystals: 300, cles: 10, aube: 3, larmes: 1, frags: 120, dust: 400 } },
+  { id: 1, name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', art: 'boss-mangeur', type: 'sol', from: 61, level: 103, time: 120, reward: { crystals: 300, cles: 10, aube: 3, larmes: 1, frags: 120, dust: 400 } },
 ];
 
-// zone : -1 = campement, sinon rang de la contrée. dx, dy : décalage depuis la Lanterne ou depuis l'entrée de la contrée.
+// zone : -1 = campement, sinon rang de la zone. dx, dy : décalage depuis la Lanterne ou depuis l'entrée de la zone.
 // cls, look : portrait provisoire (classe du catalogue et rang), en attendant l'étape design.
 export const NPCS = {
   ysee:   { name: 'Ysée',     job: 'Allumeuse',             zone: -1, dx: -112, dy: 212, cls: 'lanternier', look: 3, idle: 'La flamme tient. Tant qu\'elle tient, nous aussi.' },

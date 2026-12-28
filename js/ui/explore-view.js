@@ -8,7 +8,7 @@ import * as World from '../systems/world.js';
 import * as E from '../systems/explore.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
+import { $, action, bar, esc, openDialog, rewardIco, rewardTxt } from './dom.js';
 import { lootHtml } from './arena-view.js';
 import { toast } from './toasts.js';
 
@@ -208,7 +208,7 @@ function zoneSheet(i) {
   return `<button class="btn line" data-act="map">Revenir à la carte</button><h1>${esc(z.name)}</h1><div class="row between"><b>${pct(Math.floor(p.ratio * 100) / 100)}</b><small>${p.n} sur ${p.of}</small></div>
     <div class="prize-bar">${bar(p.ratio)}${X.PRIZES.map((k, n) => `<i class="${n < got ? 'got' : p.ratio >= k.at ? 'ready' : ''}" style="left:${k.at * 100}%"></i>`).join('')}</div>
     <ul class="subs">${p.rows.map((r) => `<li class="${r.n === r.of ? 'full' : ''}"><span>${r.label}</span><b class="num">${r.n} sur ${r.of}</b></li>`).join('')}</ul>
-    ${X.PRIZES.map((k, n) => `<div class="act"><div><h3>${k.at === 1 ? 'Zone complète' : pct(k.at)}</h3><p class="cost">${rewardTxt(k.reward)}</p></div><button class="btn ${next?.i === n && next.ready ? 'main' : ''}" data-act="xPrize" data-i="${i}" ${next?.i === n && next.ready ? '' : 'disabled'}>${n < got ? 'Reçu' : 'Réclamer'}</button></div>`).join('')}`;
+    ${X.PRIZES.map((k, n) => `<div class="act"><div><h3>${k.at === 1 ? 'Zone complète' : pct(k.at)}</h3><p class="cost">${rewardIco(k.reward)}</p></div><button class="btn ${next?.i === n && next.ready ? 'main' : ''}" data-act="xPrize" data-i="${i}" ${next?.i === n && next.ready ? '' : 'disabled'}>${n < got ? 'Reçu' : 'Réclamer'}</button></div>`).join('')}`;
 }
 export function worldLine() {
   const t = E.total();

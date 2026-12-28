@@ -40,7 +40,7 @@ function foe(sp, slot, mult, boss = false, stage = 999) {
 
 /** Rencontres écrites à la main : gardien, mini-boss de zone, détour, expédition. Renvoie null pour les autres. */
 function special(key, floor, type) {
-  if (key === 'gardien') { const c = CHAPTERS.find((x) => x.id === floor); return { level: c.level, boss: true, name: c.boss, type: c.type, trait: c.trait, adds: 4, title: c.boss }; }
+  if (key === 'gardien') { const c = CHAPTERS.find((x) => x.id === floor); return { level: c.level, boss: true, name: c.boss, art: c.art, type: c.type, trait: c.trait, adds: 4, title: c.boss }; }
   if (key === 'campaign' && MINIBOSS[floor]) { const m = MINIBOSS[floor]; return { ...m, boss: true, adds: floor >= 20 ? 4 : floor >= 10 ? 3 : 2, title: m.name }; }
   if (key === 'detour') { const d = Zones.detour(type); return { level: d.level, boss: !!d.elite, adds: 2, title: d.name, region: 1, seed: d.level * 977 + d.f * 1000 }; }
   if (key === 'exped') return Exp.foeSpec(floor);
@@ -71,6 +71,7 @@ export function encounter(key, floor, type = null) {
     const pool = all().filter((c) => (!type || c.types.includes(type)) && !classOf(c) && RARITY[c.rarity].rank >= 2).sort((p, q) => RARITY[q.rarity].rank - RARITY[p.rarity].rank);
     const body = { ...((key === 'gardien' ? pool[0] : pick(pool.length ? pool : all(), rng)) || all()[0]) };
     if (sp.name) body.name = sp.name;
+    if (sp.art) body.art = `creatures/${sp.art}`;
     const ranks = lvl > 40 ? [1, 2] : [0, 1];
     units = [{ ...foe(body, 0, mult, true, lvl), trait: sp.trait || null }, ...[3, 1, 4, 2].slice(0, sp.adds).map((k) => foe(choose(ranks, row(k)), k, mult * 0.75, false, lvl))];
   } else if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];

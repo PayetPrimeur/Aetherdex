@@ -1,5 +1,6 @@
 // Portraits procéduraux des Aethermons : silhouettes SVG originales dérivées de (types, look, stade).
 // Si le catalogue fournit une URL dans `sprite`, elle est utilisée à la place.
+import { ART } from '../data/art-list.js';
 import { TYPES } from '../data/types.js';
 import { seeded, pick } from '../core/rng.js';
 import { classOf, CLASSES } from '../data/classes.js';
@@ -243,9 +244,12 @@ export function creatureSvg(sp, shiny = false) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -14 132 132"><defs><clipPath id="b"><path d="${b.body}"/></clipPath><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0b0d1c" stop-opacity=".5"/></linearGradient></defs><ellipse cx="60" cy="110" rx="${38 * sc}" ry="5" fill="#000" fill-opacity=".22"/><g transform="translate(${60 - 60 * sc} ${110 - 110 * sc}) scale(${sc})">${b.back}<path d="${b.body}" fill="${c.main}"/><g clip-path="url(#b)">${human ? '' : pattern(Math.floor(rng() * 4), c, rng)}<path d="${b.body}" fill="url(#g)"/></g>${b.front}${eyes}</g>${spark}</svg>`;
 }
 
+/** Image fournie dans art/creatures/ (numéro de l'espèce), ou art/heros/ pour une classe. */
+export const artOf = (sp, shiny = false) => (sp.art && ART[sp.art]) || (shiny && ART[`creatures/${sp.id}-chroma`]) || ART[`creatures/${sp.id}`] || null;
 const cache = new Map();
 /** URL utilisable dans <img src>. */
 export function spriteUrl(sp, shiny = false) {
+  const own = artOf(sp, shiny); if (own) return own;
   if (sp.sprite) return (shiny && sp.spriteShiny) || sp.sprite;
   const key = sp.id * 2 + (shiny ? 1 : 0);
   if (!cache.has(key)) cache.set(key, 'data:image/svg+xml,' + encodeURIComponent(creatureSvg(sp, shiny)));
@@ -282,4 +286,4 @@ export function sceneSvg(region) {
   for (let i = 0; i < 5; i++) out += `<ellipse cx="400" cy="440" rx="${120 + i * 62}" ry="${22 + i * 13}" fill="none" stroke="#fff" stroke-opacity="${0.2 - i * 0.03}" stroke-width="1.5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMax slice">${out}</svg>`;
 }
-export const sceneUrl = (region) => `url("data:image/svg+xml,${encodeURIComponent(sceneSvg(region))}")`;
+export const sceneUrl = (region) => (ART[`combats/${(region - 1) % 4 + 1}`] ? `url("${ART[`combats/${(region - 1) % 4 + 1}`]}")` : `url("data:image/svg+xml,${encodeURIComponent(sceneSvg(region))}")`);

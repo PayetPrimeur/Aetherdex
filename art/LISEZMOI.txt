@@ -1,0 +1,1 @@
+Déposer ici les images, rangées comme dans docs/art/LISTE.md, puis lancer node tools/build.mjs. Règles : docs/ART.md.

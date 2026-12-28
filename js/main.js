@@ -10,7 +10,8 @@ import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
-import { $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
 import { PLACES } from './data/world-config.js';
@@ -38,6 +39,9 @@ const VIEWS = {
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
+const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur' };
+const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons']);          // écrans qui tiennent sans défiler
+const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'] };
 let current = null;
 const dirtyViews = new Set();
 
@@ -50,11 +54,13 @@ function show(name) {
   document.body.classList.toggle('panel', !!name);
   const v = $('#view');
   if (!name) { v.innerHTML = ''; return; }
+  $('#panel').style.backgroundImage = `url("${backdrop(SCENE[name])}")`;
+  v.classList.toggle('fix', FIX.has(name));
   $('#panel-name').textContent = PLACES.find((p) => p.view === name)?.name || VIEWS[name].label;
   v.dataset.view = name;
   VIEWS[name].mod.render(v);
   v.scrollTop = 0;
-  refreshNeeds();
+  drawTop(); refreshNeeds();
 }
 const route = () => show(location.hash.slice(1));
 const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
@@ -64,6 +70,8 @@ function drawTop() {
   const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['cles', fmt(r.cles)], ['frags', fmt(r.frags)]]
     .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', cles: 'Clés pâles', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
   if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
+  const mine = current ? PURSE[current].map((k) => `<span role="img" aria-label="${resLabel(k, 2)} : ${fmt(r[k])}">${icon[k]}${fmt(r[k])}</span>`).join('') : '';
+  if ($('#panel-res').innerHTML !== mine) $('#panel-res').innerHTML = mine;
 }
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */
 function greet() {

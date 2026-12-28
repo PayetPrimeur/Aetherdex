@@ -39,19 +39,19 @@ function things() {
   const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
-    verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `Puissance ${fmt(enc.power)}, la tienne ${fmt(teamStats().power)}`,
+    verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
   const q = Story.current(), st = Story.stateOf(q);
   for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
   for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
   const gd = Story.guardian();
-  if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `Puissance ${fmt(e.power)}, la tienne ${fmt(teamStats().power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
+  if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
   // Détours, expéditions et lanternes de zone
   for (const d of Zones.openDetours()) {
     const o = Zones.detourPos(d), e = K.encounter('detour', 0, d.id);
     if (d.hidden && Math.hypot(o.x - S.world.x, o.y - S.world.y) > 290) continue;
-    list.push({ id: 'det-' + d.id, x: o.x, y: o.y, reach: 125, foe: e, name: d.name, verb: 'Combattre', sub: `Puissance ${fmt(e.power)}, la tienne ${fmt(teamStats().power)}`, run: () => { if (!prepare('detour', 0, d.id)) toast('Il te faut une équipe.'); } });
+    list.push({ id: 'det-' + d.id, x: o.x, y: o.y, reach: 125, foe: e, name: d.name, verb: 'Combattre', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('detour', 0, d.id)) toast('Il te faut une équipe.'); } });
   }
   for (const z of Zones.openExtras()) {
     const c = EXTRAS[z].expedition, mine = Exp.run()?.zone === z, lit = Zones.isLit(z), n = Zones.pieces(z).filter((k) => k.got).length;
@@ -188,6 +188,30 @@ let trails = null;
 const sides = () => (trails ||= [...DETOURS.filter((d) => !d.hidden).map(Zones.detourPos), ...Object.keys(EXTRAS).map(Zones.expedPos)]);
 const hides = (q) => kept().some((k) => Math.abs(k.x - q.x) < 62 && k.y - q.y < 26 && q.y - k.y < 95);
 
+/** Teinte de la nuit : celle de la zone, fondue d'une zone à l'autre. */
+let night = null;
+function nightOf() {
+  const want = World.zoneAt(cam.y) < 0 ? [10, 16, 34, 0.55] : W.ZONES[World.zoneAt(cam.y)].night;
+  // Même décor, donc même teinte de ciel partout : seule la nuit s'épaissit vers le world boss.
+  night = night ? night.map((v, i) => v + (want[i] - v) * 0.03) : [...want];
+  return `${night[0] | 0},${night[1] | 0},${night[2] | 0},${night[3].toFixed(3)}`;
+}
+/** Ce qui flotte dans l'air de la zone. Calculé depuis l'horloge : rien à stocker. */
+const AIR = { aube: ['#ffc4d6', 26, 12, -9], lucioles: ['#e6ffb0', 16, 6, -5], feuilles: ['#ffb45c', 20, -26, 34], pluie: ['#bfe9ff', 60, -60, 620], poussiere: ['#e6dcff', 22, 24, -4], braises: ['#ff9a4c', 34, 14, -62], neige: ['#ffffff', 54, -22, 62] };
+function air() {
+  const z = World.zoneAt(S.world.y), k = z < 0 ? 'lucioles' : W.ZONES[z].air, [color, n, vx, vy] = AIR[k];
+  if (calm.matches) return;
+  g.fillStyle = g.strokeStyle = color; g.lineWidth = 1.4;
+  for (let i = 0; i < n; i++) {
+    const s = 0.5 + (i * 37 % 100) / 100, x = ((i * 173 + clock * vx * s - cam.x * zoom * 0.35) % (VW + 60) + VW + 60) % (VW + 60) - 30, y = ((i * 311 + clock * vy * s - cam.y * zoom * 0.35) % (VH + 60) + VH + 60) % (VH + 60) - 30, w = Math.sin(clock * 1.6 + i) * 9;
+    g.globalAlpha = (k === 'pluie' ? 0.28 : 0.35 + 0.35 * Math.sin(clock * 2 + i * 1.7)) * s;
+    if (g.globalAlpha <= 0.02) continue;
+    g.beginPath();
+    if (k === 'pluie') { g.moveTo(x, y); g.lineTo(x - 2, y + 15 * s); g.stroke(); } else if (k === 'feuilles') { g.ellipse(x + w * 2, y, 6 * s, 2.6 * s, clock + i, 0, 7); g.fill(); } else { g.arc(x + w, y, (k === 'neige' ? 2.6 : 1.9) * s, 0, 7); g.fill(); }
+  }
+  g.globalAlpha = 1;
+}
+
 function draw() {
   const p = S.world, top = cam.y - VH / 2 / zoom, bot = cam.y + VH / 2 / zoom, left = cam.x - VW / 2 / zoom, right = cam.x + VW / 2 / zoom;
   g.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (VW / 2 - cam.x * zoom), dpr * (VH / 2 - cam.y * zoom));
@@ -196,6 +220,8 @@ function draw() {
     const y1 = i < 0 ? W.HEIGHT - W.CAMP_H : World.zoneTop(i), h = i < 0 ? W.CAMP_H : W.ZONE_H, col = i < 0 ? '#2d3f3a' : W.ZONES[i].ground, up = W.ZONES[i + 1]?.ground || col;
     const gr = g.createLinearGradient(0, y1, 0, y1 + h); gr.addColorStop(0, up); gr.addColorStop(0.18, col); gr.addColorStop(1, col);
     g.fillStyle = gr; g.fillRect(left, y1 - 1, right - left, h + 2);
+    const im = Art.ground(i < 0 ? 'campement' : W.ZONES[i].biome);
+    if (im) { const s = 512; g.save(); g.beginPath(); g.rect(left, y1 - 1, right - left, h + 2); g.clip(); for (let ty = Math.floor(Math.max(top, y1) / s) * s; ty < Math.min(bot, y1 + h); ty += s) for (let tx = Math.floor(left / s) * s; tx < right; tx += s) g.drawImage(im, tx, ty, s + 1, s + 1); g.restore(); }
   }
   // Touffes et taches, calculées depuis la position : le sol paraît vivant sans rien stocker
   for (let gy = Math.floor(top / 74); gy <= bot / 74; gy++) for (let gx = Math.floor(left / 92); gx <= right / 92; gx++) {
@@ -222,6 +248,7 @@ function draw() {
   for (const q of World.map().props) if (inside(q.x, q.y) && !hides(q)) items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s)]);
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1)]); lights.push([n.x, n.y - 16, 62, 0.75]); }
   Explore.draw({ g, items, lights, inside, clock, calm: calm.matches, baked, mark });
+  for (const l of World.landmarks) if (inside(l.x, l.y, 200) && l.y > top - 60) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y)]); lights.push([l.x, l.y - 90, 270, 0.95]); }
   const full = chest().full, quests = readyCount();
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
@@ -257,7 +284,7 @@ function draw() {
 
   // Nuit percée par les lumières (calculée au quart de la taille)
   const q = 0.25;
-  dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dark.width, dark.height); dg.fillStyle = 'rgba(8,12,26,.66)'; dg.fillRect(0, 0, dark.width, dark.height);
+  dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dark.width, dark.height); dg.fillStyle = `rgba(${nightOf()})`; dg.fillRect(0, 0, dark.width, dark.height);
   dg.globalCompositeOperation = 'destination-out';
   for (const [x, y, r, a] of lights) {
     const sx = ((x - cam.x) * zoom + VW / 2) * q, sy = ((y - cam.y) * zoom + VH / 2) * q, sr = r * zoom * q, gr = dg.createRadialGradient(sx, sy, 0, sx, sy, sr);
@@ -278,6 +305,7 @@ function draw() {
     const nx = W.ZONES[World.openCount()];
     if (nx && fy > 90 && !$('#banner').classList.contains('show')) { g.textAlign = 'center'; g.fillStyle = '#1a2a33'; g.font = "600 24px 'Chakra Petch', sans-serif"; g.fillText(nx.name, VW / 2, fy - 72); g.font = "600 14px 'Plus Jakarta Sans', sans-serif"; g.fillText(S.campaign.best >= nx.from || EXTRAS[W.ZONES[World.openCount() - 1].id]?.lamp ? 'Rallume la lanterne pour chasser la brume' : `La brume reculera au palier ${nx.from}`, VW / 2, fy - 48); }
   }
+  air();
   // Butin ramassé, par-dessus la nuit
   g.textAlign = 'center';
   if (S.hero.name) { const x = (S.world.x - cam.x) * zoom + VW / 2, y = (S.world.y - cam.y) * zoom + VH / 2 + 20; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, x, y); }

@@ -432,6 +432,10 @@ await test('anciennes étoiles : converties en rang, niveau conservé, échos re
   const bad = JSON.parse(JSON.stringify(h)); bad.pity = { perso: 9999, aube: 'x' }; bad.res.aube = 'x'; bad.mons[l].rank = 99; const b = hydrate(bad); assert.equal(b.pity.perso, 79); assert.equal(b.pity.aube, 0); assert.equal(b.res.aube, 0); assert.equal(b.mons[l].rank, 5);
 });
 const allOpen = () => { S.campaign.best = 75; S.zones.lit = ['lisiere']; };
+await test('biome : un seul décor pour ses six zones, traces et nuit croissantes vers le world boss', () => {
+  const z = Wc.ZONES, n = (x) => Object.keys(Wc.BIOMES[0].traces).reduce((a, k) => a + x.props[k], 0); assert.equal(Wc.BIOMES[0].boss, CHAPTERS[0].boss);
+  for (const k of ['ground', 'path', 'air', 'biome']) assert.equal(new Set(z.map((x) => x[k])).size, 1, k); for (let i = 1; i < z.length; i++) { assert(z[i].night[3] > z[i - 1].night[3]); assert(n(z[i]) >= n(z[i - 1])); } assert(n(z.at(-1)) > n(z[0]) * 3);
+});
 await test('exploration : 36 lieux et 48 lucioles, à l\'écart les uns des autres, tous accessibles à pied', () => {
   newGame(); allOpen(); const s = Ex.sites(), g = Ex.glows(); assert.equal(s.length, 36); assert.equal(g.length, 48); assert.equal(new Set(s.map((x) => x.name)).size, 36);
   const others = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map((k) => ({ k, ...St.npcPos(k) })), ...DETOURS.map((d) => ({ k: d.id, ...Zn.detourPos(d) })), ...Object.keys(EXTRAS).flatMap((z) => [{ k: 'expédition', ...Zn.expedPos(z) }, { k: 'lanterne', ...Zn.lampPos(z) }])];

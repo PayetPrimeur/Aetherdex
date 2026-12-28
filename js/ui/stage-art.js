@@ -1,0 +1,71 @@
+// Décors d'écran et objets illustrés, dessinés par le code. Une image déposée dans art/ les remplace automatiquement (voir docs/ART.md).
+import { ART } from '../data/art-list.js';
+import { tplOf, GEAR } from '../data/gear-config.js';
+
+export const artUrl = (key) => (Object.hasOwn(ART, key) ? ART[key] : null);
+const uri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+const memo = new Map();
+const once = (key, fn) => { if (!memo.has(key)) memo.set(key, fn()); return memo.get(key); };
+
+/* ---------- Décors plein écran, 390 × 780, sol vers y = 520 ---------- */
+const SCENE = {
+  cercle:   { sky: ['#0d1033', '#3a2c6e', '#8a5ea8'], floor: ['#2b2458', '#0c0a22'], glow: '#c9a6ff', extra: () => `${pillars('#1c1840', '#2d265c')}<g fill="none" stroke="#e7d6ff"><ellipse cx="195" cy="548" rx="168" ry="44" stroke-width="3" stroke-opacity=".8"/><ellipse cx="195" cy="548" rx="138" ry="35" stroke-opacity=".5"/><ellipse cx="195" cy="548" rx="92" ry="22" stroke-width="2" stroke-opacity=".7"/><path d="M195 504 330 566 62 552 312 524 86 578Z" stroke-opacity=".35"/></g>` },
+  tente:    { sky: ['#2a1420', '#6b3040', '#b8674f'], floor: ['#5a3230', '#1c0f16'], glow: '#ffc27a', extra: () => `<path d="M0 0H195Q150 190 0 330ZM390 0H195Q240 190 390 330Z" fill="#7d3546"/><path d="M0 0H120Q92 170 0 262ZM390 0H270Q298 170 390 262Z" fill="#93434f"/><path d="M0 330Q150 190 195 0M390 330Q240 190 195 0" fill="none" stroke="#e0b465" stroke-width="5"/><path d="M195 0V118" stroke="#d9b36a" stroke-width="3"/><path d="M178 118h34l-6 34h-22Z" fill="#ffe2a0"/>${rug('#8f3d4c', '#e0b465')}` },
+  forge:    { sky: ['#120c12', '#40201c', '#a34a22'], floor: ['#3d2620', '#120a0c'], glow: '#ff9a3c', extra: () => `<path d="M0 0H390V470H318V250Q318 150 195 150T72 250V470H0Z" fill="#241a20"/><path d="M96 470V258Q96 176 195 176T294 258V470Z" fill="#150c0e"/><path d="M112 470V270Q112 196 195 196T278 270V470Z" fill="#ff7a1f" fill-opacity=".55"/><path d="M140 470Q132 380 166 340 160 400 190 300 214 380 226 350 256 400 248 470Z" fill="#ffb347"/><path d="M166 470Q164 420 184 396 186 430 200 376 214 430 222 470Z" fill="#fff0b5"/>${bricks()}` },
+  rune:     { sky: ['#0a1626', '#1d3c5c', '#4d86a0'], floor: ['#1f3a50', '#081019'], glow: '#7fe0ff', extra: () => `${pillars('#122537', '#1d3b54')}<g fill="none" stroke="#9feaff" stroke-width="4" stroke-linecap="round" stroke-opacity=".8"><path d="M52 210V280M52 210 72 230 52 250M338 200V270M338 235 318 215M338 235 318 255M195 96V150M175 112 195 132 215 112"/></g>` },
+  arche:    { sky: ['#070b18', '#16284a', '#33558a'], floor: ['#1b2b4a', '#060912'], glow: '#6da7ff', extra: () => `<path d="M0 0H390V500H330V220Q330 90 195 90T60 220V500H0Z" fill="#0f182c"/><path d="M60 500V220Q60 90 195 90T330 220V500" fill="none" stroke="#3b5688" stroke-width="12"/><path d="M34 500V214Q34 62 195 62T356 214V500" fill="none" stroke="#233659" stroke-width="16"/>` },
+  lanterne: { sky: ['#0b1420', '#1f3a40', '#64704f'], floor: ['#2b3c34', '#0a1210'], glow: '#ffd98a', extra: () => `${trees('#0d1f22')}<path d="M192 500V210Q192 160 232 158" fill="none" stroke="#3a2a22" stroke-width="13" stroke-linecap="round"/><path d="M212 176h40l-7 60h-26Z" fill="#fff0b5"/><path d="M206 176 232 154 258 176Z" fill="#33272a"/>` },
+  mur:      { sky: ['#141826', '#3b3a4c', '#8b7256'], floor: ['#4a3d34', '#14100f'], glow: '#ffdca0', extra: () => `${trees('#171c26')}<path d="M34 120H356V520H34Z" fill="#4d382c"/><path d="M20 128 195 62 370 128 356 146H34Z" fill="#33251f"/><path d="M34 210H356M34 300H356M34 390H356" stroke="#3b2a21" stroke-width="4"/>` },
+};
+const pillars = (a, b) => [[-10, 1], [44, 0.82], [346, 0.82], [400, 1]].map(([x, s]) => `<path d="M${x - 26 * s} 520V90H${x + 26 * s}V520Z" fill="${a}"/><path d="M${x - 26 * s} 520V90H${x - 6 * s}V520Z" fill="${b}"/><path d="M${x - 34 * s} 90H${x + 34 * s}V70H${x - 34 * s}ZM${x - 34 * s} 524H${x + 34 * s}V500H${x - 34 * s}Z" fill="${b}"/>`).join('');
+const trees = (c) => [[10, 260], [66, 330], [128, 380], [268, 372], [330, 322], [384, 250]].map(([x, y]) => `<path d="M${x} ${y}l46 110h-26l34 84h-108l34-84h-26Z" fill="${c}"/>`).join('');
+const rug = (a, b) => `<ellipse cx="195" cy="566" rx="206" ry="66" fill="${a}"/><ellipse cx="195" cy="566" rx="186" ry="57" fill="none" stroke="${b}" stroke-width="4"/><ellipse cx="195" cy="566" rx="168" ry="50" fill="none" stroke="${b}" stroke-opacity=".5" stroke-width="2"/>`;
+const bricks = () => Array.from({ length: 26 }, (_, i) => { const y = 24 + Math.floor(i / 4) * 66, x = [6, 330, 34, 356][i % 4]; return `<rect x="${x}" y="${y + (i % 3) * 9}" width="30" height="15" rx="3" fill="#fff" fill-opacity=".045"/>`; }).join('');
+
+export function backdrop(kind) {
+  return artUrl(`fonds/${kind}`) || once(`f${kind}`, () => {
+    const s = SCENE[kind];
+    return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="${s.sky[0]}"/><stop offset=".55" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient><linearGradient id="f" x2="0" y2="1"><stop stop-color="${s.floor[0]}"/><stop offset="1" stop-color="${s.floor[1]}"/></linearGradient><radialGradient id="g"><stop stop-color="${s.glow}" stop-opacity=".75"/><stop offset=".45" stop-color="${s.glow}" stop-opacity=".22"/><stop offset="1" stop-color="${s.glow}" stop-opacity="0"/></radialGradient><linearGradient id="r" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <rect width="390" height="780" fill="url(#s)"/><path d="M0 500Q195 470 390 500V780H0Z" fill="url(#f)"/>${s.extra()}<ellipse cx="195" cy="330" rx="260" ry="280" fill="url(#g)"/><ellipse cx="195" cy="556" rx="210" ry="62" fill="url(#g)"/><path d="M150 0h34l70 560H60ZM240 0h18l110 520h-90Z" fill="url(#r)" fill-opacity=".5"/>
+      ${Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 97) % 390}" cy="${120 + (i * 61) % 430}" r="${1 + (i % 3) * 0.8}" fill="#fff" fill-opacity="${0.18 + (i % 4) * 0.1}"/>`).join('')}</svg>`);
+  });
+}
+export const backdropCss = (kind) => `background-image:url(&quot;${backdrop(kind)}&quot;)`;
+
+/* ---------- Objets illustrés, 64 × 64 ---------- */
+const TINT = { commun: ['#d9e0e6', '#8b98a5', '#4d5965'], rare: ['#bfe0ff', '#4f97dd', '#24548f'], epique: ['#e2c9ff', '#9a63e0', '#54308c'], legendaire: ['#fff0b8', '#eaaf3c', '#8d5a14'], mythique: ['#ffd9ec', '#f0649f', '#8c2456'] };
+const W = '#6b4a35', G = '#e0b465', D = '#2a2230';
+const ITEM = {
+  epee: (a, b, c) => `<path d="M52 6 56 10 28 42 20 34Z" fill="${b}"/><path d="M52 6 24 38 20 34Z" fill="${a}"/><path d="M13 31 31 49 27 53 9 35Z" fill="${G}"/><path d="M18 40 22 44 12 54 8 50Z" fill="${W}"/><circle cx="8" cy="54" r="5" fill="${c}"/>`,
+  dague: (a, b, c) => `<path d="M46 12Q50 30 32 42L24 34Q30 14 46 12Z" fill="${b}"/><path d="M46 12Q30 18 28 38L24 34Q30 14 46 12Z" fill="${a}"/><path d="M18 34 30 46 26 50 14 38Z" fill="${G}"/><path d="M20 44 24 48 13 58 8 53Z" fill="${W}"/><circle cx="22" cy="42" r="3" fill="${c}"/>`,
+  baton: (a, b, c) => `<path d="M38 24 42 28 14 60 9 55Z" fill="${W}"/><path d="M36 28Q26 16 40 8 34 18 44 20T58 18Q58 34 42 32Z" fill="${G}"/><circle cx="45" cy="19" r="9" fill="${b}"/><circle cx="42" cy="16" r="4.500" fill="${a}"/><path d="M45 28A9 9 0 0 0 54 19Q52 26 45 28Z" fill="${c}"/>`,
+  livre: (a, b, c) => `<path d="M10 14 34 8 56 18 34 26Z" fill="#f3e7c6"/><path d="M10 14 34 24V58L10 46Z" fill="${b}"/><path d="M34 24 56 16V48L34 58Z" fill="${c}"/><path d="M15 24 29 30V46L15 39Z" fill="none" stroke="${G}" stroke-width="2.500"/><circle cx="22" cy="35" r="4" fill="${a}"/>`,
+  pavois: (a, b, c) => `<path d="M32 4 56 12V32Q54 50 32 60 10 50 8 32V12Z" fill="${G}"/><path d="M32 10 51 16V32Q49 46 32 54Z" fill="${c}"/><path d="M32 10 13 16V32Q15 46 32 54Z" fill="${b}"/><path d="M32 20 41 31 32 43 23 31Z" fill="${a}"/>`,
+  lampe: (a, b, c) => `<path d="M32 4a8 8 0 0 1 8 8" fill="none" stroke="${G}" stroke-width="4"/><path d="M18 20 32 10 46 20Z" fill="${G}"/><path d="M20 20H44L48 48H16Z" fill="${b}"/><path d="M26 22H32V46H22Z" fill="${a}"/><path d="M32 26Q42 36 32 46 22 36 32 26Z" fill="#fff6d0"/><path d="M14 48H50L46 58H18Z" fill="${c}"/>`,
+  1: (a, b, c) => `<path d="M10 38Q8 8 32 8T54 38V52H42V38H22V52H10Z" fill="${b}"/><path d="M10 38Q8 8 32 8V38H22V52H10Z" fill="${a}"/><path d="M29 6H35V40H29Z" fill="${G}"/><path d="M10 36H54V41H10Z" fill="${c}"/>`,
+  2: (a, b, c) => `<path d="M20 8H44L58 56Q50 50 44 58 38 50 32 58 26 50 20 58 14 50 6 56Z" fill="${b}"/><path d="M20 8H32V58Q26 50 20 58 14 50 6 56Z" fill="${a}" fill-opacity=".75"/><path d="M18 6H46L42 16H22Z" fill="${G}"/><circle cx="32" cy="12" r="4" fill="${c}"/>`,
+  3: (a, b, c) => `<path d="M8 14 22 7Q32 16 42 7L56 14 50 30 48 56H16L14 30Z" fill="${b}"/><path d="M8 14 22 7Q26 12 32 12V56H16L14 30Z" fill="${a}"/><path d="M16 46H48V52H16Z" fill="${G}"/><path d="M32 20 39 29 32 38 25 29Z" fill="${c}"/>`,
+  4: (a, b, c) => `<path d="M4 24Q32 34 60 24V42Q32 52 4 42Z" fill="${b}"/><path d="M4 24Q32 34 60 24V29Q32 39 4 29Z" fill="${a}"/><path d="M22 22H42V48H22Z" fill="${G}"/><path d="M27 27H37V43H27Z" fill="${c}"/>`,
+  5: (a, b, c) => `<path d="M20 6H42V34Q46 40 58 42V56H18Z" fill="${b}"/><path d="M20 6H30V40L28 56H18Z" fill="${a}"/><path d="M18 6H44V14H18Z" fill="${G}"/><path d="M18 50H58V56H18Z" fill="${c}"/>`,
+  6: (a, b, c) => `<path d="M10 6Q12 32 32 36 52 32 54 6" fill="none" stroke="${G}" stroke-width="4"/><path d="M32 32 46 44 32 62 18 44Z" fill="${b}"/><path d="M32 32 18 44 32 46Z" fill="${a}"/><path d="M46 44 32 62V46Z" fill="${c}"/>`,
+  7: (a, b, c) => `<circle cx="32" cy="42" r="16" fill="none" stroke="${G}" stroke-width="7"/><path d="M32 4 44 14 38 27H26L20 14Z" fill="${b}"/><path d="M32 4 20 14 32 16Z" fill="${a}"/><path d="M44 14 38 27H32V16Z" fill="${c}"/>`,
+};
+/** Famille de dessin d'une arme, d'après ses statistiques dominantes. */
+function look(t, id) {
+  if (t.slot) return t.slot;
+  const k = Object.fromEntries(t.stats);
+  if (/Lampe|Bougie|Réverbère/.test(t.name)) return 'lampe';
+  if ((k.def || 0) >= 7) return 'pavois';
+  if (/Registre|Cœur|Marée/.test(t.name)) return 'livre';
+  if ((k.mag || 0) >= (k.atk || 0)) return 'baton';
+  return (k.crit || 0) >= 4 ? 'dague' : 'epee';
+}
+export function itemUrl(tpl) {
+  return artUrl(`objets/${tpl}`) || once(`o${tpl}`, () => { const t = GEAR[tpl]; return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${ITEM[look(t, tpl)](...TINT[t.rarity])}</svg>`); });
+}
+export const itemImg = (it) => `<img src="${itemUrl(typeof it === 'string' ? it : it.tpl)}" alt="" draggable="false">`;
+export const rarityOf = (it) => tplOf(it).rarity;
+/** Silhouette d'un emplacement vide. */
+export const ghost = (slot) => once(`g${slot}`, () => `<img class="ghost" src="${uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${ITEM[slot || 'epee']('#8fa3b5', '#7b8fa2', '#64788b').replaceAll(G, '#8fa3b5').replaceAll(W, '#7b8fa2')}</svg>`)}" alt="" draggable="false">`);
+const RUNE = { rempart: 'M20 46V22L32 14 44 22V46M20 34H44', etincelle: 'M36 12 22 36H34L28 52', moisson: 'M20 18Q46 18 44 34T26 48M32 14V52', epines: 'M32 12V52M32 24 20 16M32 24 44 16M32 40 20 32M32 40 44 32', sangsue: 'M32 12Q48 32 40 42T24 42 32 12', acharne: 'M18 18 46 46M46 18 18 46', premier: 'M32 52V14M20 26 32 14 44 26', souffle: 'M16 26Q32 14 34 26T48 24M16 40Q32 28 34 40T48 38', veille: 'M14 32Q32 14 50 32 32 50 14 32M32 26V38', traque: 'M20 14V40Q20 50 32 50T44 40M36 32 44 40 52 32', ecorce: 'M20 14Q32 32 20 50M32 14Q44 32 32 50M44 14Q56 32 44 50', lanterne: 'M22 24H42V48H22ZM32 12V24M32 32V40' };
+export const runeImg = (kind, rarity) => `<img src="${artUrl(`runes/${kind}`) || once(`r${kind}${rarity}`, () => { const [a, b, c] = TINT[rarity]; return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 2 58 17V47L32 62 6 47V17Z" fill="${c}"/><path d="M32 6 54 19V45L32 58 10 45V19Z" fill="${b}"/><path d="M32 6 54 19 32 32 10 19Z" fill="${a}" fill-opacity=".55"/><path d="${RUNE[kind]}" fill="none" stroke="${D}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${RUNE[kind]}" fill="none" stroke="#fff8e0" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg>`); })}" alt="" draggable="false">`;

@@ -6,11 +6,11 @@ import { activeEvents, secondsToMidnight } from '../data/events-config.js';
 import * as Q from '../systems/quests.js';
 import * as Story from '../systems/story.js';
 import { CHAPTERS, GUARDIANS_TOTAL, NPCS, QUESTS } from '../data/story-config.js';
-import { action, bar, esc, rewardTxt } from './dom.js';
+import { action, bar, esc, rewardIco, rewardTxt } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null;
-const line = ({ label, n, goal, reward, done, ready, act, attrs = '' }) => `<li class="quest ${done ? 'done' : ''}"><div><b>${label}</b><br><small>${done ? 'Réclamée' : `${fmt(Math.min(n, goal))} sur ${fmt(goal)}, ${rewardTxt(reward)}`}</small></div>${bar(n / goal)}
+const line = ({ label, n, goal, reward, done, ready, act, attrs = '' }) => `<li class="quest ${done ? 'done' : ''}"><div><b>${label}</b><br><small>${done ? 'Réclamée' : `<span class="num">${fmt(Math.min(n, goal))}/${fmt(goal)}</span> ${rewardIco(reward)}`}</small></div>${bar(n / goal)}
   <button class="btn ${ready ? 'main' : ''}" data-act="${act}" ${attrs} ${ready ? '' : 'disabled'}>${done ? 'Fait' : 'Réclamer'}</button></li>`;
 const quest = (scope, q) => { const p = Q.progress(scope, q); return line({ ...q, n: p.n, done: p.done, ready: !p.done && p.n >= q.goal, act: 'claim', attrs: `data-s="${scope}" data-id="${q.id}"` }); };
 

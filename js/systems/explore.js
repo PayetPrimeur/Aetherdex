@@ -22,7 +22,7 @@ let made = null;
 function build() {
   const rng = seeded(4409), nodes = World.map().nodes;
   // Tout ce qui occupe déjà la carte, avec la distance à garder.
-  const busy = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map(npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)])].map((p) => ({ x: p.x, y: p.y, r: 100 }));
+  const busy = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map(npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)])].map((p) => ({ x: p.x, y: p.y, r: 100 })).concat(World.landmarks.map((l) => ({ x: l.x, y: l.y - 50, r: 130 })));
   const free = (x, y, r) => busy.every((b) => Math.hypot(b.x - x, b.y - y) > b.r + r);
   /** Point libre d'une zone : à l'écart du sentier et des lieux déjà placés. Plus on cherche, moins on est exigeant. */
   const spot = (zone, r, off, y0 = 90) => {

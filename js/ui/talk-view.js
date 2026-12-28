@@ -1,10 +1,9 @@
 // Dialogues avec les personnages : une réplique à la fois, puis la quête ou sa récompense.
-import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import { NPCS } from '../data/story-config.js';
 import * as Story from '../systems/story.js';
 import { haptic } from '../platform/platform.js';
-import { action, closeDialog, esc, img, openDialog, rewardTxt } from './dom.js';
+import { action, closeDialog, esc, img, openDialog, rewardIco, rewardTxt } from './dom.js';
 import { npcLook } from './world-art.js';
 import { toast } from './toasts.js';
 
@@ -13,7 +12,7 @@ const sheet = () => {
   const c = NPCS[t.who], last = t.i >= t.lines.length - 1;
   return `<div class="talk"><div class="who">${img(npcLook(t.who), false)}<div><h1>${esc(c.name)}</h1><small>${esc(c.job)}</small></div></div>
     <p class="say" aria-live="polite">${esc(t.lines[t.i])}</p>
-    ${last && t.quest ? `<div class="note"><b>${esc(t.quest.title)}</b><br>${esc(t.mode === 'rendre' ? 'Quête terminée' : t.quest.todo)}<br><small>${rewardTxt(t.quest.reward)}</small></div>` : ''}
+    ${last && t.quest ? `<div class="note"><b>${esc(t.quest.title)}</b><br>${esc(t.mode === 'rendre' ? 'Quête terminée' : t.quest.todo)}<br>${rewardIco(t.quest.reward)}</div>` : ''}
     <button class="btn main full" id="talk-next" data-act="talkNext">${!last ? 'Continuer' : { offre: 'J\'y vais', rendre: 'Merci' }[t.mode] || 'Au revoir'}</button></div>`;
 };
 export function talk(who) {

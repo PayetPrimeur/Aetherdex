@@ -3,12 +3,10 @@ import { S, markDirty } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import { pct } from '../core/formulas.js';
 import { RARITY, RARITIES } from '../data/types.js';
-import { BANNERS, FILMS, KEYS } from '../data/banners.js';
-import { all, pool } from '../data/catalog-provider.js';
+import { BANNERS, FILMS } from '../data/banners.js';
 import { cost, currentRates, pull, shinyRate, since, star } from '../systems/gacha.js';
-import { $, action, esc, icon, img, bar, more, resLabel, slotIcon } from './dom.js';
-import { sceneUrl } from './sprites.js';
-import { dayIndex } from '../data/events-config.js';
+import { $, action, esc, icon, img, bar, openDialog } from './dom.js';
+import { backdrop, itemImg, itemUrl } from './stage-art.js';
 import { FX, fxText } from '../data/runes-config.js';
 
 let root = null, banner = 'perso';
@@ -20,29 +18,20 @@ function price(n) {
   return `${c.keys ? `${icon[c.key]}${c.keys}` : ''}${c.crystals ? `${icon.crystals}${c.crystals}` : ''}${!c.crystals && c.keys < n ? ` sur ${n}` : ''}` || `${icon[c.key]}0 sur ${n}`;
 }
 const pullBtn = (n, text) => `<button class="btn ${n === 10 ? 'main' : ''}" data-act="pull" data-n="${n}" ${cost(banner, n).ok && !cost(banner, n).full ? '' : 'disabled'}>${text} ×${n}<span>${price(n)}</span></button>`;
-const purse = () => `<div class="purse">${Object.keys(KEYS).map((k) => `<span title="${resLabel(k, 2)}" role="img" aria-label="${S.res[k]} ${resLabel(k, S.res[k])}">${icon[k]}<b class="num">${S.res[k]}</b></span>`).join('')}</div>`;
-
 export function render(view) {
   root = view;
-  const tabs = `${purse()}<div class="banners">${Object.entries(TABS).map(([k, x]) => `<button data-act="banner" data-k="${k}" aria-pressed="${k === banner}">${x}</button>`).join('')}</div>`;
-  const b = BANNERS[banner], rates = currentRates(banner), n = since(banner), v = star(banner), day = dayIndex(), ep = pool('epique'), side = [ep[day % ep.length], ep[(day + 5) % ep.length]];
-  const w = b.weapons, noun = w ? 'arme' : 'créature', full = cost(banner, 1).full;
-  view.innerHTML = `<div class="stack">${tabs}
-    <div class="poster ${banner}" style='background-image:${sceneUrl(banner === 'aube' ? 1 : 2)}'>
-      ${w ? `<div class="blade" data-rar="${b.goal}">${slotIcon[0]}</div>` : `<div class="cast solo">${img(side[0])}${img(v, false, v.name)}${img(side[1])}</div>`}
-      <div class="cap" data-rar="${b.goal}"><h2>${esc(v.name)}</h2><p><span class="rar">${RARITY[b.goal].label}</span></p></div>
-    </div>
-    ${full ? '<div class="note"><b>Coffre plein</b></div>' : ''}
-    <div class="pulls">${pullBtn(1, 'Invoquer')}${pullBtn(10, 'Invoquer')}</div>
-    <div class="pity" data-rar="${b.goal}"><div class="row between"><span>Garantie</span><b class="num">${n}/${b.hard}</b></div>
-      <div class="bar"><i style="transform:scaleX(${n / b.hard})"></i><u style="left:${b.soft / b.hard * 100}%"></u></div></div>
-    ${more('gacha', `<ul class="rates">${[...RARITIES].reverse().filter((k) => rates[k] > 0).map((k) => `<li data-rar="${k}"><span class="rar">${RARITY[k].label}</span>${bar(rates[k])}<span>${pct(rates[k], 1)}</span></li>`).join('')}</ul>
-      <p>${b.desc} ${n >= b.soft ? `La chance augmente à chaque tirage, et le prochain ${RARITY[b.goal].label.toLowerCase()} sera la vedette.` : `La chance monte à partir du ${b.soft}ᵉ (repère blanc). Avant, un ${RARITY[b.goal].label.toLowerCase()} a ${pct(b.star)} de chances d'être la vedette.`} Le compteur ne se perd jamais. Un ×10 contient au moins une ${noun} épique.</p>
-      ${w && v.fx ? `<p><b>${FX[v.fx].label}.</b> ${fxText(v.fx, 0.3)}.</p>` : ''}
-      <p>${w ? 'Chaque exemplaire a ses propres jets. Un doublon se fusionne, ou se brise en éclats et en poinçons.' : `Chromatique : ${pct(shinyRate(banner), 1)} par tirage, toutes les stats doublées. Un doublon se fusionne, ou se brise en fragments.`}</p>
-      <p><b>Trouver des clés.</b> ${SOURCES[b.key]}</p>
-      <label class="check"><input type="checkbox" data-change="skipGacha" ${S.settings.skipGacha ? 'checked' : ''}> Toujours passer l'animation</label>`, 'Taux et détails')}</div>`;
+  const b = BANNERS[banner], rates = currentRates(banner), n = since(banner), v = star(banner);
+  const w = b.weapons, full = cost(banner, 1).full;
+  view.innerHTML = `<div class="call" data-rar="${b.goal}"><div class="tabs3">${Object.entries(TABS).map(([k, x]) => `<button data-act="banner" data-k="${k}" aria-pressed="${k === banner}">${x}</button>`).join('')}</div>
+    <div class="idol"><span class="halo"></span><button class="info orb-btn" data-act="callInfo" aria-label="Taux et détails">i</button>${w ? `<img class="wpn" src="${itemUrl(v.id)}" alt="">` : img(v, false, v.name)}<div class="title"><h2>${esc(v.name)}</h2><span class="rar">${full ? 'Coffre plein' : RARITY[b.goal].label}</span></div></div>
+    <div class="pity"><div class="bar"><i style="transform:scaleX(${n / b.hard})"></i><u style="left:${b.soft / b.hard * 100}%"></u></div><b aria-label="Garantie : ${n} sur ${b.hard}">${n}/${b.hard}</b></div>
+    <div class="pulls">${pullBtn(1, 'Appel')}${pullBtn(10, 'Appel')}</div></div>`;
 }
+const info = () => { const b = BANNERS[banner], rates = currentRates(banner), n = since(banner), v = star(banner), w = b.weapons; return `<h1>${esc(b.label)}</h1><ul class="rates">${[...RARITIES].reverse().filter((k) => rates[k] > 0).map((k) => `<li data-rar="${k}"><span class="rar">${RARITY[k].label}</span>${bar(rates[k])}<span>${pct(rates[k], 1)}</span></li>`).join('')}</ul>
+  <p>${b.desc} ${n >= b.soft ? `La chance augmente à chaque tirage, et le prochain ${RARITY[b.goal].label.toLowerCase()} sera la vedette.` : `La chance monte à partir du ${b.soft}ᵉ (repère blanc). Avant, un ${RARITY[b.goal].label.toLowerCase()} a ${pct(b.star)} de chances d'être la vedette.`} Le compteur ne se perd jamais. Un ×10 contient au moins une ${w ? 'arme' : 'créature'} épique.</p>${w && v.fx ? `<p><b>${FX[v.fx].label}.</b> ${fxText(v.fx, 0.3)}.</p>` : ''}
+  <p>${w ? 'Chaque exemplaire a ses propres jets. Un doublon se fusionne, ou se brise en éclats et en poinçons.' : `Chromatique : ${pct(shinyRate(banner), 1)} par tirage, toutes les stats doublées. Un doublon se fusionne, ou se brise en fragments.`}</p><p><b>Clés.</b> ${SOURCES[b.key]}</p>
+  <label class="check"><input type="checkbox" data-change="skipGacha" ${S.settings.skipGacha ? 'checked' : ''}> Toujours passer l'animation</label>`; };
+action('callInfo', () => openDialog(info));
 export const leave = () => { root = null; };
 
 /* ---------- Révélation ---------- */
@@ -53,7 +42,7 @@ function showResults(n, instant) {
   sfx.reveal(best);
   const d = $('#summon');
   d.innerHTML = `<div class="summon"><div class="summon-stage"><div class="pulls-grid ${n === 1 ? 'one' : ''} ${instant ? 'instant' : ''}">${results.map((r, i) => `
-    <div class="card ${r.shiny ? 'shiny' : ''}" data-rar="${r.rarity}" style="--i:${i}">${r.weapon ? `<span class="blade-s">${slotIcon[0]}</span>` : img(r.sp, r.shiny)}<b>${esc(r.sp.name)}</b><span class="rar small">${RARITY[r.rarity].label}</span>
+    <div class="card ${r.shiny ? 'shiny' : ''}" data-rar="${r.rarity}" style="--i:${i}">${r.weapon ? `<span class="blade-s">${itemImg(r.sp.id)}</span>` : img(r.sp, r.shiny)}<b>${esc(r.sp.name)}</b><span class="rar small">${RARITY[r.rarity].label}</span>
       ${r.isNew ? '<span class="tag">Nouveau</span>' : ''}${r.star ? '<span class="tag star">Vedette</span>' : ''}${r.shiny ? '<span class="shiny-mark small">✦ Chromatique</span>' : ''}${r.isNew ? '' : '<span class="lv">Doublon</span>'}</div>`).join('')}</div></div>
     <div class="row" style="width:min(100%,560px);margin:auto"><button class="btn line grow" data-act="summonClose">Fermer</button>${pullBtn(n, 'Encore').replace('class="btn ', 'class="btn grow ')}</div></div>`;
 }
@@ -71,6 +60,7 @@ function doPull(n) {
   results = pull(banner, n);
   if (!results) { sfx.no(); return; }
   const d = $('#summon');
+  d.style.backgroundImage = `linear-gradient(#080a16b0, #080a1699), url("${backdrop('cercle')}")`;
   if (!d.open) d.showModal();
   if (S.settings.skipGacha || matchMedia('(prefers-reduced-motion: reduce)').matches) return showResults(n, true);
   if (film(d, n)) return;

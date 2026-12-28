@@ -12,7 +12,7 @@ import { grant, track } from './progression.js';
 
 const CAMP_TOP = W.HEIGHT - W.CAMP_H;
 export const zoneTop = (i) => CAMP_TOP - (i + 1) * W.ZONE_H;
-/** Contrée d'une ordonnée : -1 = campement. */
+/** Zone d'une ordonnée : -1 = campement. */
 export const zoneAt = (y) => (y >= CAMP_TOP ? -1 : Math.min(W.ZONES.length - 1, Math.floor((CAMP_TOP - y) / W.ZONE_H)));
 /** Une zone s'ouvre quand son palier est atteint et, si la précédente a une lanterne, quand elle est rallumée. */
 export const isOpen = (i) => i < 0 || (S.campaign.best >= W.ZONES[i].from && (i === 0 || !EXTRAS[W.ZONES[i - 1].id]?.lamp || S.zones.lit.includes(W.ZONES[i - 1].id)) && isOpen(i - 1));
@@ -34,10 +34,13 @@ export function stagePos(stage) {
   return { x: pathX(y), y };
 }
 
+/** Monument repère de chaque zone : { zone, name, x, y, r }. */
+export const landmarks = W.ZONES.map((z, zone) => { const y = zoneTop(zone) + W.ZONE_H * z.landmark.f + 40; return { zone, id: z.id, name: z.landmark.name, x: Math.round(Math.min(W.WIDTH - 190, Math.max(190, pathX(y) + z.landmark.side * 430))), y: Math.round(y), r: 74 }; });
+
 /* ---------- Décor et ressources, toujours identiques (graine fixe) ---------- */
 function build() {
   const rng = seeded(2027), props = [], nodes = [];
-  const clear = (x, y, r) => props.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (r + W.PROP_R[p.kind]) ** 2) && nodes.every((n) => (n.x - x) ** 2 + (n.y - y) ** 2 > 90 ** 2);
+  const clear = (x, y, r) => landmarks.every((l) => Math.hypot(l.x - x, (l.y - 40 - y) * 1.2) > 120 + r) && props.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (r + W.PROP_R[p.kind]) ** 2) && nodes.every((n) => (n.x - x) ** 2 + (n.y - y) ** 2 > 90 ** 2);
   W.ZONES.forEach((z, i) => {
     const top = zoneTop(i);
     for (const [kind, n] of Object.entries(W.NODES_PER_ZONE)) for (let k = 0; k < n; k++) {
@@ -50,7 +53,7 @@ function build() {
       }
     }
     const bag = Object.entries(z.props).flatMap(([k, n]) => Array(n).fill(k));
-    for (let k = 0; k < 95; k++) {
+    for (let k = 0; k < 130; k++) {
       const y = top + rng() * W.ZONE_H, x = 30 + rng() * (W.WIDTH - 60), kind = bag[Math.floor(rng() * bag.length)];
       if (Math.abs(x - pathX(y)) > 95 && clear(x, y, 46)) props.push({ kind, x: Math.round(x), y: Math.round(y), s: 0.8 + rng() * 0.5, v: Math.floor(rng() * 3) });
     }
@@ -76,12 +79,13 @@ export const map = () => (made ||= build());
 /** Retire les décors posés sur des lieux d'exploration. Appelé une seule fois, par explore.js. */
 export function carve(points) {
   const m = map();
-  m.props = m.props.filter((p) => !points.some((q) => Math.abs(q.x - p.x) < q.r + W.PROP_R[p.kind] && Math.abs(q.y - p.y) < q.r + W.PROP_R[p.kind]));
+  // Un décor haut se dresse vers le nord : on dégage aussi plus au sud.
+  m.props = m.props.filter((p) => !points.some((q) => Math.abs(q.x - p.x) < q.r + W.PROP_R[p.kind] + 12 && p.y - q.y < q.r + (W.PROP_R[p.kind] ? (q.r > 60 ? 95 : 30) : 8) && q.y - p.y < q.r + W.PROP_R[p.kind]));
   m.solids = null;
 }
 
 /* ---------- Déplacement ---------- */
-const solids = () => (map().solids ||= [...map().props.filter((p) => W.PROP_R[p.kind]).map((p) => ({ x: p.x, y: p.y, r: W.PROP_R[p.kind] * p.s })), ...W.PLACES.filter((p) => p.r)]);
+const solids = () => (map().solids ||= [...map().props.filter((p) => W.PROP_R[p.kind]).map((p) => ({ x: p.x, y: p.y, r: W.PROP_R[p.kind] * p.s })), ...W.PLACES.filter((p) => p.r), ...landmarks]);
 /** Obstacles qui bougent : statues à pousser, piliers des épreuves. Remplis par l'écran d'exploration. */
 export const moving = [];
 /** Déplace un point en glissant contre les obstacles. Renvoie la distance réellement parcourue. */

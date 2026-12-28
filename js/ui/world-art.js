@@ -1,10 +1,18 @@
 // Dessins provisoires du monde : formes simples, pré-rendues une fois. À remplacer lors de l'étape design.
-import { creatureSvg } from './sprites.js';
+import { artOf, creatureSvg } from './sprites.js';
+import { ART } from '../data/art-list.js';
 import { all } from '../data/catalog-provider.js';
 import { classOf } from '../data/classes.js';
 import { NPCS } from '../data/story-config.js';
 
 const cache = new Map();
+const NAMES = { n: 'ressource-', b: 'lieu-', x: 'epreuve-', p: 'decor-', m: 'monument-' };
+/** Sol peint d'un biome (art/monde/sol-<biome>), répété sans raccord ; null tant qu'il n'existe pas. */
+const grounds = {};
+export function ground(id) {
+  if (!(id in grounds)) { grounds[id] = null; const src = ART[`monde/sol-${id}`]; if (src) { const im = new Image(); im.onload = () => { grounds[id] = im; }; im.src = src; } }
+  return grounds[id];
+}
 /** Dessine une fois dans une image ; l'ancrage est au milieu du bas. */
 function bake(key, w, h, draw) {
   if (cache.has(key)) return cache.get(key);
@@ -14,6 +22,9 @@ function bake(key, w, h, draw) {
   g.scale(q, q); g.translate(w / 2, h - 8); g.lineCap = 'round'; g.lineJoin = 'round';
   draw(g);
   const out = { img: c, w, h };
+  // Une image déposée dans art/monde/ remplace le dessin, à la même taille et au même ancrage.
+  const src = ART[`monde/${NAMES[key[0]] || ''}${key.slice(1)}`];
+  if (src) { const im = new Image(); im.onload = () => { out.img = im; }; im.src = src; }
   cache.set(key, out);
   return out;
 }
@@ -23,6 +34,19 @@ const line = (g, color, w, ...p) => { g.strokeStyle = color; g.lineWidth = w; g.
 const shade = (g, rx) => oval(g, '#000', 0, 0, rx, rx * 0.32, 0.28);
 
 const PROPS = {
+  morsure: [150, 60, (g, v) => { g.fillStyle = '#1a1230'; g.globalAlpha = 0.72; g.beginPath(); g.moveTo(-60, -20); for (let i = 0; i < 6; i++) g.quadraticCurveTo(-52 + i * 20, -40 - (v & 1) * 5, -40 + i * 20, -24); g.quadraticCurveTo(58, 2, 0, 4); g.quadraticCurveTo(-58, 2, -60, -20); g.fill(); g.globalAlpha = 1; line(g, '#ff9fc0', 2.5, -56, -18, -30, -2, 10, 1, 48, -10); }],
+  soleil: [90, 90, (g, v) => { shade(g, 26); const h = [58, 44, 70][v]; poly(g, '#b9762f', -20, 0, -26, -h * 0.55, -8, -h, 10, -h * 0.72, 22, -h * 0.3, 18, 0); poly(g, '#ffd98a', -20, 0, -26, -h * 0.55, -8, -h, -2, -h * 0.4, -6, 0); line(g, '#fff6d0', 3, -14, -h * 0.5, -8, -h * 0.82); }],
+  fougere: [70, 50, (g, v) => { const c = ['#4f8a5c', '#5c9a5a', '#3f7a5e'][v]; for (let i = -3; i < 4; i++) { g.strokeStyle = c; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(i * 5, -20 + Math.abs(i) * 3, i * 9, -26 + Math.abs(i) * 5); g.stroke(); } }],
+  fleurs: [80, 36, (g, v) => { const c = ['#f0a6c8', '#ffe09a', '#b7a4f2'][v]; for (const [x, y] of [[-24, -3], [-10, -10], [4, -4], [17, -11], [27, -3]]) { line(g, '#4f8a5c', 2.5, x, y, x, y - 9); oval(g, c, x, y - 11, 4.5, 3.6); oval(g, '#fff6d6', x, y - 11.5, 1.7); } }],
+  champignon: [90, 110, (g, v) => { shade(g, 25); const c = [['#c65b5b', '#ee8f7c'], ['#8a5bb8', '#b78ae0'], ['#c98a3f', '#f0bf6c']][v]; poly(g, '#e6d8bd', -9, 0, -7, -52, 8, -52, 11, 0); poly(g, '#bfae92', 3, 0, 3, -52, 8, -52, 11, 0); g.fillStyle = c[0]; g.beginPath(); g.moveTo(-38, -46); g.quadraticCurveTo(0, -112, 38, -46); g.quadraticCurveTo(0, -36, -38, -46); g.fill(); g.fillStyle = c[1]; g.beginPath(); g.moveTo(-38, -46); g.quadraticCurveTo(-8, -104, 8, -78); g.quadraticCurveTo(-14, -64, -38, -46); g.fill(); for (const [x, y, r] of [[-12, -64, 5], [8, -74, 4], [19, -56, 4.500]]) oval(g, '#fff3d6', x, y, r, r * 0.8); }],
+  flaque: [130, 60, (g, v) => { oval(g, '#7fc4d8', 0, -18, 50 - v * 7, 15, 0.45); oval(g, '#c9f1f7', -12, -21, 22, 5, 0.5); }],
+  nenuphar: [90, 44, (g, v) => { oval(g, '#6fb4c9', 0, -10, 40, 12, 0.4); for (const [x, y, r] of [[-15, -9, 12], [11, -14, 10], [15, -4, 8]]) { oval(g, '#4d9a6a', x, y, r, r * 0.45); } if (v) { oval(g, '#f6b3d2', -14, -14, 6, 5); oval(g, '#ffe9f3', -14, -15, 3, 2.500); } }],
+  colonne: [80, 150, (g, v) => { shade(g, 28); const h = [112, 78, 130][v]; poly(g, '#6d6f86', -17, 0, -15, -h, 15, -h - 8, 17, 0); poly(g, '#8f92ab', -17, 0, -15, -h, -4, -h - 3, -4, 0); poly(g, '#5a5c71', -24, 0, -22, -14, 22, -14, 24, 0); if (v !== 1) poly(g, '#a3a6bf', -23, -h, -23, -h - 14, 23, -h - 20, 23, -h - 6); line(g, '#5a7a58', 4, 9, -8, 13, -40, 6, -62); }],
+  bruyere: [70, 36, (g, v) => { for (let i = -3; i < 4; i++) { line(g, '#5d5a4a', 2, i * 8, 0, i * 9, -14); oval(g, ['#b07ac0', '#8a78c8', '#c888a8'][v], i * 9, -16 - (i & 1) * 5, 5.5, 7); } }],
+  calcine: [120, 160, (g, v) => { shade(g, 26); line(g, '#1d1517', 13, 0, 0, -4, -50, 6, -92); line(g, '#1d1517', 7, -2, -52, -32, -86, -30, -118); line(g, '#1d1517', 7, 3, -70, 34, -100, 40, -128); line(g, '#1d1517', 4, 5, -90, -4, -130); line(g, '#ff8a3c', 2.5, -2, -10, -5, -40, 1, -64); if (v) for (const [x, y] of [[-30, -120], [40, -130], [-3, -132]]) { oval(g, '#ff8a3c', x, y, 8, 8, 0.35); oval(g, '#ffd98a', x, y, 3.5); } }],
+  fissure: [130, 50, (g) => { for (const [w, c] of [[9, '#c2401f'], [4, '#ffb347'], [1.5, '#fff0b5']]) line(g, c, w, -52, -8, -30, -18, -12, -8, 8, -20, 26, -10, 50, -18); }],
+  congere: [130, 50, (g, v) => { oval(g, '#c4d6e4', 0, -8, 54 - v * 8, 13); oval(g, '#f2f8fc', -8, -13, 40 - v * 6, 10); }],
+  sapinneige: [110, 170, (g, v) => { shade(g, 32); line(g, '#2f2a32', 9, 0, 0, 0, -30); for (let i = 0; i < 4; i++) { const y = -22 - i * 29, w = 43 - i * 8; poly(g, '#3f6275', -w, y, 0, y - 46, w, y); poly(g, '#eaf4fa', -w * 0.72, y - 11, 0, y - 46, w * 0.5, y - 20, 0, y - 24); } }],
   sapin: [110, 160, (g, v) => { shade(g, 32); line(g, '#2a1f1f', 9, 0, 0, 0, -30); const c = [['#1c3a37', '#25504a'], ['#1a3436', '#224748'], ['#203b31', '#2b5342']][v]; for (let i = 0; i < 4; i++) { const y = -22 - i * 27, w = 42 - i * 8; poly(g, c[0], -w, y, 0, y - 46, w, y); poly(g, c[1], -w, y, 0, y - 46, -w * 0.15, y - 3); } }],
   arbre: [130, 160, (g, v) => { shade(g, 26); const c = ['#3b2d30', '#443532', '#33292f'][v]; line(g, c, 12, 0, 0, -3, -46, 4, -78); line(g, c, 7, -2, -48, -28, -84, -34, -112); line(g, c, 7, 2, -62, 30, -92, 32, -124); line(g, c, 4, 4, -78, -4, -112, 2, -138); line(g, c, 4, -26, -82, -46, -92); line(g, c, 4, 28, -90, 50, -96); }],
   souche: [90, 70, (g) => { shade(g, 30); poly(g, '#3d2e2b', -24, 0, -20, -30, 20, -32, 25, 0); oval(g, '#6d5344', 0, -31, 20, 8); oval(g, '#4d3932', 0, -31, 12, 4.5); line(g, '#3d2e2b', 8, -20, -4, -34, 1); }],
@@ -69,23 +93,34 @@ const SITE = {
   i_lanterne: [56, 70, (g) => { shade(g, 16); poly(g, '#39323a', -12, 0, -14, -6, 14, -6, 12, 0); poly(g, '#ffd98a', -10, -6, -10, -32, 10, -32, 10, -6); poly(g, '#39323a', -14, -32, 0, -44, 14, -32); line(g, '#39323a', 3, -10, -8, -10, -32); line(g, '#39323a', 3, 10, -8, 10, -32); g.strokeStyle = '#8c7a55'; g.lineWidth = 3; g.beginPath(); g.arc(0, -47, 6, 0, 7); g.stroke(); }],
   i_cle: [56, 60, (g) => { shade(g, 16); g.strokeStyle = '#dcb76c'; g.lineWidth = 6; g.beginPath(); g.arc(-8, -32, 9, 0, 7); g.stroke(); line(g, '#dcb76c', 6, -2, -25, 14, -7); line(g, '#dcb76c', 5, 8, -14, 14, -20); }],
 };
+/* ---------- Monuments : un par zone, visible de loin ---------- */
+const MARK = {
+  lisiere: (g) => { shade(g, 92); for (const s of [-1, 1]) { poly(g, '#5b4636', s * 96, 0, s * 84, -120, s * 40, -206, s * 22, -196, s * 52, -112, s * 56, 0); poly(g, '#7d6249', s * 96, 0, s * 84, -120, s * 40, -206, s * 72, -112, s * 78, 0); } poly(g, '#8fe0a8', -50, -6, -46, -110, 0, -176, 46, -110, 50, -6); g.globalAlpha = 0.6; poly(g, '#e6ffe4', -26, -6, -22, -100, 0, -140, 22, -100, 26, -6); g.globalAlpha = 1; for (const [x, y, r] of [[-54, -196, 30], [0, -226, 38], [54, -198, 30], [-86, -150, 22], [88, -150, 22]]) { oval(g, '#3f8a5e', x, y, r, r * 0.8); oval(g, '#6bbd78', x - 6, y - 7, r * 0.6, r * 0.45); } },
+  souches: (g) => { shade(g, 104); poly(g, '#5a3f33', -104, 0, -82, -40, -74, -132, 74, -140, 84, -40, 108, 0); poly(g, '#7a5846', -104, 0, -82, -40, -74, -132, -30, -134, -40, -40, -50, 0); oval(g, '#d9b384', 0, -138, 76, 26); for (const r of [58, 42, 27, 12]) { g.strokeStyle = '#9c7150'; g.lineWidth = 4; g.beginPath(); g.ellipse(0, -138, r, r * 0.34, 0, 0, 7); g.stroke(); } poly(g, '#1d1218', -24, 0, -22, -50, 0, -70, 22, -50, 24, 0); oval(g, '#ffcf7a', 0, -26, 10, 13, 0.9); for (const [x, y] of [[-66, -146], [58, -152], [78, -62]]) { oval(g, '#e87a6a', x, y, 17, 9); oval(g, '#fff0d6', x - 4, y - 3, 3); } },
+  gue: (g) => { oval(g, '#8fd8e8', 0, -8, 118, 30, 0.4); oval(g, '#d5f6ff', 0, -10, 84, 18, 0.35); line(g, '#4a5a66', 13, -86, -4, -70, -206); line(g, '#4a5a66', 13, 86, -4, 70, -206); line(g, '#66798a', 15, -88, -204, 88, -204); line(g, '#c8a765', 5, 0, -204, 0, -178); g.fillStyle = '#3f8f8a'; g.beginPath(); g.moveTo(-52, -52); g.quadraticCurveTo(-40, -84, -38, -128); g.quadraticCurveTo(-34, -178, 0, -180); g.quadraticCurveTo(34, -178, 38, -128); g.quadraticCurveTo(40, -84, 52, -52); g.closePath(); g.fill(); poly(g, '#7fd0c4', -40, -58, -28, -130, -10, -172, -14, -58); line(g, '#dcb76c', 7, -53, -54, 53, -54); oval(g, '#dcb76c', 0, -40, 10, 12); },
+  cairns: (g) => { shade(g, 100); poly(g, '#62667f', -92, 0, -98, -60, -62, -96, 62, -96, 98, -60, 92, 0); poly(g, '#7f849f', -92, 0, -98, -60, -62, -96, -20, -96, -36, -40, -40, 0); poly(g, '#72778f', -56, -90, -64, -150, -30, -186, 30, -186, 64, -150, 56, -90); poly(g, '#969bb7', -56, -90, -64, -150, -30, -186, -6, -186, -20, -90); poly(g, '#868ba6', -34, -180, -32, -222, 0, -238, 32, -222, 34, -180); oval(g, '#ffe9a8', -13, -206, 5, 6); oval(g, '#ffe9a8', 13, -206, 5, 6); poly(g, '#6e738c', -98, -60, -116, -20, -84, -8, -70, -40); poly(g, '#5b5f77', 98, -60, 116, -20, 84, -8, 70, -40); line(g, '#6fa06a', 8, -54, -150, -30, -186, 0, -184); oval(g, '#6fa06a', 46, -98, 26, 8); },
+  // Un disque de pierre dorée à demi enterré, dont un grand morceau a été arraché : la marque du Mangeur d'aubes.
+  cendres: (g) => { shade(g, 108); g.save(); g.beginPath(); g.rect(-140, -260, 280, 262); g.clip(); oval(g, '#8a5526', 6, -92, 106); oval(g, '#e0a548', 0, -96, 104); oval(g, '#ffd98a', -8, -104, 82); g.strokeStyle = '#b9762f'; g.lineWidth = 5; for (const r of [82, 58]) { g.beginPath(); g.arc(-4, -98, r, 0, 7); g.stroke(); } for (let i = 0; i < 12; i++) { const a = i * 0.5236; line(g, '#b9762f', 4, -4 + Math.cos(a) * 62, -98 + Math.sin(a) * 62, -4 + Math.cos(a) * 78, -98 + Math.sin(a) * 78); } g.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of [[92, -176, 46], [48, -204, 34], [112, -118, 36], [14, -214, 20]]) oval(g, '#000', x, y, r); g.globalCompositeOperation = 'source-over'; g.restore(); poly(g, '#3f4a44', -120, 2, -92, -24, -40, -14, 10, -28, 70, -12, 118, 2); poly(g, '#5b6f62', -120, 2, -92, -24, -40, -14, -20, 2); },
+  seuil: (g) => { shade(g, 104); for (const [w, c] of [[40, '#a9c4dc'], [20, '#e6f3fb']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-88, -4); g.lineTo(-88, -110); g.quadraticCurveTo(-84, -214, 0, -218); g.quadraticCurveTo(84, -214, 88, -110); g.lineTo(88, -4); g.stroke(); } const a = g.createLinearGradient(0, -200, 0, 0); a.addColorStop(0, '#ff9fc0'); a.addColorStop(0.4, '#ffd98a'); a.addColorStop(0.75, '#8fe6e0'); a.addColorStop(1, '#b9a5ff'); g.globalAlpha = 0.72; g.fillStyle = a; g.beginPath(); g.moveTo(-68, -4); g.lineTo(-68, -110); g.quadraticCurveTo(-64, -194, 0, -198); g.quadraticCurveTo(64, -194, 68, -110); g.lineTo(68, -4); g.fill(); g.globalAlpha = 1; for (const [x, y, h] of [[-112, 0, 58], [110, 2, 70], [128, 0, 38]]) { poly(g, '#8fb4d6', x - 14, y, x, y - h, x + 14, y); poly(g, '#e6f3fb', x - 14, y, x, y - h, x - 2, y); } },
+};
+export const markArt = (id) => bake('m' + id, 290, 280, MARK[id]);
 export const siteArt = (kind) => { const [w, h, fn] = SITE[kind]; return bake('x' + kind, w, h, fn); };
 export const placeArt = (id) => { const [w, h, fn] = PLACE[id]; return bake('b' + id, w, h, fn); };
 
 /* ---------- Personnages : les portraits existants, convertis une fois en image ---------- */
 export function actor(sp, shiny = false) {
-  const key = `a${sp.id}${shiny}`;
+  const key = `a${sp.art || sp.id}${shiny}`;
   if (!cache.has(key)) {
     const out = { img: null, w: 100, h: 100 };
     cache.set(key, out);
     const im = new Image();
     im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 220; c.getContext('2d').drawImage(im, 0, 0, 220, 220); out.img = c; };
-    im.src = sp.sprite ? (shiny && sp.spriteShiny) || sp.sprite : 'data:image/svg+xml,' + encodeURIComponent(creatureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="220" height="220" '));
+    im.src = artOf(sp, shiny) || (sp.sprite ? (shiny && sp.spriteShiny) || sp.sprite : 'data:image/svg+xml,' + encodeURIComponent(creatureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="220" height="220" ')));
   }
   return cache.get(key);
 }
 /** Apparence du héros selon sa classe : un portrait existant, en attendant l'étape design. */
 const looks = {};
-export const heroLook = (cls) => (looks[cls] ||= all().find((s) => classOf(s) === (cls || 'lanternier') && s.stage === 1) || all().find((s) => classOf(s) === cls) || all()[0]);
+export const heroLook = (cls) => (looks[cls] ||= { ...(all().find((s) => classOf(s) === (cls || 'lanternier') && s.stage === 1) || all().find((s) => classOf(s) === cls) || all()[0]), art: `heros/${cls || 'arrivee'}` });
 /** Portrait provisoire d'un personnage. */
-export const npcLook = (id) => { const c = NPCS[id], list = all().filter((s) => classOf(s) === c.cls); return looks['pnj' + id] ||= list[c.look % list.length] || all()[0]; };
+export const npcLook = (id) => { const c = NPCS[id], list = all().filter((s) => classOf(s) === c.cls); return (looks['pnj' + id] ||= { ...(list[c.look % list.length] || all()[0]), art: `personnages/${id}` }); };

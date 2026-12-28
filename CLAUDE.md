@@ -17,11 +17,14 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par créature).
+- **Un décor par biome, tiré de son world boss** (`BIOMES` dans `js/data/world-config.js`) ; ses 6 zones le partagent, les traces du boss augmentent vers lui. Dire « biome » et « zone », jamais « contrée ».
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.
 - Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, détours (`js/data/explore-config.js`).
-- Pas de travail visuel poussé sans demande.
+- **Puzzles dans le monde uniquement** : le personnage pousse, porte, tourne, marche. Pas de mini-jeu en fenêtre (réservés à de futurs événements).
+- **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, cadres et boutons de `css/game.css`, ressources en icônes (`resIco`).
+- Images : une autre IA les fournit, dossier `art/`, règles dans `docs/ART.md`. `node tools/build.mjs` met la liste à jour.
 
 ## Architecture
 - Un système (`js/systems`) n'importe jamais `js/ui`. `battle.js` reste pur.
