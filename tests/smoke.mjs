@@ -14,6 +14,8 @@ import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
+import * as Wd from '../js/systems/world.js';
+import * as Wc from '../js/data/world-config.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
@@ -194,6 +196,23 @@ await test('événements : toujours un actif, semaine du lundi au dimanche', () 
   const day = (d) => new Date(2027, 0, d, 12).getTime();
   for (let d = 1; d < 30; d++) assert(activeEvents(day(d)).length >= 1);
   assert.equal(weekKey(day(4)), weekKey(day(10))); assert.notEqual(weekKey(day(10)), weekKey(day(11)));
+});
+await test('monde : carte stable, ennemis toujours dans une contrée ouverte et avant la brume', () => {
+  newGame(); const m = Wd.map(); assert.equal(m, Wd.map());
+  assert(m.nodes.length >= Wc.ZONES.length * 15, `${m.nodes.length} ressources`); assert.equal(new Set(m.nodes.map((n) => n.id)).size, m.nodes.length);
+  for (let s = 1; s <= 220; s++) { S.campaign.best = s; const p = Wd.stagePos(s); assert(p.y > Wd.fogY() + 20 && Wd.isOpen(Wd.zoneAt(p.y)), `palier ${s}`); assert(p.x > 60 && p.x < Wc.WIDTH - 60); }
+});
+await test('monde : le sentier est praticable du campement au bout, la brume arrête', () => {
+  S.campaign.best = 1; const p = { ...Wc.SPAWN }; for (let i = 0; i < 4000; i++) Wd.move(p, 0, -5); assert(p.y >= Wd.fogY() + 45);
+  S.campaign.best = 60; const q = { x: Wd.pathX(6400), y: 6400 };
+  for (let y = 6400; y > Wd.fogY() + 60; y -= 4) { for (let k = 0; k < 4; k++) { const dx = Wd.pathX(y) - q.x, dy = y - q.y, d = Math.hypot(dx, dy) || 1; Wd.move(q, dx / d * Math.min(d, 6), dy / d * Math.min(d, 6)); } assert(Math.abs(q.y - y) < 12, `bloqué vers ${y}`); }
+  for (const pl of Wc.PLACES) { const a = { ...Wc.SPAWN }; for (let i = 0; i < 700; i++) { const dx = pl.x - a.x, dy = pl.y + 30 - a.y, d = Math.hypot(dx, dy) || 1; Wd.move(a, dx / d * 3, dy / d * 3); } assert(Math.hypot(a.x - pl.x, a.y - pl.y) < Wc.REACH + pl.r * 0.4, pl.id); }
+});
+await test('monde : ramassage, repousse, coffre unique, brume respectée', () => {
+  newGame(); const now = Date.now(), n = Wd.map().nodes, or = n.find((x) => x.kind === 'or' && x.zone === 0), co = n.find((x) => x.kind === 'coffre' && x.zone === 0), far = n.find((x) => x.zone === 3);
+  assert(Wd.pickNode(or, now).gold > 0); assert.equal(Wd.pickNode(or, now), null); assert(Wd.pickNode(or, now + 6.1 * 3600e3));
+  assert(Wd.pickNode(co, now).crystals > 0); assert.equal(Wd.pickNode(co, now + 1e11), null); assert.equal(Wd.pickNode(far, now), null);
+  assert.deepEqual(Object.keys(hydrate(JSON.parse(JSON.stringify(S))).world.nodes), Object.keys(S.world.nodes));
 });
 await test('sauvegarde : aller-retour fidèle, contenu invalide refusé ou nettoyé', () => {
   const copy = hydrate(JSON.parse(JSON.stringify(S)));

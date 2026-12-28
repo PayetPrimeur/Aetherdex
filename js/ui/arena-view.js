@@ -1,18 +1,14 @@
-// Camp : l'équipe en veille, le coffre, le prochain palier, les améliorations et le journal.
+// La Dernière Lanterne : coffre de veille, améliorations et journal.
 import { S, markDirty } from '../core/state.js';
 import { on } from '../core/events.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, RARITY } from '../data/types.js';
-import { ROLES } from '../data/skills.js';
 import { SETS } from '../data/runes-config.js';
-import { regionName } from '../data/catalog-provider.js';
-import * as K from '../systems/combat.js';
 import * as I from '../systems/idle.js';
-import { teamStats, UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
+import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, icon, img, typeTag, openDialog, refreshNeeds } from './dom.js';
-import { sceneUrl } from './sprites.js';
+import { $, action, esc, icon, img, openDialog, refreshNeeds } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null;
@@ -24,25 +20,11 @@ const chestSvg = `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60"
 
 export function render(view) {
   root = view;
-  const stage = S.campaign.best, enc = K.encounter('campaign', stage), t = teamStats(), boss = enc.boss;
-  const ratio = t.power / enc.power, tone = ratio >= 1 ? 'good' : ratio > 0.7 ? 'legendaire' : 'bad';
-  const team = [...t.members].sort((a, b) => b.slot % 3 - a.slot % 3);
-  view.innerHTML = `
-    <div class="camp" style='background-image:${sceneUrl(enc.region)}'>
-      <div class="camp-head"><p>${esc(regionName(enc.region))}</p><h1>Palier ${stage}</h1></div>
-      <div class="camp-team">${t.members.map((m) => `<button class="stand s${m.slot}" data-act="mon" data-id="${m.id}" aria-label="${esc(m.sp.name)}" style="--d:${m.slot * -0.4}s">${img(m.sp, m.shiny)}</button>`).join('') || '<p class="camp-empty">Invoque des créatures pour former ton équipe.</p>'}</div>
-      <button class="chest" id="chest" data-act="chest">${chestSvg}<span class="chest-fill"><i id="chest-bar"></i></span></button>
-    </div>
-    <div class="pad stack camp-body">
-      <div class="row chest-row"><div class="grow"><b id="chest-gold"></b><br><small id="chest-time"></small></div>
-        <button class="btn line" data-act="quick" id="quick"></button></div>
-      ${team.length ? `<button class="btn main fight" data-act="fight">${boss ? 'Affronter le boss' : 'Combattre'}<small>Puissance ennemie ${F.fmt(enc.power)}, la tienne <b class="p-${tone}">${F.fmt(t.power)}</b></small></button>` : '<button class="btn main fight" data-act="go" data-to="spheres">Invoquer mes premières créatures</button>'}
-      <section class="stack" style="gap:8px"><h2>Ennemis du palier</h2><div class="foes">${enc.units.map((u) => `<div class="foe-card ${u.boss ? 'boss' : ''}">${img(u.sp)}<span>${typeTag(u.sp.types[0])}</span><small>${u.boss ? 'Boss' : ROLES[u.role].label}</small></div>`).join('')}</div></section>
-      <div class="arena-cols">
-        <section class="stack"><div class="row between"><h2>Améliorations</h2><div class="seg" id="buyseg"></div></div><div class="ups" id="ups"></div></section>
-        <section class="stack" style="gap:8px"><h2>Journal</h2><ul class="log" id="log"></ul></section>
-      </div>
-    </div>`;
+  view.innerHTML = `<div class="stack" style="gap:20px">
+      <div class="lantern"><button class="chest" id="chest" data-act="chest">${chestSvg}<span class="chest-fill"><i id="chest-bar"></i></span></button>
+        <div class="grow stack" style="gap:8px"><div><b id="chest-gold"></b><br><small id="chest-time"></small></div><button class="btn main" data-act="chest">Ouvrir le coffre</button><button class="btn line" data-act="quick" id="quick"></button></div></div>
+      <section class="stack"><div class="row between"><h2>Améliorations</h2><div class="seg" id="buyseg"></div></div><div class="ups" id="ups"></div></section>
+      <section class="stack" style="gap:8px"><h2>Journal</h2><ul class="log" id="log"></ul></section></div>`;
   drawUps(); drawLog(); drawChest();
 }
 export const leave = () => { root = null; };
@@ -103,6 +85,5 @@ setInterval(() => { if (root && S.settings.buy === 0 && !document.hidden) drawUp
 
 action('chest', () => showChest(I.openChest(), 'Coffre de veille'));
 action('quick', () => showChest(I.useQuick(), 'Veille accélérée'));
-action('fight', () => { if (!K.startBattle()) toast(K.blocker('campaign', S.campaign.best) || 'Un combat est déjà en cours.'); });
 action('buyn', ({ n }) => { S.settings.buy = Number(n); markDirty(); drawUps(); });
 action('upgrade', ({ k }) => { if (buyUpgrade(k)) { sfx.ok(); haptic(); } else sfx.no(); });

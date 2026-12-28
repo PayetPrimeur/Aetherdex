@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-6b90812994';
+const CACHE = 'aetherdex-ff80cfefe2';
 const FILES = [
  "./",
  "css/animations.css",
@@ -8,6 +8,7 @@ const FILES = [
  "css/components.css",
  "css/layout.css",
  "css/tokens.css",
+ "css/world.css",
  "fonts/figtree.woff2",
  "fonts/marcellus.woff2",
  "icons/icon-180.png",
@@ -30,6 +31,7 @@ const FILES = [
  "js/data/runes-config.js",
  "js/data/skills.js",
  "js/data/types.js",
+ "js/data/world-config.js",
  "js/firebase/cloud-save.js",
  "js/firebase/firebase-config.js",
  "js/main.js",
@@ -41,6 +43,7 @@ const FILES = [
  "js/systems/progression.js",
  "js/systems/quests.js",
  "js/systems/runes.js",
+ "js/systems/world.js",
  "js/ui/arena-view.js",
  "js/ui/battle-view.js",
  "js/ui/collection-view.js",
@@ -52,6 +55,8 @@ const FILES = [
  "js/ui/settings-view.js",
  "js/ui/sprites.js",
  "js/ui/toasts.js",
+ "js/ui/world-art.js",
+ "js/ui/world-view.js",
  "manifest.webmanifest"
 ];
 

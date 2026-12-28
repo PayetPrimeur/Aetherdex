@@ -2,6 +2,25 @@
 
 Web app 100 % solo : RPG d'équipe, récolte passive et gacha. Univers, noms, créatures et décors originaux.
 
+## Concept : la Dernière Lanterne
+
+La brume a tout avalé, sauf une lumière. Le joueur est le Veilleur : il se déplace sur une carte vue de dessus, appelle des compagnons, et repousse la brume vers le nord.
+
+- **Un lieu, pas des pages** : le monde occupe tout l'écran. Chaque fonction est un endroit du campement.
+- **Déplacement simple** : un rond pour marcher, ou toucher une destination. Des petites interactions à toucher sur la carte. Pas d'action en temps réel dans le monde.
+- **Carte par paliers** : 6 contrées, ouvertes aux paliers 1, 6, 11, 21, 36 et 51. Le prochain combat attend sur le sentier et recule à chaque victoire.
+- **Ressources** : or, poussière, essences et fragments repoussent après 6 à 12 h ; les coffres sont uniques.
+- **Combat** : tour par tour, sur un écran à part.
+
+| Lieu | Fonction |
+|---|---|
+| La Dernière Lanterne | Coffre de veille, améliorations |
+| Le Cercle d'appel | Invocations |
+| La Grande Tente | Équipe et collection |
+| Le Graveur de runes | Runes |
+| L'Arche des profonds | Donjons, tour, raid |
+| Le Mur des promesses | Quêtes |
+
 ## Boucle de jeu
 
 1. **En ton absence** : l'équipe remplit le coffre de veille (12 h au départ).

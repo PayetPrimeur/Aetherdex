@@ -14,6 +14,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
 /* ---------- Actions déléguées : <button data-act="nom" data-x="…"> ---------- */
 const actions = {};
 export const action = (name, fn) => { actions[name] = fn; };
+action.run = (name, data = {}) => actions[name]?.(data);
 export function bindActions(root = document) {
   root.addEventListener('click', (e) => {
     const el = e.target.closest?.('[data-act]');

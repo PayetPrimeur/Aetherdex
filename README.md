@@ -36,7 +36,7 @@ Une fois en ligne : sur iPhone, Safari > Partager > Sur l'écran d'accueil. Sur 
 
 ```
 index.html  manifest.webmanifest  sw.js  capacitor.config.json
-css/        tokens  layout  components  battle  animations
+css/        tokens  layout  components  battle  world  animations
 fonts/      Marcellus et Figtree (licence OFL)
 icons/
 js/
@@ -44,12 +44,13 @@ js/
   platform/ platform.js   web, web app ou iOS
   core/     state  formulas  events  loop  rng  audio
   data/     catalog-provider  fallback-catalog  types  skills  classes  banners
-            runes-config  dungeons  events-config
+            runes-config  dungeons  events-config  world-config
   systems/  battle.js      moteur de bataille pur
             combat.js      campagne, donjons, récompenses, balayage
             idle.js        coffre de veille
+            world.js       carte, brume, collisions, ressources
             gacha  runes  progression  quests
-  ui/       arena-view (camp)  battle-view  gacha-view  collection-view  runes-view
+  ui/       world-view  world-art  arena-view (Lanterne)  battle-view  gacha-view  collection-view  runes-view
             dungeons-view  quests-view  settings-view  sprites  dom  toasts
   firebase/ firebase-config  cloud-save  firestore.rules.commented
 tests/      smoke.mjs  sim.mjs

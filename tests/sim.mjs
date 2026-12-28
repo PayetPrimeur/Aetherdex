@@ -8,6 +8,7 @@ import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
+import * as Wd from '../js/systems/world.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import { fmt } from '../js/core/formulas.js';
@@ -49,6 +50,7 @@ function spend() {
 for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
   P.regenEnergy(); Q.rollQuests(); K.rollSeasons();
   I.openChest(); if (I.quick().cost === 0) I.useQuick();
+  for (const n of Wd.map().nodes) Wd.pickNode(n, now);
   spend();
   let wins = 0;
   for (let loss = 0; loss < 1;) { if (fight('campaign', S.campaign.best)) { wins++; if (wins % 3 === 0) { Q.claimAll(); spend(); } } else loss++; }

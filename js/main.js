@@ -6,12 +6,14 @@ import { fmt, duration, energyMax } from './core/formulas.js';
 import { loadCatalog } from './data/catalog-provider.js';
 import * as P from './systems/progression.js';
 import * as K from './systems/combat.js';
-import { initQuests, rollQuests, readyCount } from './systems/quests.js';
+import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
 import { $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
 import { initToasts, toast } from './ui/toasts.js';
+import * as World from './ui/world-view.js';
+import { PLACES } from './data/world-config.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
 import * as Gacha from './ui/gacha-view.js';
@@ -33,41 +35,30 @@ const VIEWS = {
 let current = null;
 const dirtyViews = new Set();
 
+/** Ouvre l'écran d'un lieu par-dessus le monde, ou revient au monde si le nom est vide. */
 function show(name) {
-  if (!VIEWS[name]) name = 'arene';
-  if (current === name) return;
+  if (!VIEWS[name]) name = null;
+  if (current === name && name) return;
   if (current) VIEWS[current].mod.leave();
   current = name;
+  document.body.classList.toggle('panel', !!name);
   const v = $('#view');
+  if (!name) { v.innerHTML = ''; return; }
+  $('#panel-name').textContent = PLACES.find((p) => p.view === name)?.name || VIEWS[name].label;
   v.dataset.view = name;
   VIEWS[name].mod.render(v);
-  scrollTo(0, 0);
-  for (const b of $('#nav').children) { if (b.dataset.to === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  v.scrollTop = 0;
   refreshNeeds();
 }
 const route = () => show(location.hash.slice(1));
+const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
 
-function drawNav() {
-  $('#nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-act="go" data-to="${k}">${icon[k]}<span>${v.label}</span><span class="dot" hidden></span></button>`).join('');
-}
 function drawTop() {
   const r = S.res;
   const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['energy', `${Math.floor(r.energy)}/${energyMax(S.player.lvl)}`], ['frags', fmt(r.frags)]]
     .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', energy: 'Énergie', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
   if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
 }
-function drawSide() {
-  const side = $('#side');
-  if (!side.offsetParent) return;                                // masqué sur mobile
-  const t = P.teamStats();
-  side.innerHTML = `<div class="stack"><div><span class="figure">${fmt(t.power)}</span> <small>puissance</small></div>${Collection.teamBlock()}
-    <button class="btn" data-act="autoTeam">Meilleure équipe</button><h3>Synergies</h3>${Collection.synBlock()}<h3>Presets</h3>${Collection.presetBlock()}</div>`;
-}
-function drawDot() {
-  const n = readyCount(), d = $('#nav [data-to="quetes"] .dot');
-  d.hidden = !n; d.textContent = n;
-}
-
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */
 function greet() {
   const c = chest();
@@ -94,11 +85,12 @@ async function start() {
   K.rollSeasons();
   initToasts();
   bindActions();
-  drawNav();
   Gacha.init();
   Battle.init();
   action('go', ({ to }) => { if (dialogOpen()) closeDialog(); if (location.hash.slice(1) === to) show(to); else location.hash = to; });
   action('close', closeDialog);
+  action('leavePanel', leavePanel);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('dialog[open]')) leavePanel(); });
   const dlg = $('#dialog');
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
@@ -107,16 +99,18 @@ async function start() {
   on('mons team runes quests dungeons upgrades stage idle', (_, topic) => dirtyViews.add(topic));
 
   P.regenEnergy();
+  World.init();
+  on('battleStart', () => { if (current) leavePanel(); });
   addEventListener('hashchange', route);
   route();
-  drawTop(); drawSide(); drawDot();
+  drawTop();
   $('#boot').remove();
   if (existing) greet();
-  else openDialog(() => `<h1>Bienvenue dans AetherDex</h1><p>493 Aethermons vivent dans quatre régions. Forme une équipe de six, gagne des combats, et laisse-la récolter pour toi quand tu fermes le jeu. Tu as 900 cristaux pour commencer.</p><button class="btn main full" data-act="go" data-to="spheres">Faire ma première invocation</button>`);
+  else openDialog(() => `<h1>La Dernière Lanterne</h1><p>La brume a tout avalé, sauf cette lumière. Tu es le Veilleur : appelle des compagnons, repousse la brume, rallume le monde.</p><p class="small">Glisse le doigt pour marcher, touche un lieu pour y aller. Au clavier : flèches ou ZQSD, et E pour agir.</p><button class="btn main full" data-act="close">Commencer</button>`);
 
   startLoop({
     tick: K.tick,
-    render: () => Battle.frame(performance.now()),
+    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
     away: () => { P.regenEnergy(); greet(); },
   });
 
@@ -126,10 +120,9 @@ async function start() {
     drawTop(); refreshNeeds();
     if (!dirtyViews.size) return;
     const topics = [...dirtyViews]; dirtyViews.clear();
-    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades'].includes(t))) { drawSide(); if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
-    if (topics.includes('quests') || topics.includes('mons')) drawDot();
+    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
     const editing = document.activeElement?.matches?.('#view select');
-    if (!editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
+    if (current && !editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
     refreshNeeds();
   }, 250);
   setInterval(() => { P.regenEnergy(); rollQuests(); K.rollSeasons(); }, 5000);

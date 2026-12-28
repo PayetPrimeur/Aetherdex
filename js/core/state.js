@@ -29,6 +29,7 @@ function fresh() {
     dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
+    world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
     stats: {},                                             // compteurs à vie
@@ -118,6 +119,9 @@ export function hydrate(raw) {
   }
   s.dungeons = like(base.dungeons, r.dungeons);
   s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid);
+  const w = obj(r.world);
+  s.world = { x: num(w.x), y: num(w.y), nodes: {} };
+  for (const [k, v] of Object.entries(obj(w.nodes)).slice(0, 400)) if (/^[a-z0-9-]{3,40}$/.test(k)) s.world.nodes[k] = Math.min(now, num(v));
   const q = obj(r.quests);
   const prog = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 40).map(([k, v]) => [k, { n: num(v?.n), done: !!v?.done }]));
   s.quests = { day: text(q.day), week: text(q.week), daily: prog(q.daily), weekly: prog(q.weekly), dailyBonus: !!q.dailyBonus };

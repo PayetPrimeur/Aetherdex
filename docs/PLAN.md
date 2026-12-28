@@ -1,6 +1,12 @@
 # Plan d'itération
 
-La 0.2 apporte les combats d'équipe, le coffre de veille, la résonance, le balayage, la web app installable et la base iOS. Suite conseillée :
+Une étape à la fois, validée par Romain avant de passer à la suivante.
+
+1. **Base du jeu** (en cours) : monde, campement, carte, ressources. Reste : combat au tour par tour avec choix de la compétence et de la cible, personnages et quêtes sur la carte.
+2. **Classes** : pouvoirs uniques, puis leur design.
+3. **Objets et équilibrage** : un premier système (Veines, 60 objets) attend sur la branche `version-0.4`.
+
+## Idées notées pour plus tard
 
 ## 0.3 : direction artistique (en cours)
 - Fait : fantasy sombre aux traits doux, humanoïdes, 10 classes originales, nouveaux monstres et décors.

@@ -7,6 +7,7 @@ import { grant, ownedList } from './progression.js';
 export const DAILY = [
   { id: 'chest',   type: 'chest',   goal: 2,   label: 'Ouvrir 2 coffres de veille',       reward: { crystals: 40 } },
   { id: 'battle',  type: 'battle',  goal: 5,   label: 'Gagner 5 combats',                 reward: { crystals: 40 } },
+  { id: 'pick',    type: 'pick',    goal: 12,  label: 'Ramasser 12 ressources dans le monde', reward: { crystals: 40 } },
   { id: 'skill',   type: 'skill',   goal: 5,   label: 'Lancer 5 ultimes à la main',       reward: { energy: 20 } },
   { id: 'levelUp', type: 'levelUp', goal: 5,   label: 'Entraîner des créatures 5 fois',   reward: { frags: 8 } },
   { id: 'pull',    type: 'pull',    goal: 1,   label: 'Faire une invocation',             reward: { dust: 60 } },

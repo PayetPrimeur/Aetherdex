@@ -8,6 +8,12 @@ Jeu solo en français, web app statique, sans étape de build ni dépendance. Ro
 - Si un chiffre d'équilibrage change : `node tests/sim.mjs 31 4`, et donner l'avant/après.
 - Contrôler l'écran à 340 et 390 px de large, puis sur ordinateur.
 
+## Direction
+- Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
+- Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
+- Déplacement simple sur une carte 2D (rond et toucher). Combat au tour par tour.
+- Pas de travail visuel poussé sans demande.
+
 ## Architecture
 - Un système (`js/systems`) n'importe jamais `js/ui`. `battle.js` reste pur.
 - Les chiffres vivent dans `js/core/formulas.js` et `js/data/`.
