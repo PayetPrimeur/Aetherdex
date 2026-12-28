@@ -23,7 +23,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par personnage).
 - **Menus = grandes images peintes, verre de nuit, violet lumineux** (décision de Romain : plus de bois, corde ni parchemin, rien qui fasse vieux jeu). Décors = ses illustrations (`PAINTED`, `js/ui/stage-art.js`), un seul filet clair, bouton principal violet, or réservé aux récompenses : fin de `css/atelier.css`. Portraits, monstres et objets des menus = photos des modèles 3D (`tools/rendus.py`, `art/rendus/`).
-- **Interactions dans le monde** : toutes les bulles sont des **nuages** (idée de Romain, `--cloud`) : `#prompt`, `#speech` (`js/ui/talk-view.js`), guide. Rien en bas de l'écran. Pas de récompense dans les dialogues : elle se lit dans les Quêtes. Un nom n'apparaît qu'en approchant.
+- **Interactions dans le monde** : toutes les bulles sont des **nuages** (idée de Romain, `--cloud`, image peinte par `tools/nuage.py` : volutes inégales, jamais de ronds réguliers) : `#prompt`, `#speech` (`js/ui/talk-view.js`), guide. Rien en bas de l'écran. Pas de récompense dans les dialogues : elle se lit dans les Quêtes. Un nom n'apparaît qu'en approchant.
 - **Menu de gauche déroulant** (`#fold`) : rangé par défaut, l'écran reste libre, surtout en portrait.
 - **Combat dans le monde, en 3D** : `js/ui/duel.js` (gestes, caméra, clairière choisie par `arena()`), corps dans `js/ui3d/wardrobe.js` (légendes, Égarés, titans, tenues de métier), effets peints dans `js/ui3d/spells.js` (**jamais de forme géométrique**, décision de Romain). Les règles restent dans `battle.js`.
 - **Dessin projeté sur le modèle** (idée de Romain) : `painting()` dans `people.js` (`art3d/peinte-*.webp`), écorces et roches de ses décors dans `models.js`. Aucun contour : les gens sont peints comme la carte.
@@ -49,7 +49,13 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **Hameau** (décision de Romain) : lieu de vie naturel, pas un rond de bâtiments. Place sous l'arbre-lanterne, clairières au bout de sentiers (`GLADES`, `HAMLET` dans `world-config.js`), habitants qui se promènent (`js/ui/villagers.js`), maisons décoratives bienvenues.
 - **Rien de plat dans le monde** : tout objet a son modèle dans `js/ui3d/decor.js` (une fabrique par clé). Matières peintes (`brush`, `bark`), jamais lisses.
 - **Invocation** : on entre dans un sanctuaire immense (`js/ui/hall.js`). Légendaires et mythiques entrent un par un, en grand.
-- **Finesse automatique** : cinq paliers dans `world3d.js`, qui descendent et remontent ; jamais sous 1,55 point par point d'écran sur téléphone (pas de pixels visibles) ; ombres du décor recalculées seulement tous les 5 m ; contrôle des écrans avec `hold(0)`.
+- **Finesse automatique** : cinq paliers dans `world3d.js`, qui descendent et remontent ; contrôle des écrans avec `hold(0)`.
+- **Rendu en une seule passe** (`world3d.js`) : pas d'effet plein écran, tons dans `CustomToneMapping`, ombres du décor cuites dans `art3d/ombres.webp` (`python3 tools/carte.py ombres` si la carte ou les plantes changent). Finesse visée : 3 points par point d'écran, jamais sous 1,9 sur téléphone.
+- **Placer = glisser-déposer** (décision de Romain, `js/ui/drag.js`) : jamais « toucher puis remplacer ».
+- **Déferlante** (idée de Romain, clé `vague`, `js/data/dungeons.js`) : combats à la chaîne, ressources à chaque victoire, coffre avec une arme épique ou légendaire tous les 50. Aucun « Enchaîner » sur les combats de la carte.
+- **Victoire** : l'équipe danse face caméra, armes rangées. Jamais de sauts sur place.
+- **Histoire en mots simples** : qui on est, qui est l'ennemi, quoi faire. Pas de phrase énigmatique au début.
+- **Plein écran iPhone** : hauteurs avec `var(--H)` (`fullHeight()` dans `dom.js`), jamais `100vh` ni `100dvh`.
 - **Remise à zéro générale** : seulement si Romain la demande, `SEASON` + 1 dans `state.js`.
 
 ## Architecture
