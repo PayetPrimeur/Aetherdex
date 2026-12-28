@@ -18,6 +18,7 @@ setRandomSource(seeded(7));
 let now = new Date(2027, 0, 4, 8).getTime();
 Date.now = () => now;
 await loadCatalog(); newGame();
+S.hero.cls = process.argv[4] || 'rougeserment';                  // classe du héros à simuler
 S.settings.speed = 1;
 on('mons team runes upgrades', P.invalidateTeam);
 Q.initQuests(); K.rollSeasons();

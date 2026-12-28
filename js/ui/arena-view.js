@@ -9,6 +9,7 @@ import * as I from '../systems/idle.js';
 import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
 import { $, action, esc, icon, openDialog, refreshNeeds } from './dom.js';
+import { classChip } from './hero-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
@@ -23,6 +24,7 @@ export function render(view) {
   view.innerHTML = `<div class="stack" style="gap:20px">
       <div class="lantern"><button class="chest" id="chest" data-act="chest">${chestSvg}<span class="chest-fill"><i id="chest-bar"></i></span></button>
         <div class="grow stack" style="gap:8px"><div><b id="chest-gold"></b><br><small id="chest-time"></small></div><button class="btn main" data-act="chest">Ouvrir le coffre</button><button class="btn line" data-act="quick" id="quick"></button></div></div>
+      <section class="stack" style="gap:8px"><h2>Ta classe</h2>${classChip()}</section>
       <section class="stack"><div class="row between"><h2>Améliorations</h2><div class="seg" id="buyseg"></div></div><div class="ups" id="ups"></div></section>
       <section class="stack" style="gap:8px"><h2>Journal</h2><ul class="log" id="log"></ul></section></div>`;
   drawUps(); drawLog(); drawChest();

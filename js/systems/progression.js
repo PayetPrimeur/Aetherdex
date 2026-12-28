@@ -6,6 +6,7 @@ import * as F from '../core/formulas.js';
 import { RARITY, STATS, NATURES } from '../data/types.js';
 import { byId } from '../data/catalog-provider.js';
 import { ROLES, roleOf } from '../data/skills.js';
+import { HEROES, START_CLASS, unlocked, withHero } from '../data/hero-config.js';
 
 export const track = (type, n = 1) => {
   S.stats[type] = (S.stats[type] || 0) + n;
@@ -181,7 +182,7 @@ export const monStats = (m, runes = m.runes) =>
   F.computeMon(m, byId(m.id), runes.map((u) => (u ? S.runes[u] : null)), levelOf(m));
 export const monPower = (m) => F.powerOf(monStats(m).battle);
 
-/** Équipe prête au combat : stats finales avec synergies, auras et améliorations de compte. */
+/** Équipe prête au combat : stats finales avec synergies, auras, classe du héros et améliorations de compte. */
 export function teamStatsOf(ids) {
   const list = ids.map((id, slot) => ({ m: S.mons[id], slot })).filter((x) => x.m && byId(x.m.id));
   const syn = F.synergies(list.map((x) => byId(x.m.id).types));
@@ -193,11 +194,11 @@ export function teamStatsOf(ids) {
     const sp = byId(m.id), c = monStats(m), b = c.battle;
     const best = Math.max(...sp.types.map((t) => (syn.byType[t] || 0) + (aura[t] || 0)));
     loot += c.bonus.loot; idle += c.bonus.idle;
-    const unit = {
+    const unit = withHero({
       id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.awk),
       hp: b.hp * (1 + syn.end) * lifeUp, atk: b.atk * (1 + best + syn.dps) * atkUp, def: b.def * lifeUp,
       spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg,
-    };
+    }, S.hero.cls);
     return { ...unit, power: F.powerOf(unit) };
   });
   return { members, gold: syn.gold, loot, idle, syn, power: members.reduce((s, u) => s + u.power, 0) };
@@ -205,6 +206,22 @@ export function teamStatsOf(ids) {
 let cache = null;
 export const teamStats = () => (cache ||= teamStatsOf(S.team));
 export const invalidateTeam = () => { cache = null; };
+
+/* ---------- Classe du héros ---------- */
+const awake = () => Object.keys(HEROES).filter((k) => unlocked(k, S.campaign.best));
+export function setClass(cls) {
+  if (!unlocked(cls, S.campaign.best)) return false;
+  S.hero.cls = cls; invalidateTeam(); changed('hero', 'team'); emit('key');
+  return true;
+}
+/** Fin du récit. Une ancienne partie garde toutes les classes de ses contrées, sans annonce à rattraper. */
+export function firstClass(name) { S.hero = { name, cls: START_CLASS, seen: awake() }; invalidateTeam(); changed('hero', 'team'); }
+/** Classe éveillée et pas encore annoncée : la renvoie une seule fois. */
+export function freshClass() {
+  const k = awake().find((c) => !S.hero.seen.includes(c));
+  if (k) { S.hero.seen.push(k); changed('hero'); }
+  return k || null;
+}
 
 /* ---------- Améliorations de compte (or) ---------- */
 const times = (n) => `×${(1.04 ** n).toFixed(2).replace('.', ',')}`;

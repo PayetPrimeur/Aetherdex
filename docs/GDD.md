@@ -4,13 +4,15 @@ Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au déb
 
 ## Concept : la Dernière Lanterne
 
-La brume a tout avalé, sauf une lumière. Le joueur est le Veilleur : il se déplace sur une carte vue de dessus, appelle des compagnons, et repousse la brume vers le nord.
+La brume a tout avalé, sauf une lumière. Le joueur vient de notre monde. Un soir de panne, il suit la seule lumière de sa rue et se réveille au pied de la Lanterne. Le dernier Veilleur l'a appelé, puis s'est éteint. Les autres joueurs sont les autres Appelés. Au bout du continent dort le Mangeur d'aubes, le futur boss mondial.
+
+Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et repousse la brume vers le nord.
 
 - **Un lieu, pas des pages** : le monde occupe tout l'écran. Chaque fonction est un endroit du campement.
 - **Déplacement simple** : un rond pour marcher, ou toucher une destination. Des petites interactions à toucher sur la carte. Pas d'action en temps réel dans le monde.
 - **Carte par paliers** : 6 contrées, ouvertes aux paliers 1, 6, 11, 21, 36 et 51. Le prochain combat attend sur le sentier et recule à chaque victoire.
 - **Ressources** : or, poussière, essences et fragments repoussent après 6 à 12 h ; les coffres sont uniques.
-- **Combat** : tour par tour, sur un écran à part.
+- **Combat** : automatique, sur un écran à part.
 
 | Lieu | Fonction |
 |---|---|
@@ -20,6 +22,20 @@ La brume a tout avalé, sauf une lumière. Le joueur est le Veilleur : il se dé
 | Le Graveur de runes | Runes |
 | L'Arche des profonds | Donjons, tour, raid |
 | Le Mur des promesses | Quêtes |
+
+## Classes du héros (`js/data/hero-config.js`)
+
+Le héros ne combat pas : sa classe donne un bonus à ses créatures. On commence guerrier, chaque contrée libérée éveille une classe, et on en change librement, même juste avant un combat.
+
+| Classe | S'éveille | Bonus |
+|---|---|---|
+| Guerrier (Rougeserment) | Départ | Créatures physiques : +10 % attaque |
+| Défenseur (Portecime) | Palier 6 | Ligne avant : +15 % PV et défense |
+| Mage (Tissebraise) | Palier 11 | Créatures magiques : +14 % puissance magique |
+| Éclaireur (Passebrume) | Palier 21 | Toute l'équipe : +7 % vitesse |
+| Guérisseur (Chanteracine) | Palier 36 | À chaque ultime, l'équipe récupère 7 % de ses PV |
+
+`node tests/heros.mjs` fait s'affronter les classes à équipes identiques : chacune doit gagner entre 46 et 54 % de ses combats contre les autres.
 
 ## Boucle de jeu
 

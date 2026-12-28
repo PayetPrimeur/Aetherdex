@@ -91,6 +91,11 @@ export function readyIn(node, now = Date.now()) {
   return every === Infinity ? Infinity : Math.max(0, at + every * 3600e3 - now);
 }
 export const isReady = (node, now) => isOpen(node.zone) && readyIn(node, now) <= 0;
+/** Ce que la boussole indique : l'étape suivante de l'histoire. */
+export function objective() {
+  if (!Object.keys(S.mons).length) { const p = W.PLACES.find((x) => x.id === 'cercle'); return { x: p.x, y: p.y, text: 'Appelle tes compagnons' }; }
+  return { ...stagePos(S.campaign.best), text: `Palier ${S.campaign.best}` };
+}
 export function pickNode(node, now = Date.now()) {
   if (!isReady(node, now)) return null;
   S.world.nodes[node.id] = now;

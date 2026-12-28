@@ -13,6 +13,7 @@ import { haptic } from '../platform/platform.js';
 import { $, action, esc, img } from './dom.js';
 import { sceneUrl, spriteUrl } from './sprites.js';
 import { lootHtml } from './arena-view.js';
+import { classChip } from './hero-view.js';
 
 const { C } = K;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,12 +49,13 @@ function drawPrep() {
     <div class="bt-top"><button class="btn" data-act="leave">Quitter</button><div class="bt-title"><b>${title(prep)}</b><small><span class="num ${mine >= enc.power ? 'good' : 'bad'}">${fmt(mine)}</span> contre <span class="num">${fmt(enc.power)}</span></small></div><button class="btn" data-act="prepBest">Auto</button></div>
     <div class="bfield" style='background-image:${sceneUrl(enc.region)}'>${S.team.map((_, i) => slot(i)).join('')}
       ${enc.units.map((u) => `<div class="unit foe ${u.boss ? 'boss' : ''}" style="${place(u.slot, true)}"><img src="${esc(spriteUrl(u.sp, false))}" alt="${esc(u.sp.name)}" draggable="false"><small>${u.sp.types.map((t) => `<i class="dot" style="background:${TYPES[t].color}"></i>`).join('')}${TYPES[u.sp.types[0]].label}</small></div>`).join('')}</div>
-    <div class="prep-foot"><p id="prep-hint" role="status">${prep.hint || (prep.pick == null ? 'Touche une place, puis une créature. ▲ avantage de type, ▼ désavantage.' : `Ligne ${isFront(prep.pick) ? 'avant : elle protège les autres' : 'arrière : à l\'abri de la mêlée'}. Choisis qui s'y place.`)}</p>
+    <div class="prep-foot">${classChip()}<p id="prep-hint" role="status">${prep.hint || (prep.pick == null ? 'Touche une place, puis une créature. ▲ avantage de type, ▼ désavantage.' : `Ligne ${isFront(prep.pick) ? 'avant : elle protège les autres' : 'arrière : à l\'abri de la mêlée'}. Choisis qui s'y place.`)}</p>
       <div class="bench" id="bench">${prep.list.map((id) => { const m = S.mons[id], sp = byId(id); return `<button class="${S.team.includes(id) ? 'in' : ''}" data-act="bench" data-id="${id}" data-rar="${sp.rarity}" aria-pressed="${S.team.includes(id)}" aria-label="${esc(sp.name)}, ${ROLES[roleOf(sp)].label}, niveau ${P.levelOf(m)}">${img(sp, m.shiny)}${edge(sp)}<small class="num">${P.levelOf(m)}</small></button>`; }).join('')}</div>
       <button class="btn main full" data-act="engage">Combattre</button></div></div>`;
   $('#bench').scrollLeft = scroll;
   if (!d.open) d.showModal();
 }
+on('hero', () => { if (prep) drawPrep(); });
 action('spot', ({ i }) => {
   i = Number(i); prep.hint = '';
   if (prep.pick == null) prep.pick = i;

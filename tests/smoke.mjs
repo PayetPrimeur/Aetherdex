@@ -19,6 +19,7 @@ import * as Wc from '../js/data/world-config.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
+import * as H from '../js/data/hero-config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { activeEvents, weekKey } from '../js/data/events-config.js';
 
@@ -263,6 +264,34 @@ await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucun
 });
 await test('aucune capture : seules les Sphères donnent des créatures', () => {
   const before = Object.keys(S.mons).length; strong(); for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
+});
+await test('héros : bonus appliqué à la bonne ligne, texte exact, classe et nom conservés ou nettoyés', () => {
+  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.invalidateTeam();
+  const plain = P.teamStats().members;
+  for (const [k, h] of Object.entries(H.HEROES)) {
+    assert(CLASSES[k], k); assert(!/undefined|NaN/.test(H.bonusText(k))); assert(Wc.ZONES.some((z) => z.from === h.from), `${k} s'éveille avec une contrée`);
+    S.hero = { name: 'Romain', cls: k, seen: [k] }; P.invalidateTeam();
+    P.teamStats().members.forEach((u, i) => { const hit = { tous: true, avant: F.isFront(u.slot), magie: H.isMagic(u.sp), physique: !H.isMagic(u.sp) }[h.who]; for (const s of ['hp', 'atk', 'def', 'spd']) assert(Math.abs(u[s] / plain[i][s] - (hit ? 1 + (h[s] || 0) : 1)) < 1e-9, `${k} ${s}`); });
+    assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).hero, S.hero);
+  }
+  assert.equal(H.bonusText('portecime'), 'Ligne avant : +15 % PV et défense');
+  assert.equal(H.cleanName('  Élo-ïse   l\'Âme '), 'Élo-ïse l\'Âme'); assert.equal(H.cleanName('<b>'), ''); assert.equal(H.cleanName('<script>alert(1)</script>'), 'scriptalert1scri'); assert.equal([...H.cleanName('a'.repeat(50))].length, 16);
+  const old = JSON.parse(JSON.stringify(S)); delete old.hero; assert.deepEqual(hydrate(old).hero, { name: '', cls: null, seen: [] });
+  old.hero = { name: '<img src=x>', cls: 'constructor' }; assert.equal(hydrate(old).hero.cls, null); assert(!/[<>]/.test(hydrate(old).hero.name));
+  newGame(); assert.equal(Wd.objective().text, 'Appelle tes compagnons'); G.pull('standard', 1); assert.equal(Wd.objective().text, 'Palier 1');
+});
+await test('héros : guerrier au départ, une classe par contrée, annonce unique, changement libre', () => {
+  newGame(); P.firstClass('Romain'); assert.equal(S.hero.cls, H.START_CLASS); assert.deepEqual(S.hero.seen, [H.START_CLASS]);
+  assert.equal(P.setClass('tissebraise'), false); assert.equal(P.freshClass(), null);
+  S.campaign.best = 11; assert.equal(P.freshClass(), 'portecime'); assert.equal(P.freshClass(), 'tissebraise'); assert.equal(P.freshClass(), null);
+  assert(P.setClass('tissebraise') && S.hero.cls === 'tissebraise'); assert(P.setClass(H.START_CLASS)); assert.equal(P.setClass('constructor'), false);
+  newGame(); S.campaign.best = 60; P.firstClass('Ancien'); assert.equal(P.freshClass(), null); assert(P.setClass('chanteracine'));
+});
+await test('héros : Chanteracine soigne toute l\'équipe à chaque ultime', () => {
+  newGame(); S.res.crystals = 1800; G.pull('standard', 10); P.autoTeam();
+  const mk = (cls) => P.teamStats().members.map((u) => H.withHero(u, cls));
+  const run = (cls) => { const b = B.createBattle({ allies: mk(cls), foes: mk(null), rng: seeded(5) }); b.auto = false; const u = b.units.find((x) => x.side === 0 && x.role !== 'soutien'); for (const a of b.units) if (a.side === 0) a.hp = a.max * 0.5; u.energy = 100; B.castUlt(b, u.uid); let n = 0; while (!b.cur?.hit && n++ < 40) { B.step(b, 0.05); } return b.out.filter((e) => e.t === 'heal' && e.u.startsWith('0-')).length; };
+  assert(run('chanteracine') >= 5 && run('chanteracine') > run('portecime'));
 });
 assert(State.SAVE_VERSION === 3);
 console.log(`${n} tests réussis`);

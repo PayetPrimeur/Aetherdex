@@ -20,6 +20,8 @@ import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
 import * as Dungeons from './ui/dungeons-view.js';
+import * as Intro from './ui/intro-view.js';
+import { announce } from './ui/hero-view.js';
 import * as Quests from './ui/quests-view.js';
 import './ui/settings-view.js';
 
@@ -75,18 +77,25 @@ function settle() {
   save(true);
 }
 
+/** Premiers pas : on explique le déplacement une seule fois, puis la boussole guide. */
+function arrive() {
+  World.banner('Le Campement', 'La Dernière Lanterne');
+  setTimeout(() => toast('Glisse le doigt pour marcher, ou touche un lieu. Au clavier : flèches ou ZQSD, et E pour agir.'), 1200);
+}
+
 async function start() {
   await loadCatalog((ratio, text) => { $('#boot-bar').style.transform = `scaleX(${ratio})`; $('#boot-text').textContent = text; });
   const existing = load(await restore());
   if (S.migrated) settle();
 
-  on('mons team runes upgrades', P.invalidateTeam);              // à brancher avant toute vue
+  on('mons team runes upgrades hero', P.invalidateTeam);              // à brancher avant toute vue
   initQuests();
   K.rollSeasons();
   initToasts();
   bindActions();
   Gacha.init();
   Battle.init();
+  Intro.init();
   action('go', ({ to }) => { if (dialogOpen()) closeDialog(); if (location.hash.slice(1) === to) show(to); else location.hash = to; });
   action('close', closeDialog);
   action('leavePanel', leavePanel);
@@ -96,7 +105,7 @@ async function start() {
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes quests dungeons upgrades stage idle hero', (_, topic) => dirtyViews.add(topic));
 
   P.regenEnergy();
   World.init();
@@ -105,8 +114,8 @@ async function start() {
   route();
   drawTop();
   $('#boot').remove();
-  if (existing) greet();
-  else openDialog(() => `<h1>La Dernière Lanterne</h1><p>La brume a tout avalé, sauf cette lumière. Tu es le Veilleur : appelle des compagnons, repousse la brume, rallume le monde.</p><p class="small">Glisse le doigt pour marcher, touche un lieu pour y aller. Au clavier : flèches ou ZQSD, et E pour agir.</p><button class="btn main full" data-act="close">Commencer</button>`);
+  if (S.hero.cls) greet();
+  else Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) });
 
   startLoop({
     tick: K.tick,
@@ -117,10 +126,10 @@ async function start() {
   // Rythmes lents
   setInterval(() => {
     if (document.hidden) return;
-    drawTop(); refreshNeeds();
+    drawTop(); refreshNeeds(); announce();
     if (!dirtyViews.size) return;
     const topics = [...dirtyViews]; dirtyViews.clear();
-    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
+    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades', 'hero'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
     const editing = document.activeElement?.matches?.('#view select');
     if (current && !editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
     refreshNeeds();

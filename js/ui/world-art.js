@@ -64,6 +64,6 @@ export function actor(sp, shiny = false) {
   }
   return cache.get(key);
 }
-/** Le joueur : un Veilleur porteur de lanterne. */
-let me = null;
-export const watcher = () => (me ||= all().find((s) => classOf(s) === 'lanternier' && s.stage === 1) || all().find((s) => classOf(s)) || all()[0]);
+/** Apparence du héros selon sa classe : un portrait existant, en attendant l'étape design. */
+const looks = {};
+export const heroLook = (cls) => (looks[cls] ||= all().find((s) => classOf(s) === (cls || 'lanternier') && s.stage === 1) || all().find((s) => classOf(s) === cls) || all()[0]);

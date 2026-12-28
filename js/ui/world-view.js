@@ -113,16 +113,16 @@ function prompt() {
   if (near) el.innerHTML = `<span><b>${esc(near.name)}</b>${near.sub ? `<small>${esc(near.sub)}</small>` : ''}</span><button class="btn main" data-act="interact">${esc(near.verb)}</button>`;
 }
 let bannerT = 0;
-function banner(text, sub = '') {
+export function banner(text, sub = '') {
   const el = $('#banner');
   el.innerHTML = `<b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 3400);
 }
 function compass() {
-  const f = World.stagePos(S.campaign.best), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
+  const f = World.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
   el.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx) * 57.3 + 90}deg)`;
-  const t = `Palier ${S.campaign.best}`; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
+  const t = f.text; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
 }
 
 const REST = () => 82;
@@ -193,7 +193,7 @@ function draw() {
     }
   }
   teamStats().members.slice(0, 3).forEach((m, i) => { const at = trail[(i + 1) * 7]; if (at) items.push([at.y - 0.5, () => sprite(Art.actor(m.sp, m.shiny), at.x, at.y, 66, at.d, hop(me.step + i * 0.4, me.moving))]); });
-  items.push([p.y, () => sprite(Art.actor(Art.watcher()), p.x, p.y, 92, -me.dir * -1, hop(me.step, me.moving))]);
+  items.push([p.y, () => sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 92, -me.dir * -1, hop(me.step, me.moving))]);
   lights.push([p.x, p.y - 30, 210, 0.95]);
   items.sort((a, b) => a[0] - b[0]);
   for (const [, fn] of items) fn();
@@ -224,6 +224,7 @@ function draw() {
   }
   // Butin ramassé, par-dessus la nuit
   g.textAlign = 'center';
+  if (S.hero.name) { const x = (S.world.x - cam.x) * zoom + VW / 2, y = (S.world.y - cam.y) * zoom + VH / 2 + 20; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, x, y); }
   for (const b of bits) {
     const x = (b.x - cam.x) * zoom + VW / 2, y = (b.y - cam.y) * zoom + VH / 2; g.globalAlpha = Math.min(1, b.t * 2);
     if (b.text) { g.font = "400 18px 'Share Tech Mono', monospace"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, x, y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, x, y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }

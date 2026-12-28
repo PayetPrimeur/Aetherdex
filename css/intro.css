@@ -1,0 +1,33 @@
+/* Arrivée dans le monde. Une seule image : une lumière dans le noir, qui grandit avec le récit (--l, de 0 à 1). */
+#intro { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #071015; overflow: hidden; }
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.glow { position: absolute; left: 50%; top: 27%; width: 120vmax; height: 120vmax; margin: -60vmax 0 0 -60vmax; background: radial-gradient(closest-side, #fff3d0 0, #f1bd6a 5%, #8a5a3a88 20%, #35404a44 48%, transparent); transform: scale(calc(.06 + var(--l) * .94)); opacity: calc(.55 + var(--l) * .3); transition: transform 1.4s ease-out, opacity 1.4s; pointer-events: none; }
+#intro:has(.step-5, .step-6) .glow { opacity: .3; }
+.intro { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; max-width: 600px; margin: auto; padding: env(safe-area-inset-top, 0px) 18px calc(16px + var(--safe-b)); }
+.tale { align-self: end; padding: 20px 4px 34px; display: grid; gap: 14px; text-shadow: 0 1px 10px #071015, 0 0 3px #071015; animation: tale .7s ease-out; }
+.tale h1 { font-size: clamp(30px, 8.5vw, 42px); }
+.tale p:not(.small) { font-size: 18px; line-height: 1.55; max-width: 34em; }
+.tale input { font-size: 21px; min-height: 54px; text-shadow: none; }
+#name-err { min-height: 1.4em; color: var(--bad); }
+.step-5 .tale, .step-6 .tale { align-self: center; padding-bottom: 0; }
+.intro-foot { display: flex; gap: 10px; }
+.intro-foot .btn { min-height: 52px; }
+.heroes { display: grid; gap: 8px; margin-top: 4px; }
+.hero { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 7px 14px 7px 8px; border: 0; border-radius: var(--r-l); background: #15303ae6; text-align: left; box-shadow: inset 0 0 0 1.5px transparent; }
+.hero[aria-checked='true'] { background: #2b4a50; box-shadow: inset 0 0 0 2.5px var(--gilt); }
+.hero b { font: 600 19px/1.2 var(--display); }
+.hero em { font-style: normal; font-size: 14px; color: var(--gilt); margin-left: 8px; }
+.hero small { display: block; font-size: 14px; }
+.hero .wake { color: var(--gilt); }
+.hero:disabled { cursor: default; } .hero:disabled img { filter: brightness(0) opacity(.45); }
+.dlg .heroes .hero { background: var(--surface); } .dlg .heroes .hero[aria-checked='true'] { background: #2b4a50; }
+.gift { justify-items: center; text-align: center; }
+.dlg .gift { display: grid; gap: 10px; }
+.gift img { width: min(150px, 24dvh); }
+.gift .note { text-shadow: none; color: var(--ink); }
+.class-chip { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 9px 14px; border: 0; border-radius: var(--r-m); background: var(--surface); text-align: left; }
+.class-chip b { font: 600 16px/1.2 var(--display); color: var(--gilt); }
+.class-chip span { font-size: 14px; }
+@keyframes tale { from { opacity: 0; transform: translateY(10px); } }
+.intro .tale { max-height: 100%; overflow: auto; }
+@media (max-height: 480px) { .tale h1 { font-size: 26px; } .tale p:not(.small) { font-size: 16px; line-height: 1.45; } .intro .gift { grid-template-columns: 150px 1fr; column-gap: 20px; text-align: left; justify-items: start; gap: 6px 20px; padding-top: 10px; } .intro .gift img { grid-row: span 4; align-self: center; width: 140px; } .intro { max-width: 760px; } .glow { top: 10%; } .tale { padding-bottom: 14px; gap: 8px; } .dlg .gift img { width: 64px; } .gift .note { padding: 6px 12px; } .prep .class-chip { width: auto; } .prep .class-chip span { display: none; } .prep-foot { grid-template-columns: auto 1fr auto !important; } }

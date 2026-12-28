@@ -177,7 +177,10 @@ export function step(B, dt) {
   if (B.cur) {                                    // un ultime suspend tout le monde le temps de son effet
     const c = B.cur;
     c.left -= dt;
-    if (c.left <= 0 && !c.hit) { c.hit = true; c.left += TEMPO.recover; if (c.u.alive) ACT.ult(B, c.u); }
+    if (c.left <= 0 && !c.hit) {
+      c.hit = true; c.left += TEMPO.recover;
+      if (c.u.alive) { ACT.ult(B, c.u); if (c.u.bloom) for (const a of alive(B, c.u.side)) heal(B, null, a, a.max * c.u.bloom); }
+    }
     else if (c.left <= 0) B.cur = null;
     return check(B);
   }
