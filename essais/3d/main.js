@@ -14,10 +14,10 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, 
 /* ---------- Scène, lumière, brume ---------- */
 const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
-const scene = new T.Scene(), MIST = new T.Color('#8cbccb'); scene.background = MIST; scene.fog = new T.Fog(MIST, 23, 56);
+const scene = new T.Scene(), MIST = new T.Color('#8cbccb'); scene.background = MIST; scene.fog = new T.Fog(MIST, 31, 66);
 const camera = new T.PerspectiveCamera(38, 1, 0.5, 160);
 scene.add(new T.HemisphereLight('#bfe4ff', '#4c5a34', 1.25));
-const sun = new T.DirectionalLight('#ffe2b0', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const sun = new T.DirectionalLight('#ffe2b0', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 31, bottom: -31, near: 1, far: 90 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
 const fill = new T.DirectionalLight('#ffe9d2', 1.25); scene.add(fill, fill.target);
 const uTime = { value: 0 }, uHero = { value: new T.Vector3() };
 
@@ -56,7 +56,7 @@ const land = new T.Mesh(ground, new T.MeshStandardMaterial({ vertexColors: true,
 const waterMat = new T.ShaderMaterial({ transparent: true, fog: false, uniforms: { t: uTime, mist: { value: MIST } },
   vertexShader: 'varying vec3 w; varying float s; attribute float side; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; s=side; gl_Position=projectionMatrix*viewMatrix*p; }',
   fragmentShader: `varying vec3 w; varying float s; uniform float t; uniform vec3 mist; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){ float a=n(vec2(w.x*1.5,w.z*.7-t*1.1)), b=n(vec2(w.x*3.1+4.,w.z*1.5-t*1.9)); vec3 c=mix(vec3(.05,.25,.33),vec3(.16,.55,.6),a); float edge=smoothstep(.62,1.,abs(s)+b*.22); c=mix(c,vec3(.86,.97,.95),edge*.75); c+=smoothstep(.78,.86,a*.6+b*.45)*.55; float d=length(w-cameraPosition); c=mix(c,mist,smoothstep(23.,56.,d)); gl_FragColor=vec4(c,mix(.86,.97,edge));
+  void main(){ float a=n(vec2(w.x*1.5,w.z*.7-t*1.1)), b=n(vec2(w.x*3.1+4.,w.z*1.5-t*1.9)); vec3 c=mix(vec3(.05,.25,.33),vec3(.16,.55,.6),a); float edge=smoothstep(.62,1.,abs(s)+b*.22); c=mix(c,vec3(.86,.97,.95),edge*.75); c+=smoothstep(.78,.86,a*.6+b*.45)*.55; float d=length(w-cameraPosition); c=mix(c,mist,smoothstep(31.,66.,d)); gl_FragColor=vec4(c,mix(.86,.97,edge));
 #include <colorspace_fragment>
   }` });
 { const v = [], s = [], ix = []; for (let i = 0; i <= 120; i++) { const z = -SIZE / 2 + i * SIZE / 120; for (const k of [-1, 1]) { v.push(riverX(z) + k * 3, -0.42, z); s.push(k); } if (i) { const a = i * 2; ix.push(a - 2, a, a - 1, a - 1, a, a + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('side', new T.Float32BufferAttribute(s, 1)); g.setIndex(ix); scene.add(new T.Mesh(g, waterMat)); }
@@ -161,11 +161,24 @@ const gltf = new GLTFLoader(), open = (u8) => new Promise((ok, no) => gltf.parse
 // arme : ce qui reste visible ; geste : l'animation d'attaque ; coup : le moment où le sort part ; pris : temps sans bouger
 const CAST = [
   { glb: knightGlb, png: knightPng, mat: knightMat, keep: ['1H_Sword', 'Badge_Shield'], hide: 'Knight_Helmet', idle: 'Idle', act: '1H_Melee_Attack_Slice_Diagonal', rate: 1.05, hit: 0.4, lock: 0.75, mode: 'slash', color: '#ffc64a', el: 'lumiere' },
-  { glb: mageGlb, png: magePng, mat: mageMat, keep: ['2H_Staff'], idle: '2H_Melee_Idle', act: 'Spellcast_Raise', rate: 1.7, hit: 0.35, lock: 1.05, mode: 'meteor', color: '#ff7a2c', el: 'feu' },
-  { glb: barbGlb, png: barbPng, mat: barbMat, keep: ['2H_Axe'], idle: '2H_Melee_Idle', act: '2H_Melee_Attack_Spin', rate: 2.1, hit: 0.5, lock: 0.95, mode: 'quake', color: '#c9a04a', el: 'terre' },
-  { glb: rogueGlb, png: roguePng, mat: rogueMat, keep: ['Knife', 'Knife_Offhand'], idle: 'Unarmed_Idle', act: 'Throw', rate: 1.9, hit: 0.36, lock: 0.6, mode: 'bolt', color: '#8ff0e0', el: 'air' },
-  { glb: hoodGlb, png: hoodPng, mat: hoodMat, keep: ['1H_Crossbow'], idle: 'Unarmed_Idle', act: '1H_Ranged_Shoot', rate: 1.1, hit: 0.22, lock: 0.6, mode: 'bolt', color: '#a56bff', el: 'ombre' },
+  { glb: mageGlb, png: magePng, mat: mageMat, keep: ['2H_Staff'], body: { chest: [0.8, 1.1, 0.68], waist: [0.7, 1.12, 0.66], hips: [0.8, 1, 0.76], arm: 0.78 }, idle: '2H_Melee_Idle', act: 'Spellcast_Raise', rate: 1.7, hit: 0.35, lock: 1.05, mode: 'meteor', color: '#ff7a2c', el: 'feu' },
+  { glb: barbGlb, png: barbPng, mat: barbMat, keep: ['2H_Axe'], body: { chest: [1.16, 1.18, 0.92], waist: [0.9, 1.12, 0.82], hips: [0.9, 1, 0.84], arm: 1.05, reach: 1.5, leg: 1.12, head: 0.49 }, idle: '2H_Melee_Idle', act: '2H_Melee_Attack_Spin', rate: 2.1, hit: 0.5, lock: 0.95, mode: 'quake', color: '#c9a04a', el: 'terre' },
+  { glb: rogueGlb, png: roguePng, mat: rogueMat, keep: ['Knife', 'Knife_Offhand'], body: { chest: [0.74, 1.08, 0.66], waist: [0.6, 1.12, 0.6], hips: [0.76, 1, 0.74], arm: 0.7, leg: 0.9 }, idle: 'Unarmed_Idle', act: 'Throw', rate: 1.9, hit: 0.36, lock: 0.6, mode: 'bolt', color: '#8ff0e0', el: 'air' },
+  { glb: hoodGlb, png: hoodPng, mat: hoodMat, keep: ['1H_Crossbow'], body: { chest: [0.82, 1.1, 0.68], waist: [0.66, 1.14, 0.62], arm: 0.76, leg: 0.92 }, idle: 'Unarmed_Idle', act: '1H_Ranged_Shoot', rate: 1.1, hit: 0.22, lock: 0.6, mode: 'bolt', color: '#a56bff', el: 'ombre' },
 ];
+/* Des proportions de vrais aventuriers, pas de grosses têtes : chaque os est étiré dans son propre repère, squelette et animations suivent sans se déformer. */
+const HEAD = 0.46, LEG = 2.45, build = ({ chest = [0.92, 1.12, 0.74], waist = [0.74, 1.12, 0.7], hips = [0.8, 1, 0.76], arm = 0.82, reach = 1.42, leg = 0.98, head = HEAD } = {}) => ({ root: [1, 1, 1], hips, spine: waist, chest, head: [head * 0.94, head * 1.04, head], upperarm: [arm, reach, arm], lowerarm: [arm, reach, arm], wrist: [arm, 1, arm], hand: [arm, 1, arm], handslot: [0.85, 0.85, 0.85], upperleg: [leg, LEG, leg], lowerleg: [leg, LEG, leg], foot: [0.95, 1.05, 0.95], toes: [0.95, 1.05, 0.95] });
+const boneOf = (n) => n.replace(/[lr]$/, (x) => (/^(upper|lower|wrist|hand|foot|toes)/.test(n) ? '' : x));
+const hipsY = (y) => 0.14 + (y + 0.11 - 0.14) * LEG - 0.11;
+function reshape(o, S) {
+  const of = (b) => S[boneOf(b.name)], done = new Set(), sc = new T.Vector3(), bones = []; o.traverse((n) => { if (n.isBone || of(n)) bones.push(n); });
+  o.traverse((n) => { if (!n.isSkinnedMesh) return; const k = n.skeleton, g = n.geometry, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, v = new T.Vector3();
+    for (let i = 0; i < N.count; i++) { let b = 0; for (let j = 1; j < 4; j++) if (W.getComponent(i, j) > W.getComponent(i, b)) b = j; const q = I.getComponent(i, b), s = of(k.bones[q]); if (!s) continue; const R = new T.Matrix3().setFromMatrix4(k.userInv?.[q] || k.boneInverses[q]); v.fromBufferAttribute(N, i).applyMatrix3(R).divide(sc.set(...s)).divide(sc).applyMatrix3(R.transpose()).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+    if (done.has(k)) return; done.add(k); k.userInv = k.boneInverses; k.boneInverses = k.boneInverses.map((x, i) => { const s = of(k.bones[i]); return s ? new T.Matrix4().makeScale(...s).multiply(x) : x.clone(); }); });
+  for (const b of bones) { const s = of(b); if (!s) continue; for (const c of b.children) { c.position.multiply(sc.set(...s)); if (c.isMesh && !c.isSkinnedMesh) c.geometry.scale(...s); } }
+  const h = o.getObjectByName('hips'); h.position.y = hipsY(h.position.y);
+  return (c) => { c = c.clone(); for (const t of c.tracks) { const [n, p] = t.name.split('.'); if (p !== 'position') continue; const b = o.getObjectByName(n), s = b && S[boneOf(b.parent.name)]; for (let i = 0; i < t.values.length; i += 3) { if (n === 'hips') { t.values[i] *= 1.4; t.values[i + 1] = hipsY(t.values[i + 1]); t.values[i + 2] *= 1.4; } else if (s) for (let j = 0; j < 3; j++) t.values[i + j] *= s[j]; } } return c; };
+}
 const hero = { root: new T.Group(), lean: new T.Group(), who: 0 }; hero.root.add(hero.lean); hero.root.position.set(pathX(6), 0, 6); scene.add(hero.root);
 const clips = (await open(animsGlb)).animations, clip = (n) => clips.find((c) => c.name === n);
 await Promise.all(CAST.map(async (d) => {
@@ -180,12 +193,12 @@ await Promise.all(CAST.map(async (d) => {
     // Un liseré clair détache le personnage du décor
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += (diffuseColor.rgb*.55 + vec3(.32,.3,.22)) * rim * ${cape ? '.12' : '.5'} * smoothstep(-.4, .7, normal.y); }`); }; m.customProgramCacheKey = () => 'perso' + (cape ? cape.min.y : ''); return m; };
-  const skin = make(), o = g.scene; o.scale.setScalar(0.86); o.visible = false;
-  o.traverse((n) => { if (!n.isMesh) return; const gear = !/^(Knight|Barbarian|Mage|Rogue)_(Arm|Body|Head|Leg|Cape|Hat|Helmet)/.test(n.name); n.visible = gear ? d.keep.includes(n.name) : n.name !== d.hide; if (n.name === 'Mage_Hat') { n.geometry.computeBoundingBox(); const b = n.geometry.boundingBox, by = b.min.y; n.geometry.translate(0, -by, 0); n.geometry.scale(0.8, 0.9, 0.8); n.geometry.rotateX(-0.3); n.geometry.translate(0, by + 0.1, -0.06); } n.castShadow = true; n.receiveShadow = false; n.frustumCulled = false; if (/Cape/.test(n.name)) { n.geometry.computeBoundingBox(); n.material = make(n.geometry.boundingBox); } else n.material = skin; });
+  const S = build(d.body), skin = make(), o = g.scene; o.scale.setScalar(0.8); o.visible = false;
+  o.traverse((n) => { if (!n.isMesh) return; const gear = !/^(Knight|Barbarian|Mage|Rogue)_(Arm|Body|Head|Leg|Cape|Hat|Helmet)/.test(n.name); n.visible = gear ? d.keep.includes(n.name) : n.name !== d.hide; if (n.name === 'Mage_Hat') { n.geometry.computeBoundingBox(); const b = n.geometry.boundingBox, by = b.min.y; n.geometry.translate(0, -by, 0); n.geometry.scale(0.8, 0.9, 0.8); n.geometry.rotateX(-0.3); n.geometry.translate(0, by + 0.1, -0.06); } n.castShadow = true; n.receiveShadow = false; n.frustumCulled = false; if (/Cape/.test(n.name)) { n.geometry.scale(1, 1.45, 1); n.geometry.computeBoundingBox(); const b = n.geometry.boundingBox.clone(), s = S.chest; b.min.y *= s[1]; b.max.y *= s[1]; n.material = make(b); } else n.material = skin; });
   // Un éclat dans chaque œil : le regard prend vie
   o.updateMatrixWorld(true); o.traverse((n) => { if (!n.isMesh || !/_Head/.test(n.name)) return; const P = n.geometry.attributes.position, U = n.geometry.attributes.uv, eye = { L: new T.Box3(), R: new T.Box3() }; for (let i = 0; i < P.count; i++) if (Math.floor(U.getX(i) * 8) === 2 && U.getY(i) < 0.25 && P.getZ(i) > 0.2) eye[P.getX(i) < 0 ? 'L' : 'R'].expandByPoint(new T.Vector3().fromBufferAttribute(P, i));
     const head = o.getObjectByName('head'); d.eyes = []; for (const b of [eye.L, eye.R]) { if (b.isEmpty()) continue; const c = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()); d.eyes.push([...c.toArray(), ...z.toArray()].map((v) => +v.toFixed(2))); for (const [k, u, v] of [[0.27, 0.16, 0.2], [0.14, -0.16, -0.2]]) { const e = new T.Mesh(new T.SphereGeometry(z.y * k * 0.6, 10, 8), new T.MeshBasicMaterial({ color: '#fffaf0' })); e.position.copy(head.worldToLocal(n.localToWorld(new T.Vector3(c.x + z.x * u, c.y + z.y * v, b.max.z)))); e.scale.z = 0.35; head.add(e); } } });
-  d.o = o; d.mix = new T.AnimationMixer(o); d.a = {}; for (const [k, n] of [['idle', d.idle], ['walk', 'Walking_A'], ['run', 'Running_A'], ['act', d.act]]) { const a = d.a[k] = d.mix.clipAction(clip(n)); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); if (k === 'act') { a.setLoop(T.LoopOnce); a.clampWhenFinished = true; } }
+  const fit = reshape(o, S); d.o = o; d.mix = new T.AnimationMixer(o); d.a = {}; for (const [k, n] of [['idle', d.idle], ['walk', 'Walking_A'], ['run', 'Running_A'], ['act', d.act]]) { const a = d.a[k] = d.mix.clipAction(fit(clip(n))); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); if (k === 'act') { a.setLoop(T.LoopOnce); a.clampWhenFinished = true; } }
   hero.lean.add(o);
 }));
 const GLYPH = { feu: 'M25 4c3 9 14 13 14 25a15 15 0 0 1-30 0c0-7 4-10 6-15 2 3 3 5 3 8 4-4 7-10 7-18Z', lumiere: 'M24 3l4 14 13-6-6 13 10 4-12 3 4 13-11-8-8 9-1-13-13 1 9-9L3 17l15 0Z', terre: 'M6 40 16 18l7 9 8-19 12 32Z', air: 'M4 18h24a6 6 0 1 0-6-6h-4A10 10 0 1 1 28 22H4Zm0 8h30a8 8 0 1 1-8 8h4a4 4 0 1 0 4-4H4Z', ombre: 'M30 4a20 20 0 1 0 14 27A17 17 0 0 1 30 4Z' };
@@ -233,11 +246,11 @@ function spellsTick(dt) {
 const spring = (k, c) => { let x = 0, v = 0; return (to, dt) => { v += ((to - x) * k - v * c) * dt; x += v * dt; return x; }; };
 const leanX = spring(70, 11), leanZ = spring(60, 9), capeS = spring(26, 5), capeX = spring(30, 5); let prevYaw = 0, prevSpeed = 0, acting = 0;
 let speed = 0; const target = new T.Vector3(), look = new T.Vector3(); look.copy(hero.root.position);
-const WALK = 2.2, RUN = 1.6;
+const WALK = 3.2, RUN = 0.98;
 const feet = (x, z) => globalThis.deck(x, z) ?? height(x, z);
 function tick(dt) {
   uTime.value += dt; const t = uTime.value; let dx = move.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), dz = move.y + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); const d = Math.hypot(dx, dz), want = Math.min(1, d); if (d > 1) { dx /= d; dz /= d; } castT += dt; const D0 = CAST[hero.who], busy = castT < D0.lock; if (busy) { dx = dz = 0; }
-  speed += ((busy ? 0 : want) - speed) * Math.min(1, dt * 10); const p = hero.root.position; let x = p.x + dx * 4.6 * dt, z = p.z + dz * 4.6 * dt;
+  speed += ((busy ? 0 : want) - speed) * Math.min(1, dt * 10); const p = hero.root.position; let x = p.x + dx * 5.2 * dt, z = p.z + dz * 5.2 * dt;
   for (const [sx, sz, r] of solids) { const ex = x - sx, ez = z - sz, q = Math.hypot(ex, ez), need = r + 0.32; if (q < need) { x = sx + ex / (q || 1) * need; z = sz + ez / (q || 1) * need; } }
   const dry = (a, b) => (river(a, b) > 2.35 || globalThis.deck(a, b) !== null) && Math.hypot(a - 1, b) < 24 && b < 14; if (!dry(x, z)) { if (dry(x, p.z)) z = p.z; else if (dry(p.x, z)) x = p.x; else { x = p.x; z = p.z; } }
   p.x = x; p.z = z; p.y += (feet(x, z) - p.y) * Math.min(1, dt * 14); if (want > 0.1 && !busy) { let a = Math.atan2(dx, dz) - hero.root.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); hero.root.rotation.y += a * Math.min(1, dt * 11); }
@@ -248,7 +261,7 @@ function tick(dt) {
   hero.lean.rotation.set(leanX(clamp(acc * 0.05, -0.2, 0.2) + 0.06 * run * w, dt), 0, leanZ(clamp(-yawV * 0.04 * w, -0.26, 0.26), dt)); uCape.value.set(Math.max(0, capeS(speed * 0.5 + clamp(acc * 0.05, -0.2, 0.3), dt)), capeX(clamp(-yawV * 0.05, -0.3, 0.3), dt), t * (3 + w * 6));
   uHero.value.copy(p); spellsTick(dt); lamps.forEach((l, i) => { l.rotation.z = Math.sin(t * 0.9 + i) * 0.09; }); rays.forEach((r) => { r.material.opacity = 0.2 + Math.sin(t * 0.4 + r.userData.p) * 0.08; }); dust.position.set(Math.sin(t * 0.2) * 0.8, Math.sin(t * 0.33) * 0.5, Math.cos(t * 0.17) * 0.8);
   // Caméra haute, qui suit avec douceur
-  const tall = innerHeight > innerWidth, D = (tall ? 20.5 : 17.5) * (globalThis.demo?.zoom || 1); target.set(p.x, p.y + 0.9, p.z - (tall ? 0.6 : 0.2)); look.lerp(target, Math.min(1, dt * 4.5)); camera.position.set(look.x + (Math.random() - 0.5) * shake * 0.35, look.y + D * 0.66 + (Math.random() - 0.5) * shake * 0.35, look.z + D * 0.75); camera.lookAt(look.x, look.y, look.z); camera.updateMatrixWorld(); uView.value.set(p.x, p.y + 0.8, p.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = tall ? 0.21 : 0.2; sun.position.set(look.x - 15, 30, look.z - 13); sun.target.position.copy(look); fill.position.set(look.x + 5, look.y + 9, look.z + 14); fill.target.position.copy(look);
+  const tall = innerHeight > innerWidth, D = (tall ? 27 : 23) * (globalThis.demo?.zoom || 1); target.set(p.x, p.y + 0.9, p.z - (tall ? 0.6 : 0.2)); look.lerp(target, Math.min(1, dt * 4.5)); camera.position.set(look.x + (Math.random() - 0.5) * shake * 0.35, look.y + D * 0.79 + (Math.random() - 0.5) * shake * 0.35, look.z + D * 0.62); camera.lookAt(look.x, look.y, look.z); camera.updateMatrixWorld(); uView.value.set(p.x, p.y + 0.8, p.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = tall ? 0.17 : 0.16; sun.position.set(look.x - 15, 30, look.z - 13); sun.target.position.copy(look); fill.position.set(look.x + 5, look.y + 9, look.z + 14); fill.target.position.copy(look);
 }
 let ratio = Math.min(1.75, devicePixelRatio || 1); function size() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerHeight > innerWidth ? 44 : 36; camera.updateProjectionMatrix(); } addEventListener('resize', size); size();
 let last = 0, slow = 0; function frame(now) { const ms = now - last; last = now; tick(Math.min(0.05, ms / 1000)); renderer.render(scene, camera); slow = slow * 0.96 + (ms > 25 && ms < 200 ? 0.04 : 0); if (slow > 0.75 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.3); slow = 0; size(); if (ratio < 1.2) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } requestAnimationFrame(frame); }
