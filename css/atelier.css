@@ -253,4 +253,4 @@ html, body { height: var(--H, 100%); } body, #world3d, #world, #panel, #boot, #i
 .coach .tip.under::before { bottom: auto; top: -56px; } .coach .tip.under::after { bottom: auto; top: -68px; background: #f4f4ff; }
 #speech .who, .coach .who { top: -44px; left: 6px; }
 .carton p { font: 400 27px/1.32 var(--font) !important; text-wrap: balance; max-width: 22em; margin-inline: auto; }
-#prompt > svg { width: 42px; height: 42px; padding: 0; margin: -6px 0; border-radius: 0; background: none; overflow: visible; filter: drop-shadow(0 2px 2px #4b48992e); }
+#prompt { gap: 7px; } #prompt > svg { width: 25px; height: 25px; padding: 0; margin: 0; border-radius: 0; background: none; color: #45427f; overflow: visible; }
