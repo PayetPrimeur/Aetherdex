@@ -153,7 +153,7 @@ function update(dt) {
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.x, p.y);
-  if (z !== lastZone) { lastZone = z; $('#quick-nav').hidden = z < 0; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
+  if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
 function reward(n, r) {
   sfx.ok(); haptic();

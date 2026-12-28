@@ -56,13 +56,13 @@ const R = (a, b) => a + Math.random() * (b - a);
 function stones(x, z, n, power, wait) { for (const r of rocks) { if (r.on || n <= 0) continue; n--; const a = R(0, 6.283), v = R(0.8, 2.6) * power; Object.assign(r, { on: true, t: -wait - R(0, 0.12), d: R(0.8, 1.2), x: x + Math.cos(a) * 0.3, y: -0.2, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 0.8, vy: R(3.6, 7.5) * Math.sqrt(power), s: R(0.09, 0.26) * power, a: R(0, 6), sp: R(-6, 6) }); } }
 
 /** Un moment du combat, en mètres. */
-export function cast({ kind, el, x, z, h = 1, power = 1, wait = 0, big = 1, from = null, d = 0.3, turn = 0, melee = false }) {
-  const E = INK[el] ? el : 'lumiere';
+export function cast({ kind, el, x, z, h = 1, power = 1, wait = 0, big = 0.8, from = null, d = 0.3, turn = 0, melee = false }) {
+  const E = INK[el] ? el : 'lumiere'; if (kind === 'ultime') big *= 0.8;
   if (kind === 'tir') { add({ f: 'comete', el: E, x: from.x, y: from.h, z: from.z, to: { x, y: h, z }, w: 1.9, h: 0.75, d, wait }); add({ f: 'eclat', el: E, x: from.x, y: from.h, z: from.z, w: 1, d: 0.22, wait }); return; }
   if (kind === 'soin') { for (let i = 0; i < 4; i++) add({ f: 'langue', el: 'soin', x: x + R(-0.4, 0.4), z: z + R(-0.2, 0.2), w: R(0.5, 0.9), h: R(1.4, 2.2), d: R(0.7, 1), wait: wait + i * 0.07 }); add({ f: 'onde', el: 'soin', sol: true, x, z, w: 2.6, d: 0.8, wait }); return; }
   if (kind === 'charge') { for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; add({ f: 'langue', el: E, x: x + Math.cos(a) * 0.62, z: z + Math.sin(a) * 0.45, w: R(0.5, 0.9), h: R(1.2, 2.4), d: R(0.6, 0.95), wait: i * 0.06 }); } add({ f: 'onde', el: E, sol: true, x, z, w: 4.2, d: 0.8 }); return; }
   if (kind !== 'ultime') {
-    const s = 0.75 + power * 0.75; if (melee) add({ f: 'lame', el: E, x, y: h, z, w: 2.5 * s, d: 0.3, ang: turn }); add({ f: 'eclat', el: E, x, y: h, z, w: 1.7 * s, d: 0.36, wait: melee ? 0.03 : 0 });
+    const s = 0.6 + power * 0.6; if (melee) add({ f: 'lame', el: E, x, y: h, z, w: 2.5 * s, d: 0.3, ang: turn }); add({ f: 'eclat', el: E, x, y: h, z, w: 1.7 * s, d: 0.36, wait: melee ? 0.03 : 0 });
     if (E === 'eau') add({ f: 'gerbe', el: E, x, z, w: 1.9 * s, h: 1.7 * s, d: 0.6 }); else if (E === 'terre') { add({ f: 'nuage', el: E, x, y: 0.35, z, w: 1.7 * s, d: 0.65, grow: 0.7 }); stones(x, z, 2 + Math.round(power * 2), 0.7, 0); } else if (E !== 'air') add({ f: 'langue', el: E, x, z, w: 1.1 * s, h: 1.9 * s, d: 0.5 });
     if (power > 0.7) add({ f: 'onde', el: E, sol: true, x, z, w: 2.6 * s, d: 0.55 }); for (let i = 0; i < 3 + power * 3; i++) spark(E, x, h, z, 1); return;
   }

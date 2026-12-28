@@ -38,7 +38,7 @@ export const slotOn = (side, slot, h = 0) => { const p = A && spot({ side, slot 
 /** Diagonale sur un téléphone debout, presque à l'horizontale sur un écran large. */
 function spot(u) {
   const wide = cam.w > cam.h, ax = wide ? 0.97 : 0.26, ay = wide ? -0.2 : -0.92, px = wide ? 0.3 : 0.95, py = wide ? 0.82 : 0.3, s = u.side ? 1 : -1;
-  const front = u.slot < 2, along = (front ? (wide ? 110 : 98) : (wide ? 240 : 214)) * s, across = front ? [-62, 62][u.slot] : [-122, 0, 122][u.slot - 2];
+  const front = u.slot < 2, along = (front ? (wide ? 88 : 78) : (wide ? 190 : 170)) * s, across = front ? [-50, 50][u.slot] : [-96, 0, 96][u.slot - 2];
   return { x: A.x + ax * along + px * across, y: A.y + ay * along + py * across };
 }
 /** list : unités { uid, side, slot, sp, boss, shiny }. live : le vrai combat (sinon, la préparation). */
@@ -48,7 +48,7 @@ export function stage(key, floor, type, list, live = false) {
   A = { key, floor, type, x: p.x, y: p.y, live, units: new Map(), tint: HALL[key]?.[1] || null, clock: same ? A.clock : 0, fx: [], bits: [], decals: [], text: [], shake: 0, stop: 0, slow: 0, dim: 0, zoom: same ? A.zoom : 0.9, fx0: null, won: null, look: null };
   for (const u of list) {
     const h = spot(u), was = old.get(u.uid);
-    A.units.set(u.uid, { u, el: u.sp.types[0], color: TYPES[u.sp.types[0]].color, home: h, x: h.x, y: h.y, phase: (u.slot * 1.7 + u.side) % 6.28, dir: u.side ? -1 : 1, size: u.boss ? 250 : 144, m: null, kb: 0, kx: 0, ky: 0, flash: 0, dead: 0, joy: 0, in: was && (live || was.u.sp === u.sp) ? was.in : 0, hpShown: 1, gone: false });
+    A.units.set(u.uid, { u, el: u.sp.types[0], color: TYPES[u.sp.types[0]].color, home: h, x: h.x, y: h.y, phase: (u.slot * 1.7 + u.side) % 6.28, dir: u.side ? -1 : 1, size: u.boss ? 200 : 112, m: null, kb: 0, kx: 0, ky: 0, flash: 0, dead: 0, joy: 0, in: was && (live || was.u.sp === u.sp) ? was.in : 0, hpShown: 1, gone: false });
   }
 }
 export const active = () => !!A;
@@ -247,7 +247,7 @@ export function update(real) {
   // Caméra : plan large sur les deux équipes, et gros plan sur celui qui déchaîne son ultime
   if (A.look && (A.look.t -= dt) <= 0) A.look = null;
   A.dim += ((ulti ? 1 : 0) - A.dim) * Math.min(1, real * 9);
-  const L = !calm.matches && A.look?.n, foot = A.live && !placing ? 0 : (document.querySelector('.prep-foot')?.offsetHeight || 230), fit = wide ? Math.min(cam.w / 760, (cam.h - foot * 0.6) / 540) : Math.min(cam.w / 470, (cam.h - (foot ? foot + 90 : 110)) / (foot ? 640 : 620)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 8 : -14) + (foot ? (foot - (wide ? 90 : 40)) / 2 / (cam.zoom * 0.78) : 0) };
+  const L = !calm.matches && A.look?.n, foot = A.live && !placing ? 0 : (document.querySelector('.prep-foot')?.offsetHeight || 230), fit = wide ? Math.min(cam.w / 600, (cam.h - foot * 0.6) / 430) : Math.min(cam.w / 370, (cam.h - (foot ? foot + 90 : 110)) / (foot ? 505 : 490)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 8 : -14) + (foot ? (foot - (wide ? 90 : 40)) / 2 / (cam.zoom * 0.78) : 0) };
   A.zoom += (want - A.zoom) * k; C.lean(A.zoom);
   const jump = Math.hypot(aim.x - cam.x, aim.y - cam.y) > 1500, z = jump ? 1 : k; cam.x += (aim.x - cam.x) * z; cam.y += (aim.y - cam.y) * z;
   A.shake *= Math.exp(-real * 9);
@@ -267,7 +267,7 @@ export function cast() {
     const f = fighter(n.u), to = n.m?.to && !n.m.to.gone ? n.m.to : c[1 - n.u.side], o = n.o, moves = MOVES[n.u.sp.cls] || MOVES.rougeserment, back = o.dir !== n.dir ? Math.PI : 0;
     let shot = null; if (n.dead) shot = { id: 'mort' + n.u.uid, clip: 'Death01', last: 0.7 / v, stay: true }; else if (n.m) shot = { id: n.m, clip: moves[{ basic: 0, active: 1, ult: 2 }[n.m.kind] ?? 0], last: (n.m.hit + n.m.rec * 0.8) / v }; else if (n.kb > 0.75) shot = { id: `coup${n.hits = n.kb > (n.kb0 || 0) ? (n.hits || 0) + 1 : n.hits || 0}`, clip: 'Hit_Chest', last: 0.42 / v }; else if (n.joy) shot = { id: 'joie', clip: 'Yes', last: 1.6 };
     n.kb0 = n.kb; const run = n.in < 1 ? 0.9 : 0;
-    return { id: 'duel' + n.u.uid, key: `${n.u.sp.id}${!!n.u.boss}`, look: f.look, arme: f.arme, idle: 'Sword_Idle', x: o.x, y: o.y, h: o.lift, face: Math.atan2(to.x - o.x, to.y - o.y) + back, pace: run, tall: n.u.boss ? 2.05 : 1.3, shot, hide: o.a < 0.3 && !n.dead };
+    return { id: 'duel' + n.u.uid, key: `${n.u.sp.id}${!!n.u.boss}`, look: f.look, arme: f.arme, idle: 'Sword_Idle', x: o.x, y: o.y, h: o.lift, face: Math.atan2(to.x - o.x, to.y - o.y) + back, pace: run, tall: n.u.boss ? 1.65 : 1, shot, hide: o.a < 0.3 && !n.dead };
   });
 }
 /** En 3D, les corps ne sont plus dessinés ici : seuls restent les effets, les jauges et les nombres. */
