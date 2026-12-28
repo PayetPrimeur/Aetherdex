@@ -147,7 +147,7 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 
 - La chance monte à partir du 60ᵉ (Personnages) et du 30ᵉ (Aube) ; dès là, la rareté visée est toujours la vedette.
 - ×10 : au moins une épique. L'écran affiche les taux réels du prochain tirage. Le compteur ne se perd jamais.
-- Rythme mesuré : 210 à 240 tirages Personnages au moment du world boss, puis une cinquantaine par semaine.
+- Rythme mesuré : 220 à 250 tirages Personnages au moment du world boss, puis une cinquantaine par semaine.
 
 ## Rangs et doublons
 
@@ -188,4 +188,4 @@ Un étage de donjon gagné se **balaie**, avec arrêt sur rune légendaire, sac 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe vers le jour 9, ou entre le jour 11 et le jour 13 avec une seule connexion par jour. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe au jour 7, au jour 9 avec deux connexions par jour et au jour 15 avec une seule. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
