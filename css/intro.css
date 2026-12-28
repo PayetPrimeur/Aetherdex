@@ -1,5 +1,5 @@
 /* Arrivée dans le monde. Une seule image : une lumière dans le noir, qui grandit avec le récit (--l, de 0 à 1). */
-#intro { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #071015; overflow: hidden; }
+#intro { position: fixed; inset: 0; width: 100vw; height: var(--H, 100dvh); max-width: none; max-height: none; margin: 0; border-radius: 0; background: #071015; overflow: hidden; }
 .sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .glow { position: absolute; left: 50%; top: 27%; width: 120vmax; height: 120vmax; margin: -60vmax 0 0 -60vmax; background: radial-gradient(closest-side, #fff3d0 0, #f1bd6a 5%, #8a5a3a88 20%, #35404a44 48%, transparent); transform: scale(calc(.06 + var(--l) * .94)); opacity: calc(.55 + var(--l) * .3); transition: transform 1.4s ease-out, opacity 1.4s; pointer-events: none; }
 #intro:has(.step-5, .step-6) .glow { opacity: .3; }

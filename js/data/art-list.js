@@ -167,6 +167,7 @@ export const ART = {
  "rendus/titan-ombre": "art/rendus/titan-ombre.webp",
  "rendus/titan-soleil": "art/rendus/titan-soleil.webp",
  "rendus/titan-terre": "art/rendus/titan-terre.webp",
+ "rendus/tresor": "art/rendus/tresor.webp",
  "rendus/varoc-buste": "art/rendus/varoc-buste.webp",
  "rendus/varoc": "art/rendus/varoc.webp",
  "rendus/velda-buste": "art/rendus/velda-buste.webp",
@@ -175,5 +176,6 @@ export const ART = {
  "rendus/vesperine": "art/rendus/vesperine.webp",
  "rendus/zephora-buste": "art/rendus/zephora-buste.webp",
  "rendus/zephora": "art/rendus/zephora.webp",
+ "ui/nuage": "art/ui/nuage.webp",
  "ultimes/liorelle": "art/ultimes/liorelle.webp"
 };

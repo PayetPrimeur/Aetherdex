@@ -6,24 +6,30 @@ import { sfx } from '../core/audio.js';
 import { MAX_RANK, fmt, affinity, isFront } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
 import { kitOf, ROLES, roleOf } from '../data/skills.js';
-import { DUNGEONS } from '../data/dungeons.js';
+import { DUNGEONS, RUSH } from '../data/dungeons.js';
 import { byId } from '../data/characters.js';
 import * as K from '../systems/combat.js';
 import * as P from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, img, bust, elIco } from './dom.js';
+import { $, action, esc, img, bust, elIco, tokens } from './dom.js';
+import { artUrl } from './stage-art.js';
 import * as Duel from './duel.js';
-import { lootHtml } from './arena-view.js';
+import { draggable } from './drag.js';
+import { lootHtml, spoils } from './arena-view.js';
 import { classChip, heroLine } from './hero-view.js';
 import { traitText } from '../data/zones-config.js';
 import * as Exp from '../systems/expedition.js';
 import { LESSONS } from '../data/lessons.js';
 
 const { C } = K;
-let el = null, chain = 0, endT = 0, result = null;
+let el = null, endT = 0, result = null;
 const stick = (n, p) => { if (p) n.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
 
-const title = (x) => (x.title || x.enc?.title ? esc(x.title || x.enc.title) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${x.key === 'tour' ? 'Tour, palier' : `Donjon ${DUNGEONS[x.key].label}, étage`} ${x.floor}`);
+/** Déferlante : butin de la série en cours. */
+let haul = null;
+const rushAt = (n) => ((n - 1) % RUSH) + 1;
+const gather = (l) => { haul ||= { n: 0, essence: {}, gear: [], runes: [] }; haul.n++; for (const [k, v] of Object.entries(l)) { if (k === 'essence') for (const [t, n] of Object.entries(v)) haul.essence[t] = (haul.essence[t] || 0) + n; else if (Array.isArray(v)) haul[k].push(...v); else haul[k] = (haul[k] || 0) + v; } };
+const title = (x) => (x.key === 'vague' ? `Combat ${rushAt(x.floor)} / ${RUSH}` : x.title || x.enc?.title ? esc(x.title || x.enc.title) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${x.key === 'tour' ? 'Tour, palier' : `Donjon ${DUNGEONS[x.key].label}, étage`} ${x.floor}`);
 
 /* ---------- Préparation : on place ses cinq personnages face à l'équipe ennemie ---------- */
 let prep = null;
@@ -56,27 +62,28 @@ function drawPrep() {
       <button class="btn main full" data-act="engage">Combattre</button></div></div>`;
   $('#bench').scrollLeft = scroll;
   if (!d.open) d.showModal();
-  document.body.classList.add('fight'); follow();
+  document.body.classList.add('fight'); follow(); placeDrag();
 }
 /** Les places touchables restent collées aux personnages, où que soit la caméra. */
 function follow() { for (const n of document.querySelectorAll('#posts .post')) { const [side, slot] = n.dataset.slot.split('-').map(Number); stick(n, Duel.slotOn(side, slot)); } }
 on('hero', () => { if (prep) drawPrep(); });
-action('spot', ({ i }) => {
-  i = Number(i); prep.hint = '';
-  if (prep.pick == null) prep.pick = i;
-  else { if (prep.pick !== i) P.swapSlots(prep.pick, i); prep.pick = null; }
-  haptic(); drawPrep();
-});
-action('bench', ({ id }) => {
-  id = Number(id); prep.hint = '';
-  if (down(id) && !S.team.includes(id)) { prep.hint = 'Elle est à terre. Un coin tranquille pourra la relever.'; return drawPrep(); }
-  if (prep.pick != null) { P.setSlot(prep.pick, id); prep.pick = null; } else {
-    const r = P.toggleTeam(id);
-    if (r === 'full') prep.hint = 'Équipe complète : touche d\'abord la place à changer.';
-    if (r === 'last') prep.hint = 'Il faut au moins un personnage.';
-  }
-  haptic(); drawPrep();
-});
+/* Placer = glisser : du banc vers une place, d'une place à l'autre, ou hors du terrain pour retirer. */
+function placeDrag() {
+  const d = $('#battle'); if (d.dataset.drag) return; d.dataset.drag = '1';
+  draggable(d, { scroll: '#bench',
+    from: (t) => { if (!prep) return null; const b = t.closest('#bench button'), p = t.closest('#posts .post:not(.foe)'), id = b ? Number(b.dataset.id) : p ? S.team[Number(p.dataset.i)] : null; if (id == null) return null; const sp = byId(id), m = S.mons[id]; return { id, html: bust(sp, m.shiny), el: b || p }; },
+    spots: () => [...document.querySelectorAll('#posts .post:not(.foe)')].map((el) => ({ i: Number(el.dataset.i), el })),
+    drop: (id, i) => { prep.hint = '';
+      if (i == null) { if (S.team.includes(id) && P.toggleTeam(id) === 'last') prep.hint = 'Il faut au moins un personnage.'; }
+      else if (down(id) && !S.team.includes(id)) prep.hint = 'À terre. Un coin tranquille pourra le relever.';
+      else { P.setSlot(i, id); sfx.skill(); }
+      haptic(); drawPrep(); },
+    tap: () => { prep.hint = 'Fais-le glisser jusqu\'à sa place.'; const n = $('#prep-hint'); if (n) { n.hidden = false; n.textContent = prep.hint; } } });
+}
+// Au clavier (sans doigt ni souris), Entrée place ou retire
+action('bench', ({ id }) => { if (!keys) return; id = Number(id); const r = P.toggleTeam(id); prep.hint = r === 'full' ? 'Équipe complète.' : r === 'last' ? 'Il faut au moins un personnage.' : ''; drawPrep(); });
+action('spot', () => {});
+let keys = false; addEventListener('keydown', () => { keys = true; }, true); addEventListener('pointerdown', () => { keys = false; }, true);
 action('prepBest', () => { P.autoTeam(down); prep.pick = null; prep.hint = 'Meilleure équipe placée.'; drawPrep(); });
 action('engage', () => {
   const { key, floor, type } = prep;
@@ -87,12 +94,12 @@ action('engage', () => {
 function build() {
   prep = null;
   const b = C.battle, d = $('#battle');
-  clearTimeout(chain); clearTimeout(endT); result = null;
+  clearTimeout(endT); result = null;
   Duel.stage(C.ctx.key, C.ctx.floor, C.ctx.type, b.units, true);
   d.innerHTML = `<div class="bt">
     <div class="bt-top"><button class="btn" data-act="leave">Quitter</button><div class="bt-title"><b>${title(C.ctx)}</b><small id="bt-time"></small></div>
       <button class="btn" data-act="speed" id="bt-speed" aria-label="Vitesse"></button><button class="btn" data-act="autoUlt" id="bt-auto"></button></div>
-    <div class="posts" id="field"><div class="cut" id="cut" hidden></div></div>
+    ${C.ctx.key === 'vague' ? `<div class="rush" aria-hidden="true"><i style="transform:scaleX(${(rushAt(C.ctx.floor) - 1) / RUSH})"></i><img src="${artUrl('rendus/ncoffre') || ''}" alt=""></div>` : ''}<div class="posts" id="field"><div class="cut" id="cut" hidden></div></div>
     <div class="ults" id="ults">${b.units.filter((u) => !u.side).sort((p, q) => p.slot - q.slot).map((u) => `<button class="ult" data-act="ult" data-id="${u.uid}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="Ultime de ${esc(u.sp.name)} : ${kitOf(u.sp).ult}"><span class="ring"></span>${bust(u.sp, u.shiny)}</button>`).join('')}</div>
     <div id="bt-end"></div></div>`;
   if (!d.open) d.showModal();
@@ -106,7 +113,7 @@ function buttons() {
   $('#bt-auto').textContent = S.settings.autoUlt ? 'Ultimes auto' : 'Ultimes manuels';
   $('#bt-auto').setAttribute('aria-pressed', S.settings.autoUlt);
 }
-function close() { const was = prep?.key || result?.key || C.ctx?.key; clearTimeout(chain); clearTimeout(endT); prep = null; K.leaveBattle(); Duel.leave(); document.body.classList.remove('fight'); el = null; result = null; const d = $('#battle'); if (d.open) d.close(); d.innerHTML = ''; emit('battleClosed', was); }
+function close() { const got = haul; haul = null; const was = prep?.key || result?.key || C.ctx?.key; clearTimeout(endT); prep = null; K.leaveBattle(); Duel.leave(); document.body.classList.remove('fight'); el = null; result = null; const d = $('#battle'); if (d.open) d.close(); d.innerHTML = ''; emit('battleClosed', was); if (got?.n) spoils(`${got.n} victoire${got.n > 1 ? 's' : ''}`, got); }
 
 /* ---------- Événements du moteur ---------- */
 const unit = (uid) => C.battle.units.find((u) => u.uid === uid);
@@ -146,35 +153,34 @@ on('battleStart', build);
 on('battleEnd', (r) => {
   if (!el) return;
   result = r; el.d.querySelector('.bt').classList.add('over');
+  if (r.key === 'vague' && r.win) { gather(r.loot); if (r.floor % RUSH) return onward(r); }
   setTimeout(() => { if (result === r) Duel.finish(r.win); }, 650);
-  endT = setTimeout(() => { if (el && result === r) verdict(r); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1900);
+  endT = setTimeout(() => { if (el && result === r) verdict(r); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2900);
 });
+/** Déferlante : le gain s'affiche en passant, et le combat suivant arrive tout seul. */
+function onward(r) {
+  const gain = Object.fromEntries(['gold', 'dust', 'eclats', 'frags'].map((k) => [k, Math.floor(r.loot[k] || 0)]).filter(([, v]) => v));
+  el.end.innerHTML = `<div class="rush-gain">${tokens(gain)}</div>`; sfx.ok();
+  endT = setTimeout(() => { if (!el || result !== r) return; const why = K.blocker('vague', r.floor + 1); K.leaveBattle(); if (why || !K.startBattle('vague', r.floor + 1)) close(); }, 1500);
+}
 function verdict(r) {
-  const next = r.win && (r.key === 'campaign' || r.key === 'tour') && !K.blocker(r.key, r.floor + 1);
+  const next = r.win && r.key === 'tour' && !K.blocker(r.key, r.floor + 1);
   sfx.reveal(r.win ? 3 : 0); haptic(r.win ? 'heavy' : 'medium');
-  const head = r.key === 'raid' ? (r.record ? 'Nouveau record' : 'Raid terminé') : r.done === 'fin' ? 'Expédition réussie' : r.done === 'perdu' ? 'Expédition perdue' : r.win ? 'Victoire' : r.reason === 'time' ? 'Temps écoulé' : 'Défaite';
+  const head = r.key === 'raid' ? (r.record ? 'Nouveau record' : 'Raid terminé') : r.key === 'vague' && r.win ? 'Coffre rare' : r.done === 'fin' ? 'Expédition réussie' : r.done === 'perdu' ? 'Expédition perdue' : r.win ? 'Victoire' : r.reason === 'time' ? 'Temps écoulé' : 'Défaite';
   const top = r.mvp[0], peak = Math.max(1, top.dealt + top.healed);
   el.end.innerHTML = `<div class="bt-end ${r.win ? 'win' : 'lost'}">${r.win ? '<span class="rays"></span>' : ''}<div class="bt-card">
     <h1>${head}</h1><small>${title(r)}${r.key === 'raid' ? ` · ${fmt(r.score)}` : ''}</small>
     <div class="best">${r.mvp.map((u, i) => `<div class="b${i}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="${esc(u.sp.name)}, ${fmt(u.dealt)} dégâts, ${fmt(u.healed)} soins">${img(u.sp, u.shiny)}<span class="tower"><i style="transform:scaleY(${Math.max(0.04, (u.dealt + u.healed) / peak).toFixed(3)})"></i></span><b class="num">${fmt(u.dealt + u.healed)}</b></div>`).join('')}</div>
     ${r.win ? `<div class="haul">${lootHtml(r.loot)}</div>${heroLine()}` : ''}
-    ${next ? `<label class="check"><input type="checkbox" data-change="chainSet" ${S.settings.chain ? 'checked' : ''}> Enchaîner</label>` : ''}
-    <div class="row"><button class="btn line grow" data-act="leave">${r.key === 'exped' && !r.done ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${next ? '<button class="btn main grow" data-act="nextFight">Suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Réessayer</button>`}</div></div></div>`;
-  if (next && S.settings.chain) chain = setTimeout(nextFight, 1600);
-}
-function nextFight() {
-  if (!result) return;
-  const { key, floor, type, win } = result, to = win ? floor + 1 : floor, why = K.blocker(key, to);
-  if (why) return close();
-  K.leaveBattle(); K.startBattle(key, to, type);
+    <div class="row"><button class="btn ${r.win && !next && r.key !== 'vague' ? 'main' : 'line'} grow" data-act="leave">${r.key === 'exped' && !r.done || (r.win && !next && r.key !== 'vague') ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${r.key === 'vague' && r.win ? '<button class="btn main grow" data-act="onward">Continuer</button>' : next ? '<button class="btn main grow" data-act="nextFight">Étage suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Réessayer</button>`}</div></div></div>`;
 }
 
 action('leave', close);
-/** Hors enchaînement automatique, on repasse par la préparation. */
+/** On repasse par la préparation. */
 function again() {
   if (!result) return;
   const { key, floor, type, win } = result;
-  clearTimeout(chain); clearTimeout(endT); K.leaveBattle(); el = null; result = null;
+  clearTimeout(endT); K.leaveBattle(); el = null; result = null;
   if (!prepare(key, win ? floor + 1 : floor, type)) close();
 }
 action('nextFight', again);
@@ -182,5 +188,5 @@ action('retry', again);
 action('ult', ({ id }) => { if (K.castUlt(id)) haptic('medium'); });
 action('speed', () => { S.settings.speed = { 1: 2, 2: 4, 4: 1 }[S.settings.speed] || 1; markDirty(); buttons(); });
 action('autoUlt', () => { S.settings.autoUlt = !S.settings.autoUlt; markDirty(); buttons(); });
-action('chainSet', ({ value }) => { S.settings.chain = value; clearTimeout(chain); markDirty(); });
+action('onward', () => { const n = result.floor + 1; K.leaveBattle(); if (!K.startBattle('vague', n)) close(); });
 export function init() { $('#battle').addEventListener('cancel', (e) => { e.preventDefault(); if (C.ctx?.key !== 'prologue') close(); }); }

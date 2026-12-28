@@ -59,7 +59,7 @@ export const SPAWN = { x: CAMP.x, y: CAMP.y + 190 };
 export const HOUSE = 0.8;                                    // taille des bâtiments
 /** Lieux du campement. name : écrit au-dessus du lieu, en un mot simple. view = écran ouvert ; r = collision ; reach = distance d'interaction. */
 export const PLACES = [
-  { id: 'lanterne', name: 'Coffre', view: 'arene',      x: 0,    y: -40,    r: 40 },
+  { id: 'lanterne', name: 'Coffre', view: 'arene',      x: 0,    y: -40,    r: 40, spot: [-46, 100] },
   { id: 'cercle',   name: 'Invoquer', view: 'spheres',    x: -455, y: -440, r: 0 },
   { id: 'tente',    name: 'Équipe', view: 'collection', x: 575,  y: 90,  r: 56 },
   { id: 'forge',    name: 'Forge', view: 'equipement', x: -570, y: 205,  r: 46 },
@@ -71,7 +71,7 @@ export const GLADES = { place: [0, 60, 290, 0], cercle: [-455, -395, 215, 70], a
 /** Ce qui fait vivre le hameau : [modèle, dx, dy, angle, échelle, rayon solide]. */
 export const HAMLET = [['maison1', -330, 540, 0.35, 0.8, 100], ['maison2', 420, 515, -0.4, 0.78, 100], ['puits', 60, 560, 0, 1, 34], ['etal', -215, 170, 0.5, 1, 48], ['charrette', -400, 330, 1.9, 0.9, 40], ['lampadaire', -170, -250, 0, 1, 10], ['lampadaire', 255, -250, 0, 1, 10], ['lampadaire', 330, 60, 0, 1, 10], ['lampadaire', -330, 100, 0, 1, 10], ['lampadaire', 60, 350, 0, 1, 10], ['cloture', -690, 330, 0.25, 1, 0], ['cloture', -590, 375, 0.1, 1, 0], ['cloture', -490, 380, -0.15, 1, 0], ['linge', 500, 640, 0.2, 1, 0], ['banc', 130, 215, 2.6, 1, 16], ['banc', -120, 215, -2.7, 1, 16], ['jardin', -200, 640, 0.2, 1, 0], ['jardin', 300, 650, -0.1, 1, 0], ['bois', -720, 160, 0.4, 1, 30], ['tonneaux', -455, 130, 0, 1, 24], ['tonneaux', 700, 200, 1, 1, 24]];
 /** Murs des bâtiments : cercles [dx, dy, rayon] autour du lieu. */
-export const WALLS = { forge: [[28, -95, 78], [112, 8, 34], [-68, 26, 24], [40, 30, 20]], cercle: [[-10, -14, 92]], arche: [[-44, -52, 74], [40, -52, 74]], tente: [[0, -44, 96]], lanterne: [[52, -40, 40], [-46, 40, 24]], tableau: [[0, 0, 40]] };
+export const WALLS = { forge: [[28, -95, 78], [112, 8, 34], [-68, 26, 24], [40, 30, 20]], cercle: [[-10, -14, 92]], arche: [[-44, -52, 74], [40, -52, 74]], tente: [[0, -44, 96]], lanterne: [[52, -40, 40], [-46, 14, 40], [-46, 82, 36]], tableau: [[0, 0, 40]] };
 
 // Ressources à ramasser. every = heures avant de repousser.
 export const NODES = {

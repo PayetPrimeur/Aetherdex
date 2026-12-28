@@ -23,11 +23,11 @@ export const NPCS = {
 // Dans tous les cas on revient ensuite parler au personnage.
 export const QUESTS = [
   { id: 'compagnons', npc: 'ysee', kind: 'mons', goal: 5, title: 'Pas tout seul', todo: 'Appelle 5 compagnons au Cercle',
-    ask: ['Tu tiens debout. C\'est déjà mieux que le précédent.', 'Tu ne te battras pas toi-même : ici, on appelle. Va au Cercle, à l\'ouest, et reviens avec cinq compagnons.'],
-    end: ['Cinq, et aucun ne t\'a mordu. Le vieux Veilleur ne s\'était pas trompé.'], reward: { gold: 300 } },
+    ask: ['Tu es l\'Appelé ! Je suis Ysée. Voici le dernier hameau où la lumière tient.', 'Autour, c\'est la brume. Ceux qu\'elle prend oublient tout et nous attaquent : on les appelle les Égarés.', 'Toi, tu peux réveiller les héros d\'autrefois. Va au Cercle, à l\'ouest, et appelle cinq compagnons.'],
+    end: ['Cinq compagnons. Tu as une équipe !'], reward: { gold: 300 } },
   { id: 'sentier', npc: 'ysee', kind: 'stage', goal: 3, title: 'Le premier pas', todo: 'Gagne les 2 premiers combats du sentier',
-    ask: ['Au nord, un sentier. La brume y a laissé des Égarés. Ils barrent le passage, et ils ne savent plus pourquoi.', 'Place les plus solides devant. Gagne deux combats, puis reviens me voir.'],
-    end: ['Tu as vu ? La brume a reculé d\'un pas.', 'Neuf gardiens la soufflent, un par biome. Le nôtre s\'appelle le Mangeur d\'aubes. Commence par trouver Tobin, à la Lisière.'], reward: { cles: 1 } },
+    ask: ['Le Mangeur d\'aubes se cache au bout de six zones. Dans chacune, une lanterne éteinte.', 'Quand une lanterne se rallume, la brume recule et la zone suivante s\'ouvre.', 'Commence par le sentier, au nord. Gagne deux combats contre les Égarés, puis reviens me voir.'],
+    end: ['Tu as vu ? La brume a reculé.', 'Va voir Tobin, dans la Lisière. Il sait comment rallumer la première lanterne.'], reward: { cles: 1 } },
 
   { id: 'bois', npc: 'tobin', kind: 'pick', goal: 4, title: 'De quoi tenir la nuit', todo: 'Ramasse 4 ressources dans la Lisière pâle',
     ask: ['Un Appelé. Bon. Tu as des mains, au moins ?', 'Ramasse ce qui traîne dans la Lisière. Quatre trouvailles, et on fera un vrai feu.'],
