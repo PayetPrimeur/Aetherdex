@@ -50,7 +50,7 @@ export function obtain(id, shiny = false) {
   if (!own) {
     S.mons[id] = {
       id, lvl: 1, stars: RARITY[sp.rarity].stars, awk: 0, echo: 0, iv, shiny,
-      nat: pick(Object.keys(NATURES)), runes: [null, null, null, null, null, null], fav: false,
+      nat: pick(Object.keys(NATURES)), runes: [null, null, null, null, null, null], gear: [null, null, null], fav: false,
     };
     const free = freeSlot(sp);
     if (free >= 0) { S.team[free] = id; changed('team'); }
@@ -176,8 +176,8 @@ export function loadPreset(i) {
 
 export const resonanceLevel = () => F.resonance(ownedList().map((m) => m.lvl));
 export const levelOf = (m) => F.effectiveLevel(m, resonanceLevel());
-export const monStats = (m, runes = m.runes) =>
-  F.computeMon(m, byId(m.id), runes.map((u) => (u ? S.runes[u] : null)), levelOf(m));
+export const monStats = (m, runes = m.runes, gear = m.gear) =>
+  F.computeMon(m, byId(m.id), runes.map((u) => (u ? S.runes[u] : null)), levelOf(m), gear.map((u) => (u ? S.gear[u] : null)));
 export const monPower = (m) => F.powerOf(monStats(m).battle);
 
 /** Équipe prête au combat : stats finales avec synergies, auras et améliorations de compte. */
@@ -196,6 +196,7 @@ export function teamStatsOf(ids) {
       id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.awk),
       hp: b.hp * (1 + syn.end) * lifeUp, atk: b.atk * (1 + best + syn.dps) * atkUp, def: b.def * lifeUp,
       spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg,
+      own: b.own, weapon: b.weapon, fam: b.fam, pts: b.pts, res: b.res, heal: b.heal,
     };
     return { ...unit, power: F.powerOf(unit) };
   });

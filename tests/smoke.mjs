@@ -14,6 +14,8 @@ import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
+import * as Ge from '../js/systems/gear.js';
+import * as Gc from '../js/data/gear-config.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
@@ -23,7 +25,7 @@ import { activeEvents, weekKey } from '../js/data/events-config.js';
 let n = 0;
 const test = async (name, fn) => { await fn(); n++; console.log('  ok', name); };
 setRandomSource(seeded(1));
-on('mons team runes upgrades', P.invalidateTeam);
+on('mons team runes gear upgrades', P.invalidateTeam);
 await Cat.loadCatalog();
 Q.initQuests();
 
@@ -194,6 +196,43 @@ await test('événements : toujours un actif, semaine du lundi au dimanche', () 
   const day = (d) => new Date(2027, 0, d, 12).getTime();
   for (let d = 1; d < 30; d++) assert(activeEvents(day(d)).length >= 1);
   assert.equal(weekKey(day(4)), weekKey(day(10))); assert.notEqual(weekKey(day(10)), weekKey(day(11)));
+});
+await test('objets : 60 modèles valides, 5 Veines pour 18 types, 12 familles d\'armes', () => {
+  assert.equal(Object.keys(Gc.GEAR).length, 60); assert.equal(new Set(Object.values(Gc.GEAR).map((g) => g.name)).size, 60);
+  for (const t of TYPE_KEYS) assert(Gc.veinOf(t), t);
+  for (const v of Gc.VEIN_KEYS) assert(Gc.VEIN_KEYS.includes(Gc.VEINS[v].weak));
+  for (const [k, g] of Object.entries(Gc.GEAR)) {
+    for (const [st, w] of g.stats) { assert(Gc.UNIT[st] && Gc.STAT_NAME[st], `${k} ${st}`); assert(Gc.gearValue(st, w, 3, 1) > Gc.gearValue(st, w, 3, 0)); }
+    const sum = g.stats.reduce((a, [, w]) => a + w, 0); assert(sum >= 8 && sum <= 14, `${g.name} : ${sum} points`);
+  }
+  for (const f of Object.keys(Gc.FAMILIES)) assert.equal(Object.values(Gc.GEAR).filter((g) => g.fam === f).length, 2, f);
+});
+await test('objets : port, restrictions, panoplie, accordage, recyclage', () => {
+  newGame();
+  const human = Cat.all().find((c) => classOf(c)), beast = Cat.all().find((c) => !classOf(c));
+  P.obtain(human.id); P.obtain(beast.id); const m = S.mons[beast.id];
+  const [a, b, c] = ['meuteA', 'meuteP', 'meuteR'].map((tpl) => Ge.createGear({ tpl })), sword = Ge.createGear({ tpl: 'parjureA' }), high = Ge.createGear({ tpl: 'meuteP', tiers: [6, 6] });
+  assert(!Ge.equipGear(sword.uid, beast.id) && !Ge.equipGear(a.uid, human.id) && !Ge.equipGear(high.uid, beast.id));
+  const p0 = P.monPower(m); for (const g of [a, b, c]) assert(Ge.equipGear(g.uid, beast.id));
+  assert(P.monPower(m) > p0); assert.equal(P.monStats(m).gear.sets[0].n, 3);
+  S.res.eclats = 1e9; for (let i = 0; i < 400; i++) { Ge.tuneGear(a.uid, 0); assert(a.rolls.every((r) => r >= 0 && r <= 1)); }
+  assert.equal(a.rolls[0], 1);
+  assert.equal(Ge.recycleGear([a.uid]).n, 0); assert.equal(Ge.recycleGear([sword.uid]).n, 1);
+  for (let i = 0; i < 260; i++) Ge.createGear(); assert(Ge.gearFull());
+  Ge.autoGear(beast.id); m.gear.forEach((u, s) => { if (u) { assert.equal(S.gear[u].on, beast.id); assert.equal(Gc.GEAR[S.gear[u].tpl].slot, s); } });
+  assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).gear, S.gear);
+  const old = JSON.parse(JSON.stringify(S)); delete old.gear; for (const x of Object.values(old.mons)) delete x.gear; delete old.dungeons.forge; delete old.res.eclats;
+  const h = hydrate(old); assert.deepEqual(h.gear, {}); assert.deepEqual(h.mons[beast.id].gear, [null, null, null]); assert.equal(h.dungeons.forge, 1); assert.equal(h.res.eclats, 0);
+});
+await test('Veines : résistance, faiblesse et arme d\'une autre Veine', () => {
+  const u = { own: 'braise', weapon: null, pts: { braise: 50 } };
+  assert(Math.abs(F.veinHit(u) - 1.5) < 1e-9); assert(Math.abs(F.veinHit(u, { braise: 20 }) - 1.2) < 1e-9); assert(Math.abs(F.veinHit(u, { braise: -20 }) - 1.8) < 1e-9);
+  assert(Math.abs(F.veinHit({ ...u, weapon: 'maree' }, { braise: 20 }) - (0.6 * 1.2 + 0.4)) < 1e-9);
+});
+await test('Forge : objets de la Veine choisie, balayage', () => {
+  newGame(); G.pull('standard', 10); strong(); S.player.lvl = 60; S.campaign.best = 50; S.res.energy = 60;
+  const r = fight('forge', 1, 'maree'); assert(r.win && r.loot.gear.length === 1 && Gc.GEAR[r.loot.gear[0].tpl].vein === 'maree' && S.res.eclats > 0);
+  assert.equal(K.sweep('forge', 1, 4, { type: 'ombre' }).loot.gear.length, 4);
 });
 await test('sauvegarde : aller-retour fidèle, contenu invalide refusé ou nettoyé', () => {
   const copy = hydrate(JSON.parse(JSON.stringify(S)));

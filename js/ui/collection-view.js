@@ -7,7 +7,10 @@ import { CLASSES, classOf } from '../data/classes.js';
 import { SETS } from '../data/runes-config.js';
 import { all, byId, regionList } from '../data/catalog-provider.js';
 import * as P from '../systems/progression.js';
+import * as G from '../data/gear-config.js';
 import { autoEquip } from '../systems/runes.js';
+import { autoGear } from '../systems/gear.js';
+import { gearRow, veinTag } from './gear-view.js';
 import { ROLES, STATUS, TYPE_KIT, roleOf } from '../data/skills.js';
 import { action, esc, img, monCard, typeTag, starTxt, costTxt, openDialog, $ } from './dom.js';
 import { toast } from './toasts.js';
@@ -117,6 +120,9 @@ function sheet() {
         ${awk.max ? '' : `<button class="btn main" data-act="awaken" data-id="${m.id}" ${awk.ok ? '' : 'disabled'}>Éveiller</button>`}</div>
       ${!awk.max && m.awk + m.echo < F.MAX_AWAKEN ? `<div class="act"><div><h3>Obtenir un écho</h3><p class="cost">${costTxt({ frags: awk.echoPrice })}</p></div><button class="btn" data-act="echo" data-id="${m.id}" data-need="frags:${awk.echoPrice}">Échanger</button></div>` : ''}
     </div>
+    <div class="row between"><h2>Objets</h2><button class="btn" data-act="autoGear" data-id="${m.id}">Équiper les meilleurs</button></div>
+    <div class="stack" style="gap:8px">${m.gear.map((u, i) => (S.gear[u] ? gearRow(S.gear[u], 'gear', '', ' ') : `<button class="btn line" data-act="pickGear" data-slot="${i}" data-mon="${m.id}">Choisir : ${G.SLOTS[i].label.toLowerCase()}</button>`)).join('')}</div>
+    <p class="small">Frappe avec ${veinTag(c.battle.own)}${c.battle.weapon && c.battle.weapon !== c.battle.own ? ` et ${veinTag(c.battle.weapon)}` : ''}, multiplicateur ×${F.veinHit(c.battle).toFixed(2).replace('.', ',')}.${c.gear.mastery ? ` ${G.MASTERY.label} : +${G.MASTERY.points} de puissance.` : cls ? ` Arme de prédilection : ${G.FAMILIES[cls.gear].label.toLowerCase()}.` : ''}${c.gear.sets.map((s) => ` ${G.GEAR_SETS[s.id].label} : ${s.n} pièces.`).join('')}${G.VEIN_KEYS.filter((v) => c.battle.res[v]).map((v) => ` Résistance ${G.VEINS[v].label} ${G.statText('r', Math.min(G.RES_CAP, c.battle.res[v]))}.`).join('')}</p>
     <div class="row between"><h2>Runes</h2><button class="btn" data-act="autoRunes" data-id="${m.id}">Équiper les meilleures</button></div>
     <div class="wheel">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rslot" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}">+${r.lvl}<small>${SETS[r.set].label.slice(0, 7)}</small></button>` : `<button class="rslot" data-act="pickRune" data-slot="${i + 1}" data-mon="${m.id}" aria-label="Emplacement ${i + 1} vide">${i + 1}</button>`; }).join('')}</div>
     ${c.bonus.sets.length ? `<p class="small">Sets actifs : ${c.bonus.sets.map((s) => `${SETS[s].label} (${SETS[s].desc})`).join(', ')}</p>` : ''}
@@ -125,7 +131,7 @@ function sheet() {
       <p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>
       <p><small>Éveil 1 : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Éveil 3 : compétences +50 %. Éveil 5 : aura doublée.</small></p></div>
     <div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
-      <div><span>Critique</span><b>${F.pct(c.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.cdmg)}</b></div>
+      <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>
       <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`;
 }
 export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet); }
@@ -144,6 +150,7 @@ action('level', ({ id, n }) => done(P.levelUp(id, Number(n))));
 action('star', ({ id }) => { const ok = P.starUp(id); done(ok); if (ok) sfx.reveal(3); });
 action('awaken', ({ id }) => { const ok = P.awaken(id); done(ok); if (ok) sfx.reveal(4); });
 action('echo', ({ id }) => done(P.buyEcho(id)));
+action('autoGear', ({ id }) => { const n = autoGear(id); toast(n ? 'Meilleurs objets équipés.' : 'Aucun meilleur objet libre.'); done(n); });
 action('autoRunes', ({ id }) => { const n = autoEquip(id); toast(n ? 'Meilleures runes équipées.' : 'Aucune meilleure rune libre.'); done(n); });
 action('presetSave', ({ i }) => { P.savePreset(i); toast(`Équipe enregistrée dans ${S.presets[i].name}.`); });
 action('presetLoad', ({ i }) => { if (P.loadPreset(i)) toast(`Équipe ${S.presets[i].name} chargée.`); });

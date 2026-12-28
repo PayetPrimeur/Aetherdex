@@ -4,7 +4,8 @@
 // - Énergie : à 100, l'ultime part (auto) ou attend un appui (manuel).
 // - Emplacements 0-2 = ligne avant, 3-5 = ligne arrière. L'avant protège l'arrière des attaques de mêlée.
 import { rand } from '../core/rng.js';
-import { affinity } from '../core/formulas.js';
+import { affinity, veinHit } from '../core/formulas.js';
+import { FAMILIES } from '../data/gear-config.js';
 import { ROLES, STATUS, TYPE_KIT } from '../data/skills.js';
 
 const WINDUP = { basic: 0.16, active: 0.24, ult: 0.75 };   // avant l'impact
@@ -54,11 +55,11 @@ function strike(B, u, f, mult, { crit = false, apply = 0 } = {}) {
   if (!f || !f.alive) return 0;
   const atk = u.atk * Math.max(0.2, 1 + sum(u, 'atk'));
   const def = f.def * Math.max(0.1, 1 + sum(f, 'def'));
-  const aff = affinity(u.sp.types, f.sp.types);
+  const aff = affinity(u.sp.types, f.sp.types), vein = u.own ? veinHit(u, f.res, u.fam === 'livre' ? 0.5 : 0) : 1;
   const isCrit = crit || B.rng() < u.crit;
   // Fatigue : passé 45 s, les dégâts montent pour qu'aucun combat ne s'éternise.
   const tired = 1 + Math.max(0, B.t - 45) * 0.03;
-  const dmg = atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
+  const dmg = atk * mult * (atk / (atk + 1.5 * def)) * aff * vein * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
   damage(B, f, dmg, { from: u, crit: isCrit, aff });
   if (apply && f.alive) afflict(B, u, [f], apply);
   return dmg;
@@ -103,14 +104,28 @@ function afflict(B, u, targets, chance = 1) {
 
 /* ---------- Actions ---------- */
 const ACT = {
-  basic(B, u) { strike(B, u, single(B, u), ROLES[u.role].basic); },
+  // L'attaque de base est celle que la famille d'arme transforme.
+  basic(B, u) {
+    const f = single(B, u), base = ROLES[u.role].basic, n = FAMILIES[u.fam]?.n, foes = () => alive(B, 1 - u.side);
+    const mult = u.fam === 'espadon' || u.fam === 'livre' || (u.fam === 'arc' && !front(f)) ? 1 + n : 1;
+    const d = strike(B, u, f, base * mult);
+    if (u.fam === 'pavois') shield(B, u, u, u.max * n);
+    if (u.fam === 'masse' && f.alive && B.rng() < n * (f.boss ? 0.5 : 1)) put(B, u, f, 'brise');
+    if (u.fam === 'croissant') { const near = foes().find((x) => x !== f && front(x) === front(f)); if (near) strike(B, u, near, base * n); }
+    if (u.fam === 'orbe') u.energy = Math.min(100, u.energy + n);
+    if (u.fam === 'dagues' && B.rng() < n) strike(B, u, f.alive ? f : single(B, u), base * 0.8);
+    if (u.fam === 'baton') heal(B, u, [...alive(B, u.side)].sort((a, b) => a.hp / a.max - b.hp / b.max)[0], d * n);
+    if (u.fam === 'lanterne') { const a = alive(B, u.side).filter((x) => x !== u).sort((x, y) => x.energy - y.energy)[0]; if (a) a.energy = Math.min(100, a.energy + n); }
+    if (u.fam === 'griffes' && f.alive && B.rng() < n * (f.boss ? 0.5 : 1)) put(B, u, f, 'poison');
+    if (u.fam === 'crocs') heal(B, u, u, d * n);
+  },
   active(B, u) {
     const p = u.skill, mates = alive(B, u.side);
     if (u.role === 'gardien') { for (const a of mates) shield(B, u, a, u.max * 0.13 * p); put(B, u, u, 'provoque'); strike(B, u, single(B, u), 0.6); }
     if (u.role === 'lame') { const f = single(B, u); strike(B, u, f, 0.95 * p); strike(B, u, f, 0.95 * p, { apply: 0.6 }); }
     if (u.role === 'arcaniste') { const l = row(alive(B, 1 - u.side), front(single(B, u))); for (const f of l) strike(B, u, f, 0.85 * p); afflict(B, u, l, 0.5); }
     if (u.role === 'traqueur') strike(B, u, single(B, u, 'back'), 1.35 * p, { crit: true, apply: 0.6 });
-    if (u.role === 'soutien') { const m = [...mates].sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; heal(B, u, m, u.atk * 2.6 * p); }
+    if (u.role === 'soutien') { const m = [...mates].sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; heal(B, u, m, u.atk * 2.6 * p * (1 + (u.heal || 0))); }
   },
   ult(B, u) {
     const p = u.skill * ROLES[u.role].ult.power, foes = alive(B, 1 - u.side);
@@ -118,7 +133,7 @@ const ACT = {
     if (u.role === 'lame') { const d = strike(B, u, single(B, u), p, { apply: 1 }); heal(B, u, u, d * 0.25); }
     if (u.role === 'arcaniste') { for (const f of foes) strike(B, u, f, p); afflict(B, u, foes, 0.8); }
     if (u.role === 'traqueur') for (let i = 0; i < 4; i++) { const f = alive(B, 1 - u.side).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; strike(B, u, f, p, { apply: i === 3 ? 1 : 0 }); }
-    if (u.role === 'soutien') { for (const a of alive(B, u.side)) { a.st = a.st.filter((s) => STATUS[s.k].good); heal(B, u, a, u.atk * p); } afflict(B, u, foes, 0.7); }
+    if (u.role === 'soutien') { for (const a of alive(B, u.side)) { a.st = a.st.filter((s) => STATUS[s.k].good); heal(B, u, a, u.atk * p * (1 + (u.heal || 0))); } afflict(B, u, foes, 0.7); }
   },
 };
 const canHeal = (B, u) => alive(B, u.side).some((a) => a.hp / a.max < 0.8);

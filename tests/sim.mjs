@@ -8,6 +8,8 @@ import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
+import * as Ge from '../js/systems/gear.js';
+import { veinOf } from '../js/data/gear-config.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import { fmt } from '../js/core/formulas.js';
@@ -18,7 +20,7 @@ let now = new Date(2027, 0, 4, 8).getTime();
 Date.now = () => now;
 await loadCatalog(); newGame();
 S.settings.speed = 1;
-on('mons team runes upgrades', P.invalidateTeam);
+on('mons team runes gear upgrades', P.invalidateTeam);
 Q.initQuests(); K.rollSeasons();
 
 const times = [];
@@ -32,7 +34,8 @@ function fight(key, floor, type) {
 function spend() {
   while (S.res.crystals >= 900) G.pull('standard', 10);
   P.autoTeam();
-  for (const id of S.team) if (id) R.autoEquip(id);
+  for (const id of S.team) if (id) { R.autoEquip(id); Ge.autoGear(id); }
+  if (Ge.gearList().length > 150) Ge.recycleGear(Ge.massGear(6, 2).map((i) => i.uid));
   for (let moved = true; moved;) {
     moved = false;
     for (const id of S.team.filter(Boolean).sort((a, b) => S.mons[a].lvl - S.mons[b].lvl)) {
@@ -54,15 +57,15 @@ for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
   for (let loss = 0; loss < 1;) { if (fight('campaign', S.campaign.best)) { wins++; if (wins % 3 === 0) { Q.claimAll(); spend(); } } else loss++; }
   if (K.isUnlocked('raid')) while (K.triesLeft() > 0) fight('raid', 1);
   if (K.isUnlocked('tour')) while (fight('tour', S.tower.floor));
-  for (const key of ['runes', 'eveil']) if (K.isUnlocked(key)) {
-    const type = byId(S.team.filter(Boolean)[s % 6])?.types[0];
+  for (const key of s % 2 ? ['forge', 'eveil', 'runes'] : ['runes', 'eveil', 'forge']) if (K.isUnlocked(key)) {
+    const own = byId(S.team.filter(Boolean)[(d + s) % 6])?.types[0], type = key === 'forge' ? veinOf(own) : own;
     while (S.dungeons[key] <= 10 && fight(key, S.dungeons[key], type));
-    K.sweep(key, Math.min(10, S.dungeons[key] - 1), key === 'runes' ? 6 : 50, { type });
+    K.sweep(key, Math.min(10, S.dungeons[key] - 1), key === 'eveil' ? 3 : 4, { type });
   }
   Q.claimAll(); spend();
   if (s === 0 && (d < 5 || d % 5 === 0) || d === 0) {
     const t = P.teamStats(), avg = times.reduce((a, b) => a + b, 0) / times.length; times.length = 0;
-    console.log(`j${d + 1}.${s + 1} palier ${S.campaign.best} puissance ${fmt(t.power)} / ${fmt(K.encounter('campaign', S.campaign.best).power)} combat ${avg.toFixed(0)}s compte ${S.player.lvl} espèces ${P.ownedList().length} tirages ${S.stats.pull || 0} ${t.members.map((m) => `${S.mons[m.id].stars}★${S.mons[m.id].lvl}é${S.mons[m.id].awk}${m.role[0]}`).join(' ')} donjons ${S.dungeons.runes}/${S.dungeons.eveil} tour ${S.tower.floor} raid ${fmt(S.raid.best)} arme ${S.upgrades.train}`);
+    console.log(`j${d + 1}.${s + 1} palier ${S.campaign.best} puissance ${fmt(t.power)} / ${fmt(K.encounter('campaign', S.campaign.best).power)} combat ${avg.toFixed(0)}s compte ${S.player.lvl} espèces ${P.ownedList().length} tirages ${S.stats.pull || 0} ${t.members.map((m) => `${S.mons[m.id].stars}★${S.mons[m.id].lvl}é${S.mons[m.id].awk}${m.role[0]}`).join(' ')} donjons ${S.dungeons.runes}/${S.dungeons.eveil}/${S.dungeons.forge} objets ${S.team.filter(Boolean).flatMap((i) => S.mons[i].gear).filter(Boolean).map((u) => S.gear[u].tier).join('')} tour ${S.tower.floor} raid ${fmt(S.raid.best)} arme ${S.upgrades.train}`);
   }
   now += 24 / per * 3600e3;
 }

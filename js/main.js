@@ -17,6 +17,7 @@ import * as Battle from './ui/battle-view.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
+import * as Gear from './ui/gear-view.js';
 import * as Dungeons from './ui/dungeons-view.js';
 import * as Quests from './ui/quests-view.js';
 import './ui/settings-view.js';
@@ -26,7 +27,8 @@ const VIEWS = {
   arene:      { label: 'Camp',       mod: Arena,      on: ['stage', 'team', 'mons', 'upgrades'] },
   spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
-  runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
+  runes:      { label: 'Arsenal',    mod: Runes,      on: ['runes'] },
+  objets:     { label: 'Objets',     mod: Gear,       on: ['gear'], parent: 'runes' },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests'] },
 };
@@ -42,13 +44,13 @@ function show(name) {
   v.dataset.view = name;
   VIEWS[name].mod.render(v);
   scrollTo(0, 0);
-  for (const b of $('#nav').children) { if (b.dataset.to === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const b of $('#nav').children) { if (b.dataset.to === (VIEWS[name].parent || name)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   refreshNeeds();
 }
 const route = () => show(location.hash.slice(1));
 
 function drawNav() {
-  $('#nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-act="go" data-to="${k}">${icon[k]}<span>${v.label}</span><span class="dot" hidden></span></button>`).join('');
+  $('#nav').innerHTML = Object.entries(VIEWS).filter(([, v]) => !v.parent).map(([k, v]) => `<button data-act="go" data-to="${k}">${icon[k]}<span>${v.label}</span><span class="dot" hidden></span></button>`).join('');
 }
 function drawTop() {
   const r = S.res;
@@ -79,7 +81,7 @@ function greet() {
 function settle() {
   const mine = P.teamStats().power;
   while (S.campaign.best > 1 && K.encounter('campaign', S.campaign.best).power > mine * 1.05) S.campaign.best--;
-  for (const k of ['runes', 'eveil']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : null).power > mine * 1.05) S.dungeons[k]--;
+  for (const k of ['runes', 'eveil', 'forge']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : k === 'forge' ? 'sang' : null).power > mine * 1.05) S.dungeons[k]--;
   delete S.migrated;
   save(true);
 }
@@ -89,7 +91,7 @@ async function start() {
   const existing = load(await restore());
   if (S.migrated) settle();
 
-  on('mons team runes upgrades', P.invalidateTeam);              // à brancher avant toute vue
+  on('mons team runes gear upgrades', P.invalidateTeam);              // à brancher avant toute vue
   initQuests();
   K.rollSeasons();
   initToasts();
@@ -104,7 +106,7 @@ async function start() {
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes gear quests dungeons upgrades stage idle', (_, topic) => dirtyViews.add(topic));
 
   P.regenEnergy();
   addEventListener('hashchange', route);
@@ -126,7 +128,7 @@ async function start() {
     drawTop(); refreshNeeds();
     if (!dirtyViews.size) return;
     const topics = [...dirtyViews]; dirtyViews.clear();
-    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades'].includes(t))) { drawSide(); if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
+    if (topics.some((t) => ['mons', 'team', 'runes', 'gear', 'upgrades'].includes(t))) { drawSide(); if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
     if (topics.includes('quests') || topics.includes('mons')) drawDot();
     const editing = document.activeElement?.matches?.('#view select');
     if (!editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));

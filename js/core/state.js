@@ -4,6 +4,7 @@ import { emit } from './events.js';
 import { mirror } from '../platform/platform.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
+import { GEAR, GEAR_CAP } from '../data/gear-config.js';
 import { MAX_STARS, MAX_AWAKEN, levelCap } from './formulas.js';
 
 const KEY = 'aetherdex.save';
@@ -15,9 +16,10 @@ function fresh() {
   return {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
-    res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, frags: 10, essence: {} },
+    res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, eclats: 0, frags: 10, essence: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
     runes: {},                      // { [uid]: {...} }
+    gear: {},                       // { [uid]: {...} } armes, parures, reliques
     team: [null, null, null, null, null, null],
     presets: [
       { name: 'Farm', team: null }, { name: 'Donjon', team: null }, { name: 'Boss', team: null },
@@ -26,7 +28,7 @@ function fresh() {
     idle: { at: now, day: '', quick: 0 },                  // coffre de veille
     upgrades: { train: 0, guard: 0, gold: 0, beacon: 0 },
     pity: { standard: {}, focus: {}, event: {} },          // { sinceLegendaire, sinceMythique, owedLegendaire, owedMythique }
-    dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
+    dungeons: { runes: 1, eveil: 1, forge: 1 },                      // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
@@ -88,17 +90,25 @@ export function hydrate(raw) {
       spent: num(x.spent), lock: !!x.lock, on: null, fresh: !!x.fresh,
     };
   }
+  for (const [key, x] of Object.entries(obj(r.gear)).slice(0, GEAR_CAP + 50)) {
+    if (!/^[a-z0-9]{1,24}$/.test(key) || typeof x?.tpl !== 'string' || !Object.hasOwn(GEAR, x.tpl)) continue;
+    s.gear[key] = { uid: key, tpl: x.tpl, tier: int(x.tier, 1, 1, 6), rolls: GEAR[x.tpl].stats.map((_, i) => num(x.rolls?.[i], 0, 0, 1)), tune: int(x.tune, 0, 0, 500), spent: num(x.spent), on: null, lock: !!x.lock };
+  }
   for (const [key, m] of Object.entries(obj(r.mons))) {
     const id = int(key, 0); if (!id) continue;
     const stars = int(m?.stars, 1, 1, MAX_STARS);
     const mon = {
       id, stars, lvl: int(m.lvl, 1, 1, levelCap(stars)), awk: int(m.awk, 0, 0, MAX_AWAKEN), echo: int(m.echo, 0),
-      shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: [null, null, null, null, null, null],
+      shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: [null, null, null, null, null, null], gear: [null, null, null],
     };
     for (const k of STATS) mon.iv[k] = int(obj(m.iv)[k], 0, 0, 20);
     (Array.isArray(m.runes) ? m.runes : []).slice(0, 6).forEach((u, i) => {
       const rune = Object.hasOwn(s.runes, u) ? s.runes[u] : null;
       if (rune && !rune.on && rune.slot === i + 1) { mon.runes[i] = u; rune.on = id; }
+    });
+    (Array.isArray(m.gear) ? m.gear : []).slice(0, 3).forEach((u, i) => {
+      const it = Object.hasOwn(s.gear, u) ? s.gear[u] : null;
+      if (it && it.on == null && GEAR[it.tpl].slot === i) { mon.gear[i] = u; it.on = id; }
     });
     s.mons[id] = mon;
   }

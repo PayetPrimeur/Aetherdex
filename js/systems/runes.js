@@ -4,6 +4,7 @@ import { emit } from '../core/events.js';
 import { rand, randInt, pick, weighted, chance, uid } from '../core/rng.js';
 import { RARITY } from '../data/types.js';
 import * as R from '../data/runes-config.js';
+import { veinHit } from '../core/formulas.js';
 import { byId } from '../data/catalog-provider.js';
 import { roleOf } from '../data/skills.js';
 import { pay, grant, track, monStats } from './progression.js';
@@ -59,9 +60,11 @@ export function unequip(runeId, silent = false) {
 
 // Ce que chaque rôle attend de ses runes (exposants d'attaque, de résistance et de vitesse).
 const WANT = { gardien: [0.3, 1, 0.3], lame: [0.8, 0.5, 0.4], arcaniste: [1, 0.3, 0.5], traqueur: [1, 0.2, 0.7], soutien: [0.5, 0.7, 0.8] };
-function fit(mon, runes) {
-  const b = monStats(mon, runes).battle, [a, e, v] = WANT[roleOf(byId(mon.id))];
-  return (b.atk * (1 + b.crit * b.cdmg)) ** a * (b.hp / 7 + b.def * 1.2) ** e * b.spd ** v;
+/** Note d'un équipement complet pour une créature (runes et objets). */
+export function fit(mon, runes, gear = mon.gear) {
+  const role = roleOf(byId(mon.id)), b = monStats(mon, runes, gear).battle, [a, e, v] = WANT[role];
+  const res = Object.values(b.res).reduce((s, x) => s + Math.min(60, x), 0) / 500;
+  return (b.atk * veinHit(b) * (1 + b.crit * b.cdmg)) ** a * ((b.hp / 7 + b.def * 1.2) / (1 - res)) ** e * b.spd ** v * (role === 'soutien' ? 1 + b.heal * 0.6 : 1);
 }
 /** Équipe les meilleures runes libres selon le rôle ; plusieurs passes pour laisser les sets se former. */
 export function autoEquip(monId) {

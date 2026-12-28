@@ -8,6 +8,10 @@ export const DUNGEONS = {
     label: 'Donjon d\'Éveil', desc: 'Essences du type choisi, pour éveiller les créatures.',
     energy: 4, floors: 10, sweep: true, unlock: 10, chooseType: true, mult: (f) => 0.65 * 1.85 ** (f - 1),
   },
+  forge: {
+    label: 'Forge engloutie', desc: 'Armes, parures et reliques de la Veine choisie. Ses gardiens résistent à cette Veine.',
+    energy: 5, floors: 10, sweep: true, unlock: 12, chooseVein: true, mult: (f) => 0.8 * 1.85 ** (f - 1),
+  },
   tour: {
     label: 'Tour de Combat', desc: '100 paliers de plus en plus rudes. Remise à zéro chaque mois.',
     energy: 0, floors: 100, unlock: 15, mult: (f) => 1.1 * 1.075 ** (f - 1),

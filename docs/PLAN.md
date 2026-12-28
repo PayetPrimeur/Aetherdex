@@ -8,7 +8,13 @@ La 0.2 apporte les combats d'équipe, le coffre de veille, la résonance, le bal
 - Animations d'attaque propres à chaque silhouette, pose d'ultime, décors par région.
 - Tout passe par `js/ui/sprites.js` et `js/ui/battle-view.js` : le moteur ne change pas.
 
-## 0.4 : fusions
+## 0.4 : objets
+- Fait : Veines, 60 objets, 12 familles d'armes, 12 panoplies, accordage, Forge engloutie.
+
+## 0.5 : pouvoirs uniques de classe
+- Un pouvoir par classe, appuyé sur les Veines et les armes.
+
+## Plus tard : fusions
 - `js/data/fusions.js` : recettes `{ result, needs: [{ id, stars }], gold }`.
 - `js/systems/fusion.js` : `canFuse(recette)` et `fuse(recette)`. Consommer des échos plutôt que la créature évite de perdre une équipe.
 - `js/ui/fusion-view.js`, ouverte depuis l'écran Équipe.

@@ -2,6 +2,8 @@
 // Pour rééquilibrer, c'est le seul fichier à modifier (avec js/data/*).
 import { TYPES, RARITY, NATURES, STATS, COMBOS } from '../data/types.js';
 import { SETS, mainValue } from '../data/runes-config.js';
+import * as G from '../data/gear-config.js';
+import { CLASSES, classOf } from '../data/classes.js';
 
 /* ---------- Créatures ---------- */
 export const MAX_STARS = 6;
@@ -38,15 +40,49 @@ export function runeBonus(runes) {
   return b;
 }
 
+/* ---------- Objets équipés → bonus ---------- */
+export function gearBonus(items, sp) {
+  const b = { pts: {}, res: {}, dmg: 0, vit: 0, def: 0, spd: 0, crit: 0, heal: 0, loot: 0, sets: [], fam: null, weapon: null, mastery: false };
+  const add = (k, v) => {
+    if (Object.hasOwn(G.VEINS, k)) b.pts[k] = (b.pts[k] || 0) + v;
+    else if (k[0] === 'r' && Object.hasOwn(G.VEINS, k.slice(1))) b.res[k.slice(1)] = (b.res[k.slice(1)] || 0) + v;
+    else b[k] += v;
+  };
+  const sets = {};
+  for (const it of items) {
+    if (!it) continue;
+    const t = G.GEAR[it.tpl];
+    t.stats.forEach(([k, w], i) => add(k, G.gearValue(k, w, it.tier, it.rolls[i])));
+    if (t.fam) { b.fam = t.fam; b.weapon = t.vein; }
+    if (t.set) (sets[t.set] ||= []).push(it.tier);
+  }
+  // Le bonus de panoplie suit la pièce la plus faible : il faut faire évoluer l'ensemble.
+  for (const [id, tiers] of Object.entries(sets)) {
+    if (tiers.length < 2) continue;
+    const set = G.GEAR_SETS[id], tier = Math.min(...tiers);
+    for (const [k, w] of set.two) add(k, G.setValue(k, w, tier));
+    if (tiers.length === 3) for (const [k, w] of set.three) add(k, G.setValue(k, w, tier));
+    b.sets.push({ id, n: tiers.length });
+  }
+  if (b.fam && CLASSES[classOf(sp)]?.gear === b.fam) { b.mastery = true; add(G.veinOf(sp.types[0]), G.MASTERY.points); }
+  return b;
+}
+
+/** Multiplicateur de Veine d'un coup : part propre et part de l'arme, puissance, puis résistances de la cible. */
+export function veinHit(u, res = {}, pierce = 0) {
+  const part = (v) => (1 + Math.max(-50, u.pts?.[v] || 0) / 100) * (1 - Math.min(G.RES_CAP, res[v] || 0) * (1 - pierce) / 100);
+  return !u.weapon || u.weapon === u.own ? part(u.own) : (1 - G.WEAPON_SHARE) * part(u.own) + G.WEAPON_SHARE * part(u.weapon);
+}
+
 /**
  * Calcule les stats finales d'une créature.
-  * Stats = (base + IV + plats) × niveau × étoiles × éveil × chromatique × runes
+ * Stats = (base + IV + runes plates + objets) × niveau × étoiles × éveil × chromatique × runes
  */
-export function computeMon(mon, sp, runes = [], lvl = mon.lvl) {
-  const b = runeBonus(runes);
+export function computeMon(mon, sp, runes = [], lvl = mon.lvl, gear = []) {
+  const b = runeBonus(runes), g = gearBonus(gear, sp);
   const mult = levelMult(lvl) * STAR_MULT[mon.stars] * awakenMult(mon.awk) * (mon.shiny ? SHINY_MULT : 1);
   const nat = NATURES[mon.nat] || {};
-  const flat = { hp: b.hpF, atk: b.atkF, spa: b.atkF, def: b.defF, spd: b.defF, spe: 0 };
+  const flat = { hp: b.hpF + g.vit, atk: b.atkF + g.dmg, spa: b.atkF + g.dmg, def: b.defF + g.def, spd: b.defF + g.def, spe: g.spd };
   const pct = { hp: b.hpP, atk: b.atkP, spa: b.atkP, def: b.defP, spd: b.defP, spe: b.speP };
   const stats = {};
   for (const k of STATS) {
@@ -55,7 +91,9 @@ export function computeMon(mon, sp, runes = [], lvl = mon.lvl) {
     // La vitesse ne suit pas le niveau : elle fixe l'ordre des tours, pas une échelle de dégâts.
     stats[k] = raw * (k === 'spe' ? 1 : mult) * (1 + pct[k]);
   }
-  return { stats, bonus: b, battle: battleStats(stats, Math.min(1, 0.08 + b.crit), 0.5 + b.cdmg) };
+  b.loot += g.loot;
+  const battle = { ...battleStats(stats, Math.min(1, 0.08 + b.crit + g.crit), 0.5 + b.cdmg), own: G.veinOf(sp.types[0]), weapon: g.weapon, fam: g.fam, pts: g.pts, res: g.res, heal: g.heal };
+  return { stats, bonus: b, gear: g, battle };
 }
 
 /** Six stats → valeurs utilisées en bataille (même conversion pour les alliés et les ennemis). */
@@ -68,8 +106,9 @@ export function battleStats(st, crit = 0.08, cdmg = 0.5) {
   };
 }
 /** Puissance affichée : moyenne géométrique de l'attaque et de la résistance, donc proportionnelle à la force réelle. */
+const avgRes = (res = {}) => G.VEIN_KEYS.reduce((s, v) => s + Math.min(G.RES_CAP, res[v] || 0), 0) / 500;
 export const powerOf = (b) =>
-  Math.sqrt(b.atk * (1 + b.crit * b.cdmg) * (0.5 + b.spd / 120) * (b.hp / 7 + b.def * 1.2)) * 3;
+  Math.sqrt((b.own ? veinHit(b) / (1 - avgRes(b.res)) : 1) * b.atk * (1 + b.crit * b.cdmg) * (0.5 + b.spd / 120) * (b.hp / 7 + b.def * 1.2)) * 3;
 
 /* ---------- Affinités et synergies ---------- */
 export const ADVANTAGE = 1.35;

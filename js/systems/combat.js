@@ -7,10 +7,12 @@ import * as F from '../core/formulas.js';
 import { RARITY, STATS } from '../data/types.js';
 import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
+import { VEINS, veinOf, naturalRes, gearTiers, qualityOf } from '../data/gear-config.js';
 import { all, regionList } from '../data/catalog-provider.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
 import { teamStats, playerXp, grant, track, tryCapture } from './progression.js';
 import { createRune, bagFull } from './runes.js';
+import { createGear, gearFull } from './gear.js';
 import * as B from './battle.js';
 
 const WILD_SHINY = 0.008;            // par combat, un des ennemis est chromatique
@@ -25,7 +27,8 @@ function foe(sp, slot, mult, boss = false) {
   for (const k of STATS) st[k] = (sp.base[k] + 10) * (k === 'spe' ? 1 : mult);
   const b = F.battleStats(st);
   if (boss) { b.hp *= F.BOSS.hp; b.atk *= F.BOSS.atk; }
-  const u = { ...b, sp, slot, role: roleOf(sp), boss, shiny: false, skill: 1, id: null };
+  const own = veinOf(sp.types[0]);
+  const u = { ...b, sp, slot, role: roleOf(sp), boss, shiny: false, skill: 1, id: null, own, res: naturalRes(own), pts: {}, weapon: null, fam: null, heal: 0 };
   return { ...u, power: F.powerOf(u) };
 }
 
@@ -38,7 +41,7 @@ export function encounter(key, floor, type = null) {
   const mult = d ? d.mult(floor) : F.foeMult(floor);
   const boss = key === 'raid' || (d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
   const region = d ? 1 + (floor % 4) : regionOf(floor);
-  const types = type ? [type] : d?.types;
+  const types = type ? VEINS[type]?.types || [type] : d?.types;
   const from = all().filter((c) => (types ? c.types.some((t) => types.includes(t)) : c.region === region));
   const choose = (ranks, row) => {
     const ok = (from.length ? from : all()).filter((c) => ranks.includes(RARITY[c.rarity].rank));
@@ -85,6 +88,7 @@ export function blocker(key, floor) {
   if (key === 'raid' && triesLeft() <= 0) return 'Plus d\'essai aujourd\'hui';
   if (S.res.energy < d.energy) return 'Énergie insuffisante';
   if (key === 'runes' && bagFull()) return 'Sac de runes plein';
+  if (key === 'forge' && gearFull()) return 'Coffre d\'objets plein';
   return null;
 }
 
@@ -126,7 +130,7 @@ export function leaveBattle() { C.battle = null; C.ctx = null; }
 function finish() {
   const b = C.battle, x = C.ctx;
   const win = b.over === 'win' || x.key === 'raid';
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [], mons: [] };
   if (win) {
     track('battle');
     if (x.boss && x.key !== 'raid') track('boss');
@@ -158,6 +162,8 @@ function winCampaign(stage, loot) {
   if (boss) {
     const rune = createRune({ grades: [1, Math.min(5, 1 + Math.floor(stage / 20))], rarity: { rare: 50, epique: 35, legendaire: 13, mythique: 2 } });
     if (rune) loot.runes.push(rune);
+    const top = Math.min(6, 1 + Math.floor(stage / 22)), item = stage >= 10 && chance(0.6) ? createGear({ tiers: [Math.max(1, top - 1), top] }) : null;
+    if (item) loot.gear.push(item);
   }
   playerXp((boss ? 20 : 6) * eventMult('xp'));
   S.campaign.best = stage + 1;
@@ -184,6 +190,11 @@ function rewards(key, floor, type, loot, score = 0) {
     }
     take(loot, { dust: Math.round((4 + floor * 4) * bonus), crystals: chance(0.25) ? 5 : 0 });
   }
+  if (key === 'forge') {
+    const item = createGear({ tiers: gearTiers(floor), vein: type });
+    if (item) loot.gear.push(item);
+    take(loot, { eclats: Math.round((2 + floor * 1.5) * bonus) });
+  }
   if (key === 'eveil') {
     take(loot, {
       essence: { [type]: Math.round(D.essenceGain(floor) * (0.85 + rand() * 0.3) * bonus * eventMult('essence')) },
@@ -206,14 +217,15 @@ function rewards(key, floor, type, loot, score = 0) {
 /** Balayage : rejoue instantanément un étage déjà gagné. S'arrête selon les mêmes conditions qu'une série. */
 export function sweep(key, floor, runs, { type = null, stopRare = false } = {}) {
   if (!isCleared(key, floor)) return null;
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [], mons: [] };
   let done = 0, reason = 'Série terminée';
   while (done < runs) {
     const why = blocker(key, floor);
     if (why) { reason = why; break; }
-    const before = loot.runes.length;
+    const before = loot.runes.length, had = loot.gear.length;
     rewards(key, floor, type, loot);
     done++;
+    if (stopRare && loot.gear.slice(had).some((g) => qualityOf(g).q >= 0.75)) { reason = 'Objet superbe ou parfait'; break; }
     if (stopRare && loot.runes.slice(before).some((r) => RARITY[r.rarity].rank >= 3)) { reason = 'Rune légendaire ou mieux'; break; }
   }
   if (done) { changed('res', 'dungeons'); emit('key'); }

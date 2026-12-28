@@ -5,6 +5,8 @@ import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, RARITY } from '../data/types.js';
 import { ROLES } from '../data/skills.js';
+import { VEINS } from '../data/gear-config.js';
+import { gearRow } from './gear-view.js';
 import { SETS } from '../data/runes-config.js';
 import { regionName } from '../data/catalog-provider.js';
 import * as K from '../systems/combat.js';
@@ -37,7 +39,7 @@ export function render(view) {
       <div class="row chest-row"><div class="grow"><b id="chest-gold"></b><br><small id="chest-time"></small></div>
         <button class="btn line" data-act="quick" id="quick"></button></div>
       ${team.length ? `<button class="btn main fight" data-act="fight">${boss ? 'Affronter le boss' : 'Combattre'}<small>Puissance ennemie ${F.fmt(enc.power)}, la tienne <b class="p-${tone}">${F.fmt(t.power)}</b></small></button>` : '<button class="btn main fight" data-act="go" data-to="spheres">Invoquer mes premières créatures</button>'}
-      <section class="stack" style="gap:8px"><h2>Ennemis du palier</h2><div class="foes">${enc.units.map((u) => `<div class="foe-card ${u.boss ? 'boss' : ''}">${img(u.sp)}<span>${typeTag(u.sp.types[0])}</span><small>${u.boss ? 'Boss' : ROLES[u.role].label}</small></div>`).join('')}</div></section>
+      <section class="stack" style="gap:8px"><h2>Ennemis du palier</h2><div class="foes">${enc.units.map((u) => `<div class="foe-card ${u.boss ? 'boss' : ''}">${img(u.sp)}<span>${typeTag(u.sp.types[0])}</span><small>${u.boss ? 'Boss' : ROLES[u.role].label}</small><small>craint ${VEINS[VEINS[u.own].weak].label}</small></div>`).join('')}</div></section>
       <div class="arena-cols">
         <section class="stack"><div class="row between"><h2>Améliorations</h2><div class="seg" id="buyseg"></div></div><div class="ups" id="ups"></div></section>
         <section class="stack" style="gap:8px"><h2>Journal</h2><ul class="log" id="log"></ul></section>
@@ -78,8 +80,9 @@ export function lootHtml(l) {
   const line = (k, label, n) => (n >= 1 ? `<li>${icon[k]}<b>+${F.fmt(n)}</b><small>${label}</small></li>` : '');
   const ess = Object.entries(l.essence || {}).map(([t, n]) => `<li><span class="sw" style="background:${TYPES[t].color}"></span><b>+${n}</b><small>${TYPES[t].label}</small></li>`).join('');
   const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.grade - a.grade);
-  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${ess}</ul>
+  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${line('dust', 'poussière', l.dust)}${line('eclats', 'éclats', l.eclats)}${line('frags', 'fragments', l.frags)}${ess}</ul>
     ${(l.mons || []).map((m) => `<p class="row" data-rar="${m.sp.rarity}"><span class="mini">${img(m.sp, m.shiny)}</span><span><b class="rar">${esc(m.sp.name)}</b> ${m.shiny ? '<span class="shiny-mark">✦ chromatique</span>' : ''}<br><small>${m.isNew ? 'Rejoint ta collection' : m.echo ? '+1 écho' : `+${m.frags} fragments`}</small></span></p>`).join('')}
+    ${(l.gear || []).filter((g) => S.gear[g.uid]).sort((a, b) => b.tier - a.tier).slice(0, 6).map((g) => gearRow(g)).join('')}${(l.gear || []).length > 6 ? `<small>et ${l.gear.length - 6} autres objets</small>` : ''}
     ${runes.length ? `<div class="gems">${runes.slice(0, 12).map((r) => `<button class="gem-btn" data-rar="${r.rarity}" data-act="rune" data-id="${esc(r.uid)}" ${S.runes[r.uid] ? '' : 'disabled'} aria-label="Rune ${SETS[r.set].label}, ${RARITY[r.rarity].label}"><span class="gem">${r.slot}</span><small>${SETS[r.set].label}</small></button>`).join('')}${runes.length > 12 ? `<small>et ${runes.length - 12} autres</small>` : ''}</div>` : ''}`;
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }

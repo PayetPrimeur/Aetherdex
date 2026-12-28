@@ -8,6 +8,7 @@ import { byId } from '../data/catalog-provider.js';
 import * as R from '../systems/runes.js';
 import { ownedList } from '../systems/progression.js';
 import { $, action, ask, esc, icon, openDialog, closeDialog, monCard, costTxt } from './dom.js';
+import { tabs } from './gear-view.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 40, current = null, last = null;
@@ -25,7 +26,7 @@ const sel = (k, label, opts) => `<label class="field">${label}<select id="r-${k}
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="stack">
+  view.innerHTML = `<div class="stack">${tabs('runes')}
     <div class="row between"><h1>Runes</h1><span class="row" style="gap:5px">${`<span style="width:18px">${icon.dust}</span>`}<b>${fmt(S.res.dust)}</b> <small>poussière</small></span></div>
     <p class="small">Sac : ${R.bagSize()} sur ${RUNE_CAP}. Un set de 4 et un set de 2 tiennent sur une même créature.</p>
     <div class="tools">

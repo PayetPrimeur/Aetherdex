@@ -6,6 +6,8 @@ Jeu solo en français, web app statique, sans étape de build ni dépendance. Ro
 - `main` est la version jouable en ligne. Ne jamais y pousser directement : une branche par version, puis une pull request que Romain accepte.
 - Avant chaque commit : `node tools/build.mjs` puis `node tests/smoke.mjs`.
 - Si un chiffre d'équilibrage change : `node tests/sim.mjs 31 4`, et donner l'avant/après.
+- Si une arme change : `node tests/armes.mjs`.
+- Priorité au gameplay : pas de travail visuel sans demande de Romain.
 - Contrôler l'écran à 340 et 390 px de large, puis sur ordinateur.
 
 ## Architecture

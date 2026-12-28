@@ -85,6 +85,20 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 
 6 emplacements, 6 sets (Attaque, Rage, Rapidité par 4 ; Énergie, Précision, Vie par 2). Sous-stats : 0 à 4 selon la rareté, puis une gagnée ou renforcée tous les 3 niveaux. Réussite : 100 % jusqu'à +3, 90 %, 75 %, 60 %, puis 45 %. Un échec coûte la poussière, jamais la rune.
 
+## Objets et Veines (`js/data/gear-config.js`)
+
+Système propre à AetherDex. Les 18 types se répartissent en 5 **Veines** : Sang, Braise, Marée, Sève, Ombre. Un ennemi résiste à sa Veine (20 %) et craint sa faiblesse (-20 %).
+
+- **3 emplacements** : arme, parure, relique. 60 modèles, 6 paliers, liés au niveau.
+- **Stats** : puissance et résistance de chaque Veine, dégâts, vitalité, armure, vitesse, critique, soins, butin. Certains objets ont un malus compensé.
+- **Jets** : chaque stat va de 50 à 100 % de sa valeur. Qualité de Terne à Parfait.
+- **Arme** : si sa Veine diffère de celle du porteur, 40 % des coups changent de Veine. Utile pour contourner une résistance.
+- **12 familles** : chacune transforme l'attaque de base. Humanoïdes et monstres n'ont pas les mêmes. L'arme de sa classe donne +12 de puissance.
+- **12 panoplies** : bonus à 2 et 3 pièces, calculé sur la pièce la plus faible.
+- **Accorder** : 65 % de chance de monter la stat visée, sinon une autre baisse.
+
+Runes = pourcentages. Objets = valeurs de base, Veines et résistances. `node tests/armes.mjs` mesure l'apport de chaque arme.
+
 ## Équipe
 
 - 2 / 4 / 6 du même type : +10 / +28 / +55 % d'attaque pour ce type.
@@ -98,6 +112,7 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 |---|---|---|---|
 | Donjon de Runes (10 étages) | Palier 5 | 5 énergie | Runes, poussière |
 | Donjon d'Éveil (10 étages) | Palier 10 | 4 énergie | Essence au choix, fragments |
+| Forge engloutie (10 étages) | Palier 12 | 5 énergie | Objet de la Veine choisie, éclats |
 | Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
 | Raid (60 s, record) | Palier 20 | 3 essais par jour | Selon les dégâts |
 
@@ -105,4 +120,4 @@ Un étage de donjon gagné se **balaie** : ×1, ×10, ×25 ou ×50, avec arrêt 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 23 après la première session, 58 en fin de premier jour, 116 au 6e jour, 138 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 23 après la première session, 58 en fin de premier jour, 116 au 6e jour, environ 140 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

@@ -32,6 +32,7 @@ export const icon = {
   crystals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 20 9 12 23 4 9Z" fill="#7ee0e8"/><path d="M12 1 20 9H4ZM12 23 9 9H15Z" fill="#d4fbff"/></svg>',
   energy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14H11L9 23 20 9H13Z" fill="#8fe388"/></svg>',
   dust: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2 10 8 16 10 10 12 8 18 6 12 0 10 6 8ZM18 13 19.5 17 23 18.5 19.5 20 18 24 16.500 20 13 18.500 16.500 17Z" fill="#d9b3ff"/></svg>',
+  eclats: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16 10 12 22 8 10Z" fill="#c9d6de"/><path d="M20 8 22 13 19 18 17 13ZM4 9 6 14 4 19 2 14Z" fill="#8d9fac"/></svg>',
   frags: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 10 2 13 9 8 14ZM15 8 22 11 18 20 12 16Z" fill="#ff9d7c"/><path d="M4 18 8 16 10 21 6 22Z" fill="#ffc7b3"/></svg>',
   arene: I('<path d="M4 20 14 10M14 4l6 6M12 8l4 4M4 4l5 5M20 20l-5-5"/>'),
   spheres: I('<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.500" ry="4" transform="rotate(-28 12 12)"/>'),
@@ -43,7 +44,7 @@ export const icon = {
   close: I('<path d="M6 6 18 18M18 6 6 18"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
 };
-export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments' };
+export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', eclats: 'éclats', frags: 'fragments' };
 
 /* ---------- Fragments HTML ---------- */
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${TYPES[t].label}</span>`;

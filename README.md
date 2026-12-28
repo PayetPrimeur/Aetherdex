@@ -43,16 +43,16 @@ js/
   main.js                 assemblage et démarrage
   platform/ platform.js   web, web app ou iOS
   core/     state  formulas  events  loop  rng  audio
-  data/     catalog-provider  fallback-catalog  types  skills  classes  banners
+  data/     catalog-provider  fallback-catalog  types  skills  classes  gear-config  banners
             runes-config  dungeons  events-config
   systems/  battle.js      moteur de bataille pur
             combat.js      campagne, donjons, récompenses, balayage
             idle.js        coffre de veille
-            gacha  runes  progression  quests
+            gacha  runes  gear  progression  quests
   ui/       arena-view (camp)  battle-view  gacha-view  collection-view  runes-view
             dungeons-view  quests-view  settings-view  sprites  dom  toasts
   firebase/ firebase-config  cloud-save  firestore.rules.commented
-tests/      smoke.mjs  sim.mjs
+tests/      smoke.mjs  sim.mjs  armes.mjs
 tools/      build.mjs
 docs/       GDD  PLAN  IOS  ADAPTATEUR
 ```
