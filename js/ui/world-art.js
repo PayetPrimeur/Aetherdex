@@ -114,8 +114,8 @@ export function actor(sp, shiny = false) {
     const out = { img: null, w: 100, h: 100 };
     cache.set(key, out);
     const im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 220; c.getContext('2d').drawImage(im, 0, 0, 220, 220); out.img = c; };
-    im.src = artOf(sp, shiny) || 'data:image/svg+xml,' + encodeURIComponent(figureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="220" height="220" '));
+    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 360; c.getContext('2d').drawImage(im, 0, 0, 360, 360); out.img = c; };
+    im.src = artOf(sp, shiny) || 'data:image/svg+xml,' + encodeURIComponent(figureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="360" height="360" '));
   }
   return cache.get(key);
 }

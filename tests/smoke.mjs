@@ -5,6 +5,7 @@ import * as State from '../js/core/state.js';
 import { CLASSES } from '../js/data/classes.js';
 import { STATUS, kitOf, roleOf } from '../js/data/skills.js';
 import { figureSvg } from '../js/ui/figures.js';
+import * as Cam from '../js/ui/camera.js';
 import { LOST, TITANS } from '../js/data/foes.js';
 import { LEGACY, legacyRarity } from '../js/data/legacy.js';
 import { seeded, setRandomSource } from '../js/core/rng.js';
@@ -70,6 +71,14 @@ await test('partie d\'avant les personnages : rareté, niveau, rang, runes, équ
   for (const r of RARITIES) assert.equal(list.filter((m) => Cat.byId(m.id).rarity === r).reduce((t, m) => t + 1 + m.copies, 0), n(r), r);
   const top = list.find((m) => m.rank === 5); assert.equal(top.lvl, 60); assert.equal(Cat.byId(top.id).rarity, legacyRarity(7)); assert.equal(h.team[0], top.id); assert.equal(h.runes.r1.on, top.id); assert.equal(h.gear.g1.on, top.id); assert.equal(h.gear.g1.exo.k, 'r_eau');
   assert.deepEqual(h.res.essence, { terre: 12, feu: 3 }); assert.deepEqual(h.res.poincons, { atk: 1, p_air: 2 }); assert(h.res.gold > 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
+});
+await test('caméra : horizon au-dessus du héros, toucher et affichage se répondent, directions justes', () => {
+  for (const [w, h] of [[340, 620], [390, 844], [1280, 800], [780, 360]]) for (const yaw of [-0.4, 0, 0.35]) {
+    Cam.lens(w, h); Cam.turn(yaw); Cam.cam.x = 700; Cam.cam.y = 5000; const c = Cam.project(700, 5000); assert(Math.abs(c.x - w / 2) < 1e-6 && c.y > Cam.cam.horizon && c.y < h);
+    for (const [x, y] of [[700, 5000], [620, 4700], [900, 4300], [760, 5120]]) { const q = Cam.project(x, y), g = Cam.ground(q.x, q.y); assert(Math.hypot(g.x - x, g.y - y) < 1e-6, `${w} ${yaw}`); }
+    const [ux, uy] = Cam.heading(0, -1), far = Cam.project(700 + ux * 200, 5000 + uy * 200), [rx, ry] = Cam.heading(1, 0), side = Cam.project(700 + rx * 90, 5000 + ry * 90);
+    assert(Math.abs(far.x - w / 2) < 1e-6 && far.y < c.y && far.s < c.s, 'haut = vers le fond'); assert(side.x > c.x && Math.abs(side.y - c.y) < 1e-6, 'droite = droite');
+  }
 });
 await test('invocation : taux de base et chromatiques conformes, taux affichés toujours à 100 %', () => {
   for (const key of ['perso', 'aube']) {

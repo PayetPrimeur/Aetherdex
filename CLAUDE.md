@@ -13,7 +13,8 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 ## Direction
 - Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
-- Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 personnages (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les personnages viennent des Sphères.
+- **Caméra relevée derrière le héros, en perspective** (décision de Romain : ni vue 2D à plat, ni troisième personne complète) : `js/ui/camera.js` (calculs), `js/ui/horizon.js` (ciel, sol, brume). Les objets se dressent face à la caméra ; ce qui est au sol passe par `floors`. Pas de moteur externe.
+- Déplacement simple (rond et toucher). Le héros ne combat pas : équipe de 5 personnages (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les personnages viennent des Sphères.
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par personnage).
