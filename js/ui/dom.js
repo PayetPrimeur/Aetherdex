@@ -3,7 +3,7 @@ import { TYPES, RARITY } from '../data/types.js';
 import { S } from '../core/state.js';
 import { byId } from '../data/catalog-provider.js';
 import { spriteUrl } from './sprites.js';
-import { fmt } from '../core/formulas.js';
+import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
 import { levelOf } from '../systems/progression.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -44,22 +44,31 @@ export const icon = {
   close: I('<path d="M6 6 18 18M18 6 6 18"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
 };
-export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments' };
+/** Flamme de rang : allumée ou éteinte. */
+const FLAME = (on) => `<svg viewBox="0 0 12 16" class="${on ? 'on' : ''}" aria-hidden="true"><path d="M6 0C7 4 11 6 11 10.500A5 5 0 0 1 1 10.500C1 8 3 7.500 3.500 5 5 6 5.500 3 6 0Z"/></svg>`;
+export const rankTxt = (n) => `<span class="rank" aria-label="Rang ${RANKS[n]}, ${n} sur ${MAX_RANK}">${Array.from({ length: MAX_RANK }, (_, i) => FLAME(i < n)).join('')}</span>`;
+const KEYI = (c, d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a6 6 0 1 0 5 9.300L16 15.300V18h3v3h3v-4L13.700 8.700A6 6 0 0 0 8 3ZM7 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" fill="${c}"/><path d="M13.700 8.700 22 17v2L13 10Z" fill="${d}"/></svg>`;
+Object.assign(icon, {
+  cles: KEYI('#dfe8ee', '#9fb3c2'), armes: KEYI('#e39a5c', '#a8602f'), aube: KEYI('#ffd257', '#f08fb0'),
+  larmes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C15 8 20 11 20 16a8 8 0 0 1-16 0C4 11 9 8 12 1Z" fill="#ffd9a0"/><path d="M12 1C13 8 16 12 16 16a5 5 0 0 1-4 5Z" fill="#ff9fc0"/></svg>',
+});
+const one = { cles: ['clé pâle', 'clés pâles'], armes: ['clé de forge', 'clés de forge'], aube: ['clé d\'aube', 'clés d\'aube'], larmes: ['larme d\'aube', 'larmes d\'aube'] };
+export const resLabel = (k, n) => (one[k] ? one[k][n > 1 ? 1 : 0] : resName[k]);
+export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments', cles: 'clés pâles', armes: 'clés de forge', aube: 'clés d\'aube', larmes: 'larmes d\'aube' };
 
 /* ---------- Fragments HTML ---------- */
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${TYPES[t].label}</span>`;
-export const starTxt = (n) => `<span class="stars" aria-label="${n} étoiles">${'★'.repeat(n)}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
-export const rewardTxt = (r) => Object.entries(r).map(([k, n]) => `${fmt(n)} ${resName[k]}`).join(', ');
+export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
 export const bar = (ratio, color) => `<div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})${color ? `;background:${color}` : ''}"></i></div>`;
 export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => `<span data-need="${k}:${n}">${fmt(n)} ${resName[k]}</span>`).join(' et ');
 
 /** Carte de créature possédée. */
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
   const sp = byId(m.id);
-  return `<button class="card ${m.shiny ? 'shiny' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
-    ${img(sp, m.shiny)}${tag ? `<span class="tag">${tag}</span>` : ''}${m.awk ? `<span class="awk">É${m.awk}</span>` : ''}
-    <b>${esc(sp.name)}</b>${starTxt(m.stars)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
+  return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
+    ${img(sp, m.shiny)}${tag ? `<span class="tag">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
+    <b>${esc(sp.name)}</b>${rankTxt(m.rank)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
 }
 
 /** Active/désactive les boutons selon les ressources, sans reconstruire la vue. data-need="gold:120" */

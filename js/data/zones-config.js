@@ -13,10 +13,10 @@ export function traitText(t) {
 /** Mini-boss de fin de zone, par palier de campagne. level : palier dont il a la force. C'est un contrôle de puissance avant la zone suivante. */
 export const MINIBOSS = {
   5:  { name: 'Vieille-Écorce',      type: 'plante',  level: 17, trait: { shell: ['feu', 'glace', 'poison', 'insecte', 'vol'] } },
-  10: { name: 'La Chorale creuse',   type: 'spectre', level: 20, trait: { nest: true } },
+  10: { name: 'La Chorale creuse',   type: 'spectre', level: 19, trait: { nest: true } },
   20: { name: 'Dame Vase',           type: 'eau',     level: 41, trait: { shell: ['plante', 'electrique', 'dragon', 'poison'] } },
-  35: { name: 'Le Compte-pierres',   type: 'roche',   level: 59, trait: { nest: true } },
-  50: { name: 'Cœur-de-suie',        type: 'feu',     level: 82, trait: { shell: ['eau', 'roche', 'sol', 'dragon'] } },
+  35: { name: 'Le Compte-pierres',   type: 'roche',   level: 61, trait: { nest: true } },
+  50: { name: 'Cœur-de-suie',        type: 'feu',     level: 86, trait: { shell: ['eau', 'roche', 'sol', 'dragon'] } },
 };
 
 export const PIECES = {
@@ -32,9 +32,9 @@ export const EXTRAS = {
     expedition: { name: 'La Ravine aux racines', f: 0.45, side: -1, level: 8, piece: 'meche', boss: { name: 'Mère-Racine', type: 'sol', trait: { nest: true } } },
     detours: [
       { id: 'rodeurs', name: 'Camp des rôdeurs', f: 0.66, side: -1, level: 6, piece: 'huile', reward: { gold: 500, dust: 40 } },
-      { id: 'terrier', name: 'Un terrier gardé', f: 0.54, side: 1, level: 7, hidden: true, reward: { crystals: 60, dust: 40 } },
+      { id: 'terrier', name: 'Un terrier gardé', f: 0.54, side: 1, level: 7, hidden: true, reward: { cles: 1, dust: 40 } },
       { id: 'guet', name: 'Le Guet oublié', f: 0.36, side: 1, level: 8, reward: { frags: 12, dust: 60 } },
-      { id: 'solitaire', name: 'La Bête solitaire', f: 0.2, side: 1, level: 11, elite: true, hidden: true, reward: { crystals: 100, frags: 25 } },
+      { id: 'solitaire', name: 'La Bête solitaire', f: 0.2, side: 1, level: 11, elite: true, hidden: true, reward: { cles: 2, frags: 40 } },
     ],
   },
 };
@@ -63,6 +63,6 @@ export const BLESSINGS = {
   etincelle: { name: 'Étincelle',   who: 'tous', energy: 25 },
 };
 /** Récompenses : modestes à chaque fois, car on peut recommencer sans limite. first : première victoire d'une profondeur. */
-export const expedReward = (tier) => ({ dust: 30 + tier * 15, frags: 3 + tier });
-export const expedFirst = (tier) => ({ crystals: 60 + tier * 20 });
+export const expedReward = (tier) => ({ dust: 30 + tier * 15, frags: 8 + tier * 3 });
+export const expedFirst = (tier) => ({ cles: 1 + (tier === 1 ? 1 : 0), ...(tier % 5 === 0 ? { aube: 1 } : {}), ...(tier % 10 === 0 ? { larmes: 1 } : {}) });
 export const expedRune = (tier) => ({ grades: [1, Math.min(5, 1 + Math.ceil(tier / 2))], rarity: { commun: 25, rare: 45, epique: 24, legendaire: 6 } });

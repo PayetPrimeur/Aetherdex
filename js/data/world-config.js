@@ -36,7 +36,7 @@ export const NODES = {
   poudre:   { label: 'poussière', every: 6 },
   fleur:    { label: 'essences',  every: 6 },
   eclat:    { label: 'fragments', every: 12 },
-  coffre:   { label: 'cristaux',  every: Infinity },      // une seule fois par partie
+  coffre:   { label: 'clé',       every: Infinity },      // une seule fois par partie
 };
 export const NODES_PER_ZONE = { or: 5, poudre: 3, fleur: 4, eclat: 2, coffre: 2 };
 export const SPEED = 215;                                   // pixels du monde par seconde

@@ -19,6 +19,7 @@ import * as Wc from '../js/data/world-config.js';
 import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
+import { BANNERS } from '../js/data/banners.js';
 import * as H from '../js/data/hero-config.js';
 import * as St from '../js/systems/story.js';
 import * as Exp from '../js/systems/expedition.js';
@@ -61,52 +62,48 @@ await test('affinités : ×1,35 / ×0,75 / ×1', () => {
   assert.equal(F.affinity(['feu'], ['psy']), 1);
   for (const t of TYPE_KEYS) for (const s of TYPES[t].strong) { assert(TYPES[s], s); assert(!TYPES[s].strong.includes(t), `${t}/${s}`); }
 });
-await test('gacha : taux de base et chromatiques conformes', () => {
-  newGame();
-  const count = {}; let shiny = 0;
-  const N = 60000;
-  for (let i = 0; i < N; i++) {
-    S.res.crystals = 100; S.pity.standard = {};                 // pity neutralisée
-    const [r] = G.pull('standard', 1);
-    count[r.rarity] = (count[r.rarity] || 0) + 1; shiny += r.shiny;
-  }
-  for (const [r, p] of Object.entries({ commun: 0.6, rare: 0.25, epique: 0.11, legendaire: 0.035, mythique: 0.005 })) {
-    assert(Math.abs(count[r] / N - p) < 4 * Math.sqrt(p * (1 - p) / N), `${r} ${count[r] / N}`);
-  }
-  const ps = G.shinyRate('standard');
-  assert(Math.abs(shiny / N - ps) < 4 * Math.sqrt(ps / N), `chromatique ${shiny / N}`);
-});
-await test('gacha : pity dure jamais dépassée, taux affichés = 100 %', () => {
-  newGame();
-  let leg = 0, myth = 0;
-  for (let i = 0; i < 20000; i++) {
-    S.res.crystals = 100;
-    assert(Math.abs(Object.values(G.currentRates('event')).reduce((a, b) => a + b) - 1) < 1e-9);
-    const [r] = G.pull('event', 1);
-    leg = ['legendaire', 'mythique'].includes(r.rarity) ? 0 : leg + 1;
-    myth = r.rarity === 'mythique' ? 0 : myth + 1;
-    assert(leg < 60 && myth < 280, `${leg}/${myth}`);
+await test('invocation : taux de base et chromatiques conformes, taux affichés toujours à 100 %', () => {
+  for (const key of ['perso', 'aube']) {
+    newGame(); const count = {}, N = 40000, b = BANNERS[key]; let shiny = 0;
+    assert(Math.abs(Object.values(b.rates).reduce((x, y) => x + y) - 1) < 1e-9);
+    for (let i = 0; i < N; i++) { S.res[b.key] = 1; S.pity[key] = 0; const [x] = G.pull(key, 1); count[x.rarity] = (count[x.rarity] || 0) + 1; shiny += x.shiny; }
+    for (const [k, p] of Object.entries(b.rates)) assert(Math.abs((count[k] || 0) / N - p) <= 4 * Math.sqrt(p * (1 - p) / N), `${key} ${k} ${count[k] / N}`);
+    const ps = G.shinyRate(key); assert(Math.abs(shiny / N - ps) < 4 * Math.sqrt(ps / N));
+    for (let n = 0; n < b.hard; n++) { S.pity[key] = n; const rt = G.currentRates(key); assert(Math.abs(Object.values(rt).reduce((x, y) => x + y) - 1) < 1e-9 && Object.values(rt).every((x) => x >= -1e-12), `${key} ${n}`); }
   }
 });
-await test('gacha : ×10 = au moins une épique ; refus sans cristaux', () => {
-  newGame();
-  for (let i = 0; i < 300; i++) { S.res.crystals = 900; assert(G.pull('standard', 10).some((r) => RARITIES.indexOf(r.rarity) >= 2)); }
-  S.res.crystals = 99; assert.equal(G.pull('standard', 1), null); assert.equal(S.res.crystals, 99);
+await test('invocation : garantie 80 et 40 jamais dépassée, vedette assurée dès la chance croissante', () => {
+  for (const [key, hard] of [['perso', 80], ['aube', 40]]) {
+    newGame(); const b = BANNERS[key]; assert.equal(b.hard, hard); let n = 0, max = 0;
+    for (let i = 0; i < 30000; i++) {
+      S.res[b.key] = 1; const [x] = G.pull(key, 1); n++;
+      if (x.rarity === b.goal) { if (n >= b.soft) assert(x.star, `${key} au ${n}e`); max = Math.max(max, n); n = 0; } else assert(n < hard, `${key} ${n}`);
+    }
+    assert(max > b.soft); S.pity[key] = hard - 1; S.res[b.key] = 1; const [x] = G.pull(key, 1); assert(x.star && S.pity[key] === 0);
+  }
 });
-await test('doublons : écho jusqu\'à l\'Éveil max, puis fragments', () => {
-  newGame(); const id = Cat.pool('rare')[0].id;
-  assert(P.obtain(id).isNew);
-  for (let i = 0; i < 5; i++) assert.equal(P.obtain(id).echo, 1);
-  const before = S.res.frags; P.obtain(id); assert.equal(S.res.frags, before + 10);
-  assert(P.obtain(id, true).newShiny && S.mons[id].shiny);
+await test('invocation : clés d\'abord, cristaux ensuite, clé d\'aube jamais achetable, ×10 avec une épique', () => {
+  newGame(); assert.equal(S.res.cles, 10);
+  for (let i = 0; i < 200; i++) { S.res.cles = 10; assert(G.pull('perso', 10).some((x) => RARITIES.indexOf(x.rarity) >= 2)); }
+  S.res.cles = 4; S.res.crystals = 540; assert(G.pull('perso', 10)); assert.equal(S.res.cles, 0); assert.equal(S.res.crystals, 0);
+  S.res.cles = 4; S.res.crystals = 539; assert.equal(G.pull('perso', 10), null); assert.equal(S.res.cles, 4); assert.equal(S.res.crystals, 539);
+  S.res.crystals = 1e6; assert.equal(G.pull('aube', 1), null); S.res.aube = 9; assert.equal(G.pull('aube', 10), null); assert.equal(S.res.aube, 9);
 });
-await test('niveaux, étoiles, éveil : coûts respectés', () => {
-  const id = Number(Object.keys(S.mons)[0]), m = S.mons[id], type = Cat.byId(id).types[0];
-  S.res.gold = 1e12; S.res.frags = 1e6; S.res.essence[type] = 1e5;
-  const d0 = P.monPower(m);
-  while (m.stars < 6) { P.levelUp(id, 99); assert.equal(m.lvl, F.levelCap(m.stars)); assert(P.starUp(id)); }
-  while (m.awk < 5) assert(P.awaken(id));
-  assert(!P.awaken(id) && !P.starUp(id) && P.monPower(m) > d0 * 10);
+await test('doublons : exemplaires en réserve, brisés à la demande, la créature n\'est jamais touchée', () => {
+  newGame(); const id = Cat.pool('rare')[0].id, ep = Cat.pool('epique')[0].id;
+  assert(P.obtain(id).isNew); for (let i = 0; i < 5; i++) assert(!P.obtain(id).isNew); assert.equal(S.mons[id].copies, 5);
+  const before = S.res.frags; assert.equal(P.breakCopies(id, 2), 20); assert.equal(S.res.frags, before + 20); assert.equal(S.mons[id].copies, 3);
+  P.obtain(ep); P.obtain(ep); S.team = F.emptyTeam(); const plan = P.breakSurplus(); assert.equal(plan.n, 3); assert.equal(S.mons[id].copies, 3); P.breakSurplus(true); assert.equal(S.mons[id].copies, 0); assert.equal(S.mons[ep].copies, 1);
+  assert.equal(P.breakCopies(id, 9), 0); assert(S.mons[id]); assert(P.obtain(id, true).newShiny && S.mons[id].shiny);
+});
+await test('fusion : niveau, doublons, essences et larme exigés ; fragments en remplacement ; cinq rangs', () => {
+  const id = Number(Object.keys(S.mons)[0]), m = S.mons[id], type = Cat.byId(id).types[0]; Object.assign(m, { rank: 1, lvl: 1, copies: 0 });
+  S.res.gold = 1e12; S.res.frags = 0; S.res.essence[type] = 1e5; const d0 = P.monPower(m);
+  assert(!P.fuse(id)); P.levelUp(id, 99); assert.equal(m.lvl, 20); assert(!P.fuse(id)); m.copies = 1; assert(P.fuse(id)); assert.equal(m.copies, 0); assert.equal(m.rank, 2);
+  P.levelUp(id, 99); assert.equal(m.lvl, 20, 'après 20, il faut des fragments'); S.res.frags = 1e6; P.levelUp(id, 99); assert.equal(m.lvl, 30);
+  const f = S.res.frags, price = P.fuseCheck(m).frags; assert(price > 0); assert(P.fuse(id)); assert.equal(S.res.frags, f - price);
+  P.levelUp(id, 99); assert(P.fuse(id)); P.levelUp(id, 99); assert.equal(m.lvl, 50); assert(!P.fuse(id), 'larme d\'aube'); S.res.larmes = 1; assert(P.fuse(id)); assert.equal(S.res.larmes, 0);
+  assert.equal(m.rank, F.MAX_RANK); assert.equal(F.RANKS[m.rank], 'Aube'); P.levelUp(id, 99); assert.equal(m.lvl, 60); assert(P.fuseCheck(m).max && !P.fuse(id)); assert(P.monPower(m) > d0 * 10); m.copies = 3; assert.equal(P.spare(m), 3); m.copies = 0;
 });
 await test('runes : équiper, échanger, améliorer à +15, recycler sans toucher aux équipées', () => {
   const ids = Object.keys(S.mons).map(Number), a = R.createRune({ slot: 1, grades: [6, 6], rarity: { mythique: 1 } }), b = R.createRune({ slot: 1 });
@@ -126,7 +123,7 @@ await test('runes : équiper, échanger, améliorer à +15, recycler sans touche
 const fight = (key, floor, type) => { let r = null; if (!K.startBattle(key, floor, type)) return null; const off = on('battleEnd', (x) => { r = x; }); while (!K.C.battle.over) K.tick(0.1); off(); K.leaveBattle(); return r; };
 const strong = () => { S.upgrades.train = S.upgrades.guard = 200; P.invalidateTeam(); };
 await test('bataille : toujours une fin, valeurs saines, aucune unité ne dépasse ses PV', () => {
-  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam();
+  newGame(); S.res.cles = 20; G.pull('perso', 10); G.pull('perso', 10); P.autoTeam();
   for (let i = 1; i <= 120; i++) {
     const b = B.createBattle({ allies: P.teamStats().members, foes: K.encounter('campaign', i).units, rng: seeded(i) });
     while (!b.over) { B.step(b, 0.05); for (const u of b.units) assert(u.hp >= 0 && u.hp <= u.max + 1e-6 && u.energy <= 100 && Number.isFinite(u.hp)); }
@@ -154,20 +151,20 @@ await test('bataille : ultime manuel seulement à 100 d\'énergie, cible priorit
   const f = b.units.find((x) => x.side === 1 && x.alive); B.setFocus(b, f.uid); assert.equal(b.focus, f.uid); B.setFocus(b, f.uid); assert.equal(b.focus, null);
 });
 await test('campagne : victoire = palier suivant et butin ; défaite = rien de perdu', () => {
-  newGame(); G.pull('standard', 10); strong();
+  newGame(); G.pull('perso', 10); strong();
   const r = fight('campaign', 1); assert(r.win && r.loot.gold > 0); assert.equal(S.campaign.best, 2); assert.equal(K.startBattle('campaign', 1), false);
   S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.campaign.best = 150; S.zones.lit = ['lisiere']; const gold = S.res.gold;
   assert(!fight('campaign', 150).win); assert.equal(S.campaign.best, 150); assert.equal(S.res.gold, gold);
 });
 await test('donjons : essais par jour, défaite gratuite, balayage après victoire, remise à zéro le lendemain', () => {
-  strong(); S.player.lvl = 60; S.campaign.best = 50; K.rollSeasons(); const max = K.triesLeft('runes'); assert.equal(max, 10);
+  strong(); S.player.lvl = 60; S.campaign.best = 50; K.rollSeasons(); const max = K.triesLeft('runes'); assert.equal(max, 2);
   assert.equal(K.sweep('runes', 1, 5), null);
   assert(fight('runes', 1).win); assert.equal(K.triesLeft('runes'), max - 1); assert.equal(S.dungeons.runes, 2);
-  const w = K.sweep('runes', 1, 5); assert.equal(w.done, 5); assert(w.loot.runes.length >= 10);
-  const all = K.sweep('runes', 1, 50); assert.equal(all.done, max - 6); assert.match(all.reason, /essai/); assert.equal(K.triesLeft('eveil'), 10);
+  assert.equal(K.extraPrice('runes'), null); assert(!K.buyTry('runes')); const w = K.sweep('runes', 1, 5); assert.equal(w.done, 1); assert.match(w.reason, /essai/); assert(w.loot.runes.length >= 8);
+  S.res.crystals = 119; assert.equal(K.extraPrice('runes'), 40); assert(K.buyTry('runes')); assert(!K.buyTry('runes')); assert.equal(K.sweep('runes', 1, 5).done, 1); assert.equal(K.extraPrice('runes'), 80); assert(!K.buyTry('runes')); S.res.crystals = 80; assert(K.buyTry('runes')); assert.equal(K.sweep('runes', 1, 5).done, 1); S.res.crystals = 999; assert.equal(K.extraPrice('runes'), null); assert(!K.buyTry('runes'));
   assert(fight('eveil', 1, 'eau').win); assert(S.res.essence.eau > 0);
   S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.dungeons.eveil = 10; const left = K.triesLeft('eveil'); assert(!fight('eveil', 10, 'eau').win); assert.equal(K.triesLeft('eveil'), left); S.dungeons.eveil = 2;
-  K.rollSeasons(Date.now() + 864e5); assert.equal(K.triesLeft('runes'), 10); K.rollSeasons(); strong();
+  K.rollSeasons(Date.now() + 864e5); assert.equal(K.triesLeft('runes'), 2); K.rollSeasons(); strong();
 });
 await test('tour : un palier gagné ne peut pas être refait', () => {
   K.rollSeasons(); const f = S.tower.floor; assert(fight('tour', f).win);
@@ -188,7 +185,7 @@ await test('veille accélérée : première gratuite, puis payante, limitée par
   assert(I.useQuick()); assert(S.res.crystals < c); for (let i = 0; i < 3; i++) I.useQuick(); assert.equal(I.useQuick(), null);
 });
 await test('résonance : le 5e niveau tire la collection, dans la limite des étoiles', () => {
-  assert.equal(F.resonance([30, 28, 25, 24, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, stars: 1 }, 21), 10); assert.equal(F.effectiveLevel({ lvl: 40, stars: 4 }, 21), 40);
+  assert.equal(F.resonance([30, 28, 25, 24, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, rank: 1 }, 21), 20); assert.equal(F.effectiveLevel({ lvl: 40, rank: 3 }, 21), 40);
 });
 await test('ancienne partie : créatures et runes conservées, clics remboursés', () => {
   const old = JSON.parse(JSON.stringify(S)); old.v = 1; old.res.gold = 0; delete old.idle; old.lastSeen = Date.now() - 7200e3;
@@ -220,7 +217,7 @@ await test('monde : le sentier est praticable du campement au bout, la brume arr
 await test('monde : ramassage, repousse, coffre unique, brume respectée', () => {
   newGame(); const now = Date.now(), n = Wd.map().nodes, or = n.find((x) => x.kind === 'or' && x.zone === 0), co = n.find((x) => x.kind === 'coffre' && x.zone === 0), far = n.find((x) => x.zone === 3);
   assert(Wd.pickNode(or, now).gold > 0); assert.equal(Wd.pickNode(or, now), null); assert(Wd.pickNode(or, now + 6.1 * 3600e3));
-  assert(Wd.pickNode(co, now).crystals > 0); assert.equal(Wd.pickNode(co, now + 1e11), null); assert.equal(Wd.pickNode(far, now), null);
+  assert(Wd.pickNode(co, now).cles === 1); assert.equal(Wd.pickNode(co, now + 1e11), null); assert.equal(Wd.pickNode(far, now), null);
   assert.deepEqual(Object.keys(hydrate(JSON.parse(JSON.stringify(S))).world.nodes), Object.keys(S.world.nodes));
 });
 await test('sauvegarde : aller-retour fidèle, contenu invalide refusé ou nettoyé', () => {
@@ -246,7 +243,7 @@ await test('hors connexion : tous les fichiers du jeu sont dans sw.js', () => {
   for (const f of [...walk('js'), ...walk('css')]) if (/\.(js|css)$/.test(f)) assert(sw.includes(`"${f}"`), `${f} manque : lance npm run build`);
 });
 await test('équipe : 5 places, 2 devant et 3 derrière, équipe automatique complète et bien rangée', () => {
-  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam();
+  newGame(); S.res.cles = 20; G.pull('perso', 10); G.pull('perso', 10); P.autoTeam();
   assert.equal(S.team.length, 5); assert.equal(S.team.filter(Boolean).length, 5); assert.equal(P.toggleTeam(P.ownedList().find((m) => !S.team.includes(m.id)).id), 'full');
   const [a, b] = S.team; P.swapSlots(0, 1); assert.deepEqual(S.team.slice(0, 2), [b, a]);
   for (let f = 1; f <= 60; f++) for (const k of ['campaign', 'tour', 'runes', 'raid']) { const u = K.encounter(k, f).units; assert(u.length <= 5 && new Set(u.map((x) => x.slot)).size === u.length && u.every((x) => x.slot < 5)); }
@@ -265,16 +262,16 @@ await test('bataille : tous agissent en même temps, l\'avant protège l\'arriè
 });
 await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucune créature perdue', () => {
   const old = JSON.parse(JSON.stringify(S)); old.v = 2; const ids = Object.keys(old.mons).map(Number).slice(0, 6);
-  ids.forEach((id) => { old.mons[id].stars = 3; old.mons[id].lvl = 20; }); old.mons[ids[1]].lvl = 5; old.team = ids; old.presets[0].team = [null, null, null, ...ids.slice(3)];
+  ids.forEach((id) => { old.mons[id].stars = Math.min(6, RARITIES.indexOf(Cat.byId(id).rarity) + 2); old.mons[id].lvl = 20; }); old.mons[ids[1]].lvl = 5; old.team = ids; old.presets[0].team = [null, null, null, ...ids.slice(3)];
   const h = hydrate(old); assert.deepEqual(h.team, [ids[0], ids[2], ids[3], ids[4], ids[5]]); assert.deepEqual(h.presets[0].team, [null, null, ...ids.slice(3)]);
-  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 3);
+  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 4);
   old.team = [null, null, null, ids[0], ids[1], ids[2]]; old.mons[ids[1]].lvl = 20; assert.equal(hydrate(old).team.filter(Boolean).length, 3);
 });
 await test('aucune capture : seules les Sphères donnent des créatures', () => {
   const before = Object.keys(S.mons).length; strong(); S.zones.lit = ['lisiere']; for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
 });
 await test('héros : bonus appliqué à la bonne ligne, texte exact, classe et nom conservés ou nettoyés', () => {
-  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.invalidateTeam();
+  newGame(); S.res.cles = 20; G.pull('perso', 10); G.pull('perso', 10); P.autoTeam(); P.invalidateTeam();
   const plain = P.teamStats().members;
   for (const [k, h] of Object.entries(H.HEROES)) {
     assert(CLASSES[k], k); assert(!/undefined|NaN/.test(H.bonusText(k))); S.story.done = Object.values(H.HEROES).map((x) => x.quest).filter(Boolean); if (h.chapter > 1) S.story.done = ['x'];
@@ -304,13 +301,13 @@ await test('début adouci : force toujours croissante, sans saut brutal, courbe 
 await test('mini-boss : un par fin de zone, nommé, de plus en plus fort ; la carapace se fend, étourdit et revient', () => {
   assert.deepEqual(Object.keys(MINIBOSS).map(Number), Wc.ZONES.slice(1).map((z) => z.from - 1)); let last = 0;
   for (const [f, m] of Object.entries(MINIBOSS)) { const e = K.encounter('campaign', Number(f)); assert.equal(e.title, m.name); assert.equal(e.units[0].sp.name, m.name); assert(e.power > last && traitText(e.trait)); last = e.power; assert(e.power > K.encounter('campaign', Number(f) - 1).power * 1.3, f); }
-  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam();
+  newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam();
   const boss = (types) => ({ ...K.encounter('campaign', 5).units[0], hp: 1e9, trait: { shell: types } });
   const run = (types) => { const b = B.createBattle({ allies: P.teamStats().members, foes: [boss(types)], rng: seeded(4), time: 60 }); const out = []; while (!b.over) { B.step(b, 0.05); out.push(...b.out.map((e) => e.t)); b.out = []; } return out; };
   const good = run(TYPE_KEYS), none = run([]); assert(good.includes('break') && good.includes('shell')); assert(none.includes('crack'), 'les ultimes fendent toujours'); assert(good.filter((t) => t === 'break').length > none.filter((t) => t === 'break').length);
 });
 await test('expédition : portes stables, blessures gardées, repos, bénédictions, défaite sans perte, équipe rendue', () => {
-  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); strong(); const home = [...S.team];
+  newGame(); S.res.cles = 20; G.pull('perso', 10); G.pull('perso', 10); P.autoTeam(); P.firstClass('Romain'); strong(); const home = [...S.team];
   assert(!Exp.start('lisiere', 2)); assert(!Exp.start('nulle')); assert(Exp.start('lisiere')); assert(!Exp.start('lisiere'));
   for (let step = 0; step < EXPED.steps; step++) { const r = { ...Exp.run(), step }; assert.deepEqual(Exp.doors(r), Exp.doors(r)); assert(Exp.doors(r).some(Exp.isFight)); if (step === 3 || step === 6) assert(Exp.doors(r).some((d) => d.kind === 'repos')); }
   assert.equal(Exp.choose(9), null); Exp.choose(0); assert.match(K.blocker('exped', 1), /Aucune/); const w = fight('exped', 0, Exp.token()); assert(w.win && !w.done && w.loot.gold > 0);
@@ -320,19 +317,19 @@ await test('expédition : portes stables, blessures gardées, repos, bénédicti
   Exp.run().step = 3; const i = Exp.doors().findIndex((d) => d.kind === 'repos'); Exp.choose(i); assert.equal(Exp.hpOf(id), EXPED.raise); assert(Math.abs(Exp.hpOf(S.team[2]) - 0.8) < 1e-9);
   P.toggleTeam(S.team[4]); Exp.stop(); assert.deepEqual(S.team, home); assert.equal(Exp.best('lisiere'), 0);
   S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.exped.best.lisiere = 30; assert(Exp.start('lisiere', 31)); Exp.choose(0); const l = fight('exped', 0, Exp.token()); assert.equal(l.done, 'perdu'); assert.equal(Exp.run(), null); assert.deepEqual(S.team, home); S.exped.best = {};
-  strong(); const c = S.res.crystals; assert(expedition(fight, 'lisiere')); assert.equal(Exp.best('lisiere'), 1); assert(S.res.crystals >= c + 80); const c2 = S.res.crystals; assert(expedition(fight, 'lisiere', 1)); assert(S.res.crystals < c2 + 80);
+  strong(); const c = S.res.cles; assert(expedition(fight, 'lisiere')); assert.equal(Exp.best('lisiere'), 1); assert(S.res.cles >= c + 2); const c2 = S.res.cles; assert(expedition(fight, 'lisiere', 1)); assert.equal(S.res.cles, c2);
   const bad = JSON.parse(JSON.stringify(S)); bad.exped = { best: { lisiere: 2, x: 5 }, run: { zone: 'lisiere', tier: 99, step: 99, seed: 'a', home: S.team, hp: { 1: 'x', '<b>': 1 }, bless: ['constructor', 'braise'], phase: 'combat' } };
   const h = hydrate(bad).exped; assert.deepEqual(h.best, { lisiere: 2 }); assert.equal(h.run.tier, 3); assert.equal(h.run.step, EXPED.steps - 1); assert.deepEqual(h.run.bless, ['braise']); assert.equal(h.run.phase, 'portes');
   bad.exped.run.home = 'x'; assert.equal(hydrate(bad).exped.run, null); for (const b of Object.values(BLESSINGS)) assert(!/undefined|NaN/.test(H.effectText(b)));
 });
 await test('zone : détours une seule fois, lanterne après les trois pièces, ancienne partie jamais bloquée', () => {
-  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); strong(); K.rollSeasons();
-  assert.equal(Zn.openDetours().length, 4); const w = fight('detour', 0, 'terrier'); assert(w.win && w.loot.crystals === 60); assert(!K.startBattle('detour', 0, 'terrier')); assert.equal(Zn.openDetours().length, 3);
+  newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); P.firstClass('Romain'); strong(); K.rollSeasons();
+  assert.equal(Zn.openDetours().length, 4); const w = fight('detour', 0, 'terrier'); assert(w.win && w.loot.cles === 1); assert(!K.startBattle('detour', 0, 'terrier')); assert.equal(Zn.openDetours().length, 3);
   for (let i = 0; i < 5; i++) fight('campaign', S.campaign.best); assert.equal(S.campaign.best, 6); assert(!K.startBattle()); explore(fight); assert(Zn.isLit('lisiere')); assert(fight('campaign', 6).win);
   const old = JSON.parse(JSON.stringify(S)); delete old.zones; old.campaign.best = 40; assert.deepEqual(hydrate(old).zones.lit, ['lisiere']); old.campaign.best = 3; assert.deepEqual(hydrate(old).zones.lit, []);
 });
 await test('niveaux de classe : seule la classe portée apprend, rattrapage, plafond relevé par le gardien, talents libres', () => {
-  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); S.story.done = ['pierres'];
+  newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); P.firstClass('Romain'); S.story.done = ['pierres'];
   assert(QUESTS.some((q) => q.id === H.HEROES.portecime.quest)); const mid = QUESTS.findIndex((q) => q.id === 'pierres') / QUESTS.length; assert(mid > 0.4 && mid < 0.7);
   assert.equal(P.heroLevel().lvl, 1); P.classXp(H.xpFor(5)); assert.equal(P.heroLevel().lvl, 5); assert.equal(P.heroLevel('portecime').lvl, 1);
   assert.equal(P.talentsLeft(), 1); assert.equal(P.setTalent('rougeserment', 1, 0), false); assert.equal(P.setTalent('rougeserment', 0, 5), false);
@@ -358,7 +355,7 @@ await test('histoire : données complètes, personnages et lieux accessibles à 
 await test('histoire : le chapitre entier se joue, sans saut ni double récompense, et survit à une sauvegarde', () => {
   newGame(); P.firstClass('Romain'); assert.equal(St.objective().text, 'Parle à Ysée'); assert.equal(St.finish(), null);
   assert(St.accept()); assert(!St.accept()); assert.equal(St.stateOf(), 'cours'); assert.match(St.objective().text, /compagnons, 0 sur 5/);
-  S.res.crystals = 900; G.pull('standard', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
+  S.res.cles = 10; G.pull('perso', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
   assert(St.accept()); S.campaign.best = 3; assert(St.finish()); assert(St.accept());
   assert.deepEqual(St.progress(St.current()), { n: 0, goal: 4 }); Wd.map().nodes.filter((n) => n.zone === 0).slice(0, 4).forEach((n) => Wd.pickNode(n)); assert(St.finish());
   assert(St.accept()); assert.equal(St.objective().text, 'La Ravine aux racines'); assert(!St.finish()); S.exped.best.lisiere = 1; assert(St.finish());
@@ -371,16 +368,23 @@ await test('histoire : le chapitre entier se joue, sans saut ni double récompen
   while (St.current().kind !== 'boss') { assert(St.accept()); for (const x of St.spots()) St.find(x.i); assert(St.finish()); }
   assert(K.blocker('gardien', 1)); assert(St.accept()); assert.equal(St.objective().text, CHAPTERS[0].boss);
   const f = K.encounter('gardien', 1).units; assert.equal(f[0].sp.name, CHAPTERS[0].boss); assert(f[0].boss && f[0].sp.types.includes('sol'));
-  const w = fight('gardien', 1); assert(w.win && w.loot.crystals === 600); assert.equal(K.startBattle('gardien', 1), false); assert.equal(St.guardian(), null);
+  const w = fight('gardien', 1); assert(w.win && w.loot.aube === 3 && w.loot.larmes === 1); assert.equal(K.startBattle('gardien', 1), false); assert.equal(St.guardian(), null);
   assert(St.finish()); assert.equal(St.current(), null); assert.equal(St.objective().text, 'Palier 61');
   const bad = JSON.parse(JSON.stringify(S)); bad.story = { done: ['<b>', 3, 'bois', 'bois'], on: {}, found: ['x', -1, 2], bosses: [0, 1, 99, '1'] };
   assert.deepEqual(hydrate(bad).story, { done: ['bois'], on: null, found: [2], bosses: [1] }); delete bad.story; assert.deepEqual(hydrate(bad).story, { done: [], on: null, found: [], bosses: [] });
 });
 await test('héros : Chanteracine soigne toute l\'équipe à chaque ultime', () => {
-  newGame(); S.res.crystals = 1800; G.pull('standard', 10); P.autoTeam();
+  newGame(); S.res.cles = 20; G.pull('perso', 10); P.autoTeam();
   const mk = (cls) => P.teamStats().members.map((u) => H.withHero(u, cls));
   const run = (cls) => { const b = B.createBattle({ allies: mk(cls), foes: mk(null), rng: seeded(5) }); b.auto = false; const u = b.units.find((x) => x.side === 0 && x.role !== 'soutien'); for (const a of b.units) if (a.side === 0) a.hp = a.max * 0.5; u.energy = 100; B.castUlt(b, u.uid); let n = 0; while (!b.cur?.hit && n++ < 40) { B.step(b, 0.05); } return b.out.filter((e) => e.t === 'heal' && e.u.startsWith('0-')).length; };
   assert(run('chanteracine') >= 5 && run('chanteracine') > run('portecime'));
 });
-assert(State.SAVE_VERSION === 3);
+await test('anciennes étoiles : converties en rang, niveau conservé, échos rendus en doublons, garantie reprise', () => {
+  const c = Cat.pool('commun')[0].id, l = Cat.pool('legendaire')[0].id; newGame(); P.obtain(c); P.obtain(l); const old = JSON.parse(JSON.stringify(S)); old.v = 3; old.res = { gold: 5, crystals: 450, dust: 1, frags: 1, essence: {} };
+  old.mons[c] = { ...old.mons[c], stars: 6, awk: 5, echo: 0, lvl: 60 }; old.mons[l] = { ...old.mons[l], stars: 4, awk: 1, echo: 2, lvl: 38 }; old.pity = { standard: { sinceLegendaire: 12 }, event: { sinceLegendaire: 59 } };
+  const h = hydrate(old); assert.equal(h.mons[c].rank, 5); assert.equal(h.mons[c].lvl, 60); assert.equal(h.mons[l].rank, 3); assert.equal(h.mons[l].lvl, 38); assert.equal(h.mons[l].copies, 3);
+  assert.equal(h.pity.perso, 59); assert.equal(h.res.crystals, 450); assert.equal(h.res.cles, 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
+  const bad = JSON.parse(JSON.stringify(h)); bad.pity = { perso: 9999, aube: 'x' }; bad.res.aube = 'x'; bad.mons[l].rank = 99; const b = hydrate(bad); assert.equal(b.pity.perso, 79); assert.equal(b.pity.aube, 0); assert.equal(b.res.aube, 0); assert.equal(b.mons[l].rank, 5);
+});
+assert(State.SAVE_VERSION === 4);
 console.log(`${n} tests réussis`);

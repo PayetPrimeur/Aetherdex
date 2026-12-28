@@ -16,7 +16,7 @@ const N = 60, stages = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40]
 let r; on('battleEnd', (x) => { r = x; });
 const fight = (k, f, t) => { if (!K.startBattle(k, f, t)) return false; while (!K.C.battle.over) K.tick(0.1); K.leaveBattle(); return r.win; };
 function run(kind, seed) {
-  setRandomSource(seeded(seed)); newGame(); P.firstClass('Test'); G.pull('standard', 10); P.autoTeam();
+  setRandomSource(seeded(seed)); newGame(); P.firstClass('Test'); G.pull('perso', 10); P.autoTeam();
   let ravine = null;
   const log = {};
   for (let fails = 0; fails < 3 && S.campaign.best <= 40;) {

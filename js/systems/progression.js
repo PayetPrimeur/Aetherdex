@@ -1,4 +1,4 @@
-// Progression : collection, niveaux, étoiles, éveil, équipe, améliorations de compte.
+// Progression : collection, niveaux, fusion, équipe, améliorations de compte.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { randInt, pick } from '../core/rng.js';
@@ -36,10 +36,8 @@ export function grant(reward) {
 export const ownedList = () => Object.values(S.mons).filter((m) => byId(m.id));
 
 /**
- * Règle des doublons (unique et simple) :
- *  - première fois : la créature rejoint la collection ;
- *  - ensuite : +1 Écho, tant que l'Éveil maximal n'est pas couvert ;
- *  - au-delà : conversion automatique en fragments.
+ * Règle des doublons : la première fois, la créature rejoint la collection ; ensuite, chaque doublon est un exemplaire en réserve.
+ * On le fusionne (rang) ou on le brise (fragments, pour les niveaux). Rien n'est converti sans que le joueur le demande.
  * Un doublon garde toujours le meilleur IV de chaque stat, et transmet le chromatique.
  */
 export function obtain(id, shiny = false) {
@@ -50,7 +48,7 @@ export function obtain(id, shiny = false) {
   if (shiny) track('shiny');
   if (!own) {
     S.mons[id] = {
-      id, lvl: 1, stars: RARITY[sp.rarity].stars, awk: 0, echo: 0, iv, shiny,
+      id, lvl: 1, rank: 1, copies: 0, iv, shiny,
       nat: pick(Object.keys(NATURES)), runes: [null, null, null, null, null, null], fav: false,
     };
     const free = freeSlot(sp);
@@ -58,11 +56,10 @@ export function obtain(id, shiny = false) {
     changed('mons');
     return { id, shiny, isNew: true };
   }
-  const res = { id, shiny, isNew: false, echo: 0, frags: 0, ivUp: 0, newShiny: false };
-  for (const k of STATS) if (iv[k] > own.iv[k]) { res.ivUp += iv[k] - own.iv[k]; own.iv[k] = iv[k]; }
+  const res = { id, shiny, isNew: false, newShiny: false };
+  for (const k of STATS) if (iv[k] > own.iv[k]) own.iv[k] = iv[k];
   if (shiny && !own.shiny) { own.shiny = true; res.newShiny = true; }
-  if (own.awk + own.echo < F.MAX_AWAKEN) { own.echo++; res.echo = 1; }
-  else { res.frags = RARITY[sp.rarity].frags * (shiny ? 5 : 1); S.res.frags += res.frags; changed('res'); }
+  own.copies++;
   changed('mons');
   return res;
 }
@@ -70,47 +67,54 @@ export function obtain(id, shiny = false) {
 export function levelUp(id, times = 1) {
   const m = S.mons[id], sp = byId(id);
   let done = 0;
-  while (done < times && m.lvl < F.levelCap(m.stars)) {
+  while (done < times && m.lvl < F.levelCap(m.rank)) {
     const cost = F.levelCost(m.lvl, sp.rarity);
-    if (S.res.gold < cost) break;
-    S.res.gold -= cost; m.lvl++; done++;
+    if (!canPay(cost)) break;
+    for (const [k, n] of Object.entries(cost)) S.res[k] -= n;
+    m.lvl++; done++;
   }
   if (done) { track('levelUp', done); changed('res', 'mons'); }
   return done;
 }
 
-export function starCheck(m) {
-  if (m.stars >= F.MAX_STARS) return { max: true };
-  const cost = F.starCost(m.stars);
-  const levelOk = m.lvl >= F.levelCap(m.stars);
-  return { cost, levelOk, ok: levelOk && canPay(cost) };
+/* ---------- Fusion et doublons ---------- */
+/** État de la prochaine fusion. missing = exemplaires manquants, frags = leur prix en fragments. */
+export function fuseCheck(m) {
+  if (m.rank >= F.MAX_RANK) return { max: true };
+  const sp = byId(m.id), type = sp.types[0], c = F.fuseCost(m.rank), have = S.res.essence[type] || 0;
+  const missing = Math.max(0, c.copies - m.copies), frags = missing * F.copyPrice(sp.rarity), levelOk = m.lvl >= F.levelCap(m.rank);
+  return { ...c, type, have, missing, frags, levelOk, ok: levelOk && have >= c.essence && S.res.frags >= frags && S.res.larmes >= c.larmes };
 }
-export function starUp(id) {
-  const m = S.mons[id], c = starCheck(m);
-  if (!c.ok || !pay(c.cost)) return false;
-  m.stars++;
-  track('starUp'); changed('mons'); emit('key');
+export function fuse(id) {
+  const m = S.mons[id], c = m && fuseCheck(m);
+  if (!c?.ok) return false;
+  S.res.essence[c.type] -= c.essence; S.res.frags -= c.frags; S.res.larmes -= c.larmes;
+  m.copies -= c.copies - c.missing; m.rank++;
+  track('fuse'); changed('res', 'mons'); emit('key');
   return true;
 }
-
-export function awakenCheck(m) {
-  if (m.awk >= F.MAX_AWAKEN) return { max: true };
-  const sp = byId(m.id), type = sp.types[0], c = F.awakenCost(m.awk);
-  const have = S.res.essence[type] || 0;
-  return { type, essence: c.essence, have, echo: m.echo, echoPrice: F.echoPrice(sp.rarity), ok: have >= c.essence && m.echo >= 1 };
+/** Brise n exemplaires en réserve. Renvoie les fragments gagnés. La créature elle-même n'est jamais touchée. */
+export function breakCopies(id, n = 1) {
+  const m = S.mons[id], k = Math.min(m?.copies || 0, n);
+  if (k <= 0) return 0;
+  const frags = k * RARITY[byId(id).rarity].frags;
+  m.copies -= k; S.res.frags += frags;
+  track('break', k); changed('res', 'mons'); emit('key');
+  return frags;
 }
-export function awaken(id) {
-  const m = S.mons[id], c = awakenCheck(m);
-  if (!c.ok) return false;
-  S.res.essence[c.type] -= c.essence; m.echo--; m.awk++;
-  track('awaken'); changed('res', 'mons'); emit('key');
-  return true;
-}
-export function buyEcho(id) {
-  const m = S.mons[id], c = awakenCheck(m);
-  if (c.max || m.awk + m.echo >= F.MAX_AWAKEN || !pay({ frags: c.echoPrice })) return false;
-  m.echo++; changed('mons');
-  return true;
+/** Exemplaires dont aucune fusion n'aura besoin. */
+export const spare = (m) => { let need = 0; for (let k = m.rank; k < F.MAX_RANK; k++) need += F.fuseCost(k).copies; return Math.max(0, m.copies - need); };
+/** Doublons communs et rares, plus ceux devenus inutiles : { n, frags }. apply = les briser vraiment. */
+export function breakSurplus(apply = false) {
+  let n = 0, frags = 0;
+  for (const m of ownedList()) {
+    const sp = byId(m.id), k = m.fav || S.team.includes(m.id) ? spare(m) : RARITY[sp.rarity].rank <= 1 ? m.copies : spare(m);
+    if (!k) continue;
+    n += k; frags += k * RARITY[sp.rarity].frags;
+    if (apply) m.copies -= k;
+  }
+  if (apply && n) { S.res.frags += frags; track('break', n); changed('res', 'mons'); emit('key'); }
+  return { n, frags };
 }
 export function toggleFav(id) { S.mons[id].fav = !S.mons[id].fav; changed('mons'); }
 
@@ -187,7 +191,7 @@ export function teamStatsOf(ids) {
   const list = ids.map((id, slot) => ({ m: S.mons[id], slot })).filter((x) => x.m && byId(x.m.id));
   const syn = F.synergies(list.map((x) => byId(x.m.id).types));
   const aura = {};
-  for (const { m } of list) for (const t of byId(m.id).types) aura[t] = (aura[t] || 0) + F.passiveAura(m.awk);
+  for (const { m } of list) for (const t of byId(m.id).types) aura[t] = (aura[t] || 0) + F.passiveAura(m.rank);
   const atkUp = 1.04 ** S.upgrades.train, lifeUp = 1.04 ** S.upgrades.guard;
   let loot = 0, idle = 0;
   const members = list.map(({ m, slot }) => {
@@ -195,7 +199,7 @@ export function teamStatsOf(ids) {
     const best = Math.max(...sp.types.map((t) => (syn.byType[t] || 0) + (aura[t] || 0)));
     loot += c.bonus.loot; idle += c.bonus.idle;
     const unit = withHero({
-      id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.awk),
+      id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.rank),
       hp: b.hp * (1 + syn.end) * lifeUp, atk: b.atk * (1 + best + syn.dps) * atkUp, def: b.def * lifeUp,
       spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg,
     }, S.hero.cls, heroLevel().lvl, S.hero.tal[S.hero.cls]);
@@ -282,8 +286,8 @@ export function playerXp(n) {
   while (S.player.xp >= F.playerXpNeed(S.player.lvl)) {
     S.player.xp -= F.playerXpNeed(S.player.lvl);
     S.player.lvl++;
-    S.res.crystals += 30;
-    emit('toast', { text: `Niveau de compte ${S.player.lvl} : +30 cristaux`, rarity: 'legendaire' });
+    S.res.crystals += 20;
+    emit('toast', { text: `Niveau de compte ${S.player.lvl} : +20 cristaux`, rarity: 'legendaire' });
     changed('res');
   }
 }

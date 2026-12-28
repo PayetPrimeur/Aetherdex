@@ -9,7 +9,7 @@ import { all, byId, regionList } from '../data/catalog-provider.js';
 import * as P from '../systems/progression.js';
 import { autoEquip } from '../systems/runes.js';
 import { ROLES, STATUS, TYPE_KIT, roleOf } from '../data/skills.js';
-import { action, esc, img, monCard, typeTag, starTxt, costTxt, openDialog, $ } from './dom.js';
+import { action, esc, img, monCard, typeTag, rankTxt, costTxt, icon, refreshNeeds, openDialog, ask, $ } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 60, openId = null;
@@ -58,9 +58,10 @@ function filtered() {
   const pow = new Map(f.sort === 'power' ? list.map((m) => [m.id, P.monPower(m)]) : []);
   const by = {
     power: (a, b) => pow.get(b.id) - pow.get(a.id),
-    rarity: (a, b) => RARITY[byId(b.id).rarity].rank - RARITY[byId(a.id).rarity].rank || b.stars - a.stars,
-    level: (a, b) => b.lvl - a.lvl || b.stars - a.stars,
-    echo: (a, b) => b.echo - a.echo,
+    rarity: (a, b) => RARITY[byId(b.id).rarity].rank - RARITY[byId(a.id).rarity].rank || b.rank - a.rank,
+    level: (a, b) => b.lvl - a.lvl || b.rank - a.rank,
+    rank: (a, b) => b.rank - a.rank || b.lvl - a.lvl,
+    copies: (a, b) => b.copies - a.copies,
     id: (a, b) => a.id - b.id,
   }[f.sort];
   return list.sort((a, b) => b.fav - a.fav || by(a, b));
@@ -75,12 +76,13 @@ export function render(view) {
     <div class="row between"><h1>Équipe</h1><span><b>${F.fmt(t.power)}</b> <small>puissance</small></span></div>
     ${formation()}
     <div class="row"><button class="btn main grow" data-act="autoTeam">Meilleure équipe</button></div>
-    ${P.resonanceLevel() > 1 ? `<div class="note"><b>Résonance niveau ${P.resonanceLevel()}.</b> Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leurs étoiles.</div>` : ''}
+    ${P.resonanceLevel() > 1 ? `<div class="note"><b>Résonance niveau ${P.resonanceLevel()}.</b> Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leur rang.</div>` : ''}
     <details class="panel" ${wasOpen ? 'open' : ''}><summary><b>Synergies et presets</b></summary><div class="stack" style="margin-top:12px">${synBlock()}${presetBlock()}</div></details>
     <div class="row between"><h2>Collection</h2><small>${n} sur ${all().length} espèces</small></div>
+    ${P.breakSurplus().n ? `<button class="btn full" data-act="breakAll">Briser les doublons courants (${P.breakSurplus().n})</button>` : ''}
     <div class="seg" style="justify-self:start"><button data-act="scope" data-v="owned" aria-pressed="${f.scope === 'owned'}">Possédées</button><button data-act="scope" data-v="all" aria-pressed="${f.scope === 'all'}">Toutes</button></div>
     <div class="tools">
-      ${f.scope === 'owned' ? sel('sort', 'Trier par', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['echo', 'Échos'], ['id', 'Numéro']]) : ''}
+      ${f.scope === 'owned' ? sel('sort', 'Trier par', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['rank', 'Rang'], ['copies', 'Doublons'], ['id', 'Numéro']]) : ''}
       ${sel('type', 'Type', [['', 'Tous'], ...TYPE_KEYS.map((k) => [k, TYPES[k].label])])}
       ${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}
       ${sel('form', 'Forme', [['', 'Toutes'], ['monstre', 'Monstres'], ['humain', 'Humanoïdes'], ...Object.entries(CLASSES).map(([k, c]) => [k, c.label])])}
@@ -101,21 +103,21 @@ export const leave = () => { root = null; picked = null; };
 /* ---------- Fiche ---------- */
 function sheet() {
   const m = S.mons[openId], sp = byId(openId), c = P.monStats(m), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = TYPE_KIT[sp.types[0]], alt = STATUS[kit.status], real = P.levelOf(m);
-  const cap = F.levelCap(m.stars), star = P.starCheck(m), awk = P.awakenCheck(m), inTeam = S.team.includes(m.id);
-  const lvlCost = F.levelCost(m.lvl, sp.rarity);
-  return `<div class="mon-hero" data-rar="${sp.rarity}">${img(sp, m.shiny, sp.name)}<h1>${esc(sp.name)}</h1>
-      <p><span class="rar">${RARITY[sp.rarity].label}</span> ${sp.types.map(typeTag).join(' ')} ${m.shiny ? '<span class="shiny-mark">✦ Chromatique</span>' : ''}</p>${starTxt(m.stars)}</div>
+  const cap = F.levelCap(m.rank), fu = P.fuseCheck(m), inTeam = S.team.includes(m.id), frag = RARITY[sp.rarity].frags;
+  const lvlCost = F.levelCost(m.lvl, sp.rarity), payLvl = P.canPay(lvlCost);
+  return `<div class="mon-hero ${fu.max ? 'dawn' : ''}" data-rar="${sp.rarity}">${img(sp, m.shiny, sp.name)}<h1>${esc(sp.name)}</h1>
+      <p><span class="rar">${RARITY[sp.rarity].label}</span> ${sp.types.map(typeTag).join(' ')} ${m.shiny ? '<span class="shiny-mark">✦ Chromatique</span>' : ''}</p><p class="rank-line">${rankTxt(m.rank)} <b>${F.RANKS[m.rank]}</b></p></div>
     <div class="row between"><div><span class="figure">${F.fmt(P.monPower(m))}</span> <small>puissance</small></div><div style="text-align:right"><b>${role.label}</b><br><small>${cls ? cls.label : 'Monstre'}, ligne ${role.row === 'front' ? 'avant' : 'arrière'}</small></div></div>
     ${cls ? `<p class="lore">${cls.desc}</p>` : ''}
     <div class="row"><button class="btn ${inTeam ? 'line' : 'main'} grow" data-act="toggleTeam" data-id="${m.id}">${inTeam ? 'Retirer de l\'équipe' : 'Ajouter à l\'équipe'}</button><button class="btn line" data-act="fav" data-id="${m.id}" aria-pressed="${m.fav}">${m.fav ? 'Favori ✓' : 'Favori'}</button></div>
     <div>
-      <div class="act"><div><h3>Niveau ${m.lvl} sur ${cap}${real > m.lvl ? ` <small>(${real} par résonance)</small>` : ''}</h3><p class="cost">${m.lvl >= cap ? 'Niveau maximal pour ces étoiles' : costTxt({ gold: lvlCost })}</p></div>
-        ${m.lvl >= cap ? '<button class="btn" disabled>Entraîner</button>' : `<div class="row"><button class="btn main" style="min-width:0" data-act="level" data-id="${m.id}" data-n="1" data-need="gold:${lvlCost}">+1</button><button class="btn" style="min-width:0" data-act="level" data-id="${m.id}" data-n="10" data-need="gold:${lvlCost}">+10</button></div>`}</div>
-      <div class="act"><div><h3>${star.max ? '6 étoiles atteintes' : `Passer à ${m.stars + 1} étoiles`}</h3><p class="cost">${star.max ? 'Rang maximal' : `${star.levelOk ? '' : `<span class="no">Niveau ${cap} requis.</span> `}${costTxt(star.cost)}`}</p></div>
-        ${star.max ? '' : `<button class="btn main" data-act="star" data-id="${m.id}" ${star.levelOk && S.res.frags >= star.cost.frags ? `data-need="gold:${star.cost.gold}"` : 'disabled'}>Monter</button>`}</div>
-      <div class="act"><div><h3>Éveil ${m.awk} sur ${F.MAX_AWAKEN}</h3><p class="cost">${awk.max ? 'Éveil maximal' : `<span class="${awk.echo ? '' : 'no'}">1 écho (${awk.echo} en réserve)</span> et <span class="${awk.have >= awk.essence ? '' : 'no'}">${awk.essence} essences ${TYPES[awk.type].label} (${awk.have})</span>`}</p></div>
-        ${awk.max ? '' : `<button class="btn main" data-act="awaken" data-id="${m.id}" ${awk.ok ? '' : 'disabled'}>Éveiller</button>`}</div>
-      ${!awk.max && m.awk + m.echo < F.MAX_AWAKEN ? `<div class="act"><div><h3>Obtenir un écho</h3><p class="cost">${costTxt({ frags: awk.echoPrice })}</p></div><button class="btn" data-act="echo" data-id="${m.id}" data-need="frags:${awk.echoPrice}">Échanger</button></div>` : ''}
+      <div class="act"><div><h3>Niveau ${m.lvl} sur ${cap}${real > m.lvl ? ` <small>(${real} par résonance)</small>` : ''}</h3><p class="cost">${m.lvl >= cap ? (fu.max ? 'Niveau maximal' : 'Fusionne pour aller plus haut') : costTxt(lvlCost)}</p></div>
+        ${m.lvl >= cap ? '<button class="btn" disabled>Entraîner</button>' : `<div class="row"><button class="btn main" style="min-width:0" data-act="level" data-id="${m.id}" data-n="1" ${payLvl ? '' : 'disabled'}>+1</button><button class="btn" style="min-width:0" data-act="level" data-id="${m.id}" data-n="10" ${payLvl ? '' : 'disabled'}>+10</button></div>`}</div>
+      ${fu.max ? '<div class="act"><div><h3>Rang Aube</h3><p class="cost">Le plus haut rang. Cette créature porte la lumière.</p></div></div>' : `<div class="act"><div><h3>Fusion : rang ${F.RANKS[m.rank + 1]}</h3>
+        <p class="cost">${fu.levelOk ? '' : `<span class="no">Niveau ${cap} requis.</span> `}<span class="${fu.missing ? 'no' : ''}">${fu.copies} doublon${fu.copies > 1 ? 's' : ''} (${m.copies})</span>, <span class="${fu.have >= fu.essence ? '' : 'no'}">${fu.essence} essences ${TYPES[fu.type].label} (${fu.have})</span>${fu.larmes ? `, <span class="${S.res.larmes >= fu.larmes ? '' : 'no'}">1 larme d'aube (${S.res.larmes})</span>` : ''}</p>
+        <p class="cost">${fu.missing ? `Doublons manquants remplacés par <span class="${S.res.frags >= fu.frags ? '' : 'no'}">${F.fmt(fu.frags)} fragments</span>. ` : ''}Gain : stats ×${(F.RANK_MULT[m.rank + 1] / F.RANK_MULT[m.rank]).toFixed(2).replace('.', ',')}, niveau max ${F.levelCap(m.rank + 1)}, ${F.RANK_PERK[m.rank + 1]}</p></div>
+        <button class="btn main" data-act="fuse" data-id="${m.id}" ${fu.ok ? '' : 'disabled'}>Fusionner</button></div>`}
+      ${m.copies ? `<div class="act"><div><h3>${m.copies} doublon${m.copies > 1 ? 's' : ''} en réserve</h3><p class="cost">${frag} fragments chacun, pour monter des niveaux</p></div><button class="btn" data-act="break" data-id="${m.id}">Briser 1</button></div>` : ''}
     </div>
     <div class="row between"><h2>Runes</h2><button class="btn" data-act="autoRunes" data-id="${m.id}">Équiper les meilleures</button></div>
     <div class="wheel">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rslot" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}">+${r.lvl}<small>${SETS[r.set].label.slice(0, 7)}</small></button>` : `<button class="rslot" data-act="pickRune" data-slot="${i + 1}" data-mon="${m.id}" aria-label="Emplacement ${i + 1} vide">${i + 1}</button>`; }).join('')}</div>
@@ -123,7 +125,7 @@ function sheet() {
     <div class="stack" style="gap:8px"><h2>Compétences</h2>
       <p><b>${kit.ult}</b> <small>(ultime)</small><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p>
       <p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>
-      <p><small>Éveil 1 : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Éveil 3 : compétences +50 %. Éveil 5 : aura doublée.</small></p></div>
+      <p><small>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</small></p></div>
     <div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
       <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>
       <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`;
@@ -133,7 +135,7 @@ export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialo
 /* ---------- Actions ---------- */
 const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
-action('unknown', ({ id }) => toast(`N° ${id} : à trouver en invocation${RARITY[byId(id).rarity].rank < 3 ? ' ou en combat' : ''}`, byId(id).rarity));
+action('unknown', ({ id }) => toast(`N° ${id} : à trouver en invocation`, byId(id).rarity));
 action('scope', ({ v }) => { f.scope = v; shown = 60; render(root); });
 action('filter', ({ k, value }) => { f[k] = value; shown = 60; drawList(); });
 action('more', () => { shown += 90; drawList(); });
@@ -141,9 +143,19 @@ action('autoTeam', () => { P.autoTeam(); sfx.ok(); });
 action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord une créature.'); if (r === 'last') toast('Garde au moins une créature dans l\'équipe.'); });
 action('fav', ({ id }) => P.toggleFav(id));
 action('level', ({ id, n }) => done(P.levelUp(id, Number(n))));
-action('star', ({ id }) => { const ok = P.starUp(id); done(ok); if (ok) sfx.reveal(3); });
-action('awaken', ({ id }) => { const ok = P.awaken(id); done(ok); if (ok) sfx.reveal(4); });
-action('echo', ({ id }) => done(P.buyEcho(id)));
+action('fuse', ({ id }) => {
+  const ok = P.fuse(id); done(ok);
+  if (!ok) return;
+  const m = S.mons[id]; sfx.reveal(m.rank >= F.MAX_RANK ? 4 : 3);
+  toast(m.rank >= F.MAX_RANK ? `${byId(id).name} atteint le rang Aube` : `${byId(id).name} : rang ${F.RANKS[m.rank]}`, m.rank >= F.MAX_RANK ? 'mythique' : 'legendaire');
+});
+action('break', ({ id }) => {
+  const m = S.mons[id], go = () => { const n = P.breakCopies(id, 1); done(n); if (n) toast(`+${n} fragments`); };
+  // Un doublon rare et encore utile ne se brise pas d'un geste distrait.
+  if (RARITY[byId(id).rarity].rank >= 2 && !P.spare(m)) return ask(`Briser un doublon de ${byId(id).name} ? Il servirait à une prochaine fusion.`, 'Briser', () => { go(); openMon(id); });
+  go();
+});
+action('breakAll', () => { const { n, frags } = P.breakSurplus(); ask(`Briser ${n} doublons contre ${F.fmt(frags)} fragments ? Ceux de ton équipe, tes favoris et tes épiques ou mieux encore utiles sont gardés.`, 'Briser', () => { P.breakSurplus(true); sfx.ok(); toast(`+${F.fmt(frags)} fragments`); }); });
 action('autoRunes', ({ id }) => { const n = autoEquip(id); toast(n ? 'Meilleures runes équipées.' : 'Aucune meilleure rune libre.'); done(n); });
 action('presetSave', ({ i }) => { P.savePreset(i); toast(`Équipe enregistrée dans ${S.presets[i].name}.`); });
 action('presetLoad', ({ i }) => { if (P.loadPreset(i)) toast(`Équipe ${S.presets[i].name} chargée.`); });

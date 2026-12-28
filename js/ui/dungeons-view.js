@@ -7,14 +7,14 @@ import { DUNGEONS, runeGrades, essenceGain, towerReward, raidTier } from '../dat
 import { byId, pool } from '../data/catalog-provider.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
-import { action, img, openDialog, rewardTxt } from './dom.js';
+import { action, img, openDialog, rewardTxt, refreshNeeds } from './dom.js';
 import { lootHtml } from './arena-view.js';
 import { sceneUrl } from './sprites.js';
 import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
-const o = { runs: 10, stopRare: true, floor: { runes: 0, eveil: 0 }, type: null };
+const o = { runs: 2, stopRare: true, floor: { runes: 0, eveil: 0 }, type: null };
 const SCENE = { runes: 1, eveil: 2, tour: 3, raid: 4 };
 const FACE = { runes: ['roche', 'acier'], eveil: ['fee', 'plante'], tour: ['glace', 'combat'], raid: ['dragon'] };
 const typeOf = (key) => (DUNGEONS[key].chooseType ? (o.type ||= byId(S.team.find(Boolean))?.types[0] || 'feu') : null);
@@ -39,20 +39,23 @@ function card(key) {
       ${clear ? `<button class="btn main full" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why || `Balayer ×${Math.min(o.runs, K.triesLeft(key))}, reste ${K.triesLeft(key)}`}</button>` : ''}
       <button class="btn ${clear ? 'line' : 'main'} full" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why && !clear ? why : key === 'tour' ? `Affronter le palier ${floor}` : key === 'raid' ? `Lancer l'assaut (${K.triesLeft()} essais)` : `Combattre, reste ${K.triesLeft(key)}`}</button>`;
   }
+  const more = open && K.extraPrice(key);
+  if (more) body += `<button class="btn full" data-act="buyTry" data-k="${key}" data-need="crystals:${more}">Un essai de plus, ${more} cristaux</button>`;
   return `<article class="mode ${open ? '' : 'off'}"><div class="mode-top" style='background-image:${sceneUrl(SCENE[key])}'>${img(face)}<h2>${d.label}</h2></div><div class="mode-body">${body}</div></article>`;
 }
 
 export function render(view) {
   root = view;
   view.innerHTML = `<div class="stack"><h1>Donjons</h1>
-    <section class="stack" style="gap:6px"><p class="small">Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer le combat. Les essais reviennent chaque jour, et une défaite n'en coûte pas.</p>
-      <div class="row between wrap"><h3>Balayages par appui</h3><div class="seg">${[1, 3, 5, 10].map((n) => `<button data-act="runs" data-n="${n}" aria-pressed="${o.runs === n}">${n}</button>`).join('')}</div></div>
+    <section class="stack" style="gap:6px"><p class="small">Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer le combat. Deux essais gratuits par jour et par donjon, puis deux de plus en cristaux. Une défaite ne coûte pas d'essai.</p>
+      
       <label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire ou mieux</label></section>
     <div class="modes">${Object.keys(DUNGEONS).map(card).join('')}</div></div>`;
+  refreshNeeds();
 }
 export const leave = () => { root = null; };
 
-action('runs', ({ n }) => { o.runs = Number(n); render(root); });
+action('buyTry', ({ k }) => { const ok = K.buyTry(k); if (ok) sfx.ok(); else sfx.no(); render(root); });
 action('stopRare', ({ value }) => { o.stopRare = value; });
 action('floor', ({ k, value }) => { o.floor[k] = Number(value); render(root); });
 action('dtype', ({ value }) => { o.type = value; render(root); });

@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-53f5a2e1c7';
+const CACHE = 'aetherdex-b1ba97a84e';
 const FILES = [
  "./",
  "css/animations.css",

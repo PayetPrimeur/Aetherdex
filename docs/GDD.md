@@ -114,40 +114,55 @@ Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune
 
 | Ressource | Vient de | Sert à |
 |---|---|---|
-| Or | Coffre, campagne | Niveaux, étoiles, améliorations |
+| Or | Coffre, campagne | Niveaux, améliorations |
 | Cristaux | Premiers passages, quêtes, tour, raid, coffre | Invocations, veille accélérée |
-| Fragments | Doublons, tour, raid, Donjon d'Éveil | Étoiles, échos |
+| Fragments | Doublons brisés, tour, raid, Donjon d'Éveil | Niveaux après le 20, doublons manquants |
 | Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
-| Essences | Donjon d'Éveil, coffre (types de l'équipe) | Éveil |
+| Essences | Donjon d'Éveil, coffre (types de l'équipe) | Fusion |
 
 ## Formules (`js/core/formulas.js`)
 
 ```
-Stat        = (base + IV + plats) × nature × niveau × étoiles × éveil × chromatique × (1 + runes %)
-  niveau      1,05^(niv-1), maximum = étoiles × 10
-  étoiles     1 / 1,35 / 1,85 / 2,6 / 3,7 / 5,3      éveil 1 + 0,2 par rang      chromatique ×2
+Stat        = (base + IV + plats) × nature × niveau × rareté × rang × chromatique × (1 + runes %)
+  niveau      1,05^(niv-1), maximum = 10 + rang × 10
+  rareté      1 / 1,3 / 1,75 / 2,4 / 3,1      rang 1 / 1,4 / 2 / 2,9 / 4,2      chromatique ×2
 Attaque     = max(Atk, AtkSpé) + 0,35 × min(Atk, AtkSpé)
 Dégâts      = Attaque × puissance × Attaque / (Attaque + 1,5 × Défense) × affinité × critique
 Affinité    = ×1,35 / ×1 / ×0,75
 Puissance   = 3 × √(attaque utile × résistance)
 Ennemis     = 0,9 × 1,068^(palier-1) ; boss : PV ×4, attaque ×1,25
 Coffre      = 450 or/h × 1,065^(palier-1), plus poussière, cristaux, essences, runes
-Résonance   = le 5e plus haut niveau s'applique à toute la collection, limité par les étoiles
+Résonance   = le 5e plus haut niveau s'applique à toute la collection, limité par le rang
 ```
 
 La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monter, ce qui les rend précieuses.
 
-## Invocation
+## Invocation (`js/data/banners.js`)
 
-- Taux de base : 60 / 25 / 11 / 3,5 / 0,5 %. L'écran affiche toujours les **taux réels du prochain tirage**.
-- Légendaire : chance +3 points par tirage dès le 40ᵉ, garanti au 60ᵉ.
-- Mythique : chance +0,8 point par tirage dès le 220ᵉ, garanti au 280ᵉ.
-- ×10 : au moins une épique.
-- Chromatique : 0,5 % (Standard), 0,8 % (Focus), 1,5 % (Événement), ×2 pendant Double Chromatique.
-- Événement : une chance sur deux d'obtenir la vedette ; ratée, elle est garantie au prochain tirage de même rareté.
-- Chaque bannière a ses propres compteurs.
+| Bannière | Clé | Garantie | Taux de base |
+|---|---|---|---|
+| Personnages | Clé pâle, complétée en cristaux (90 chacune) | Vedette légendaire au 80ᵉ | 1,2 % légendaire, 0,2 % mythique, 11 % épique |
+| Aube | Clé d'aube, jamais achetable | Vedette mythique au 40ᵉ | 2 % mythique, 10 % légendaire, 36 % épique |
+| Armes | Clé de forge | Au 80ᵉ, avec l'équipement | À venir |
 
-**Doublon** : +1 écho jusqu'à couvrir l'Éveil 5, puis fragments. Il garde le meilleur IV de chaque stat et transmet le chromatique. Un doublon n'est donc jamais inutile.
+- La chance monte à partir du 60ᵉ (Personnages) et du 30ᵉ (Aube) ; dès là, la rareté visée est toujours la vedette.
+- ×10 : au moins une épique. L'écran affiche les taux réels du prochain tirage. Le compteur ne se perd jamais.
+- Rythme mesuré : 210 à 240 tirages Personnages au moment du world boss, puis une cinquantaine par semaine.
+
+## Rangs et doublons
+
+Cinq rangs remplacent les étoiles et l'éveil : **Braise, Flamme, Brasier, Fanal, Aube**. Niveau maximum : 20, 30, 40, 50, 60.
+
+| Fusion vers | Doublons | Essences du type | En plus |
+|---|---|---|---|
+| Flamme | 1 | 15 | |
+| Brasier | 1 | 60 | |
+| Fanal | 4 | 220 | |
+| Aube | 7 | 700 | 1 larme d'aube |
+
+- Un doublon se fusionne, ou se **brise** en fragments. Les fragments servent aux niveaux (à partir du 20) et remplacent un doublon manquant, à un prix élevé.
+- Le rang Aube donne un cadre animé, visible sur les cartes, la fiche et en combat.
+- Contenu de fin de jeu : en simulation, aucun légendaire n'atteint Aube en 45 jours.
 
 ## Runes
 
@@ -164,13 +179,13 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 
 | Mode | Ouverture | Coût | Récompense |
 |---|---|---|---|
-| Donjon de Runes (10 étages) | Palier 3 | 10 essais par jour | Runes, poussière |
-| Donjon d'Éveil (10 étages) | Palier 7 | 10 essais par jour | Essence au choix, fragments |
+| Donjon de Runes (10 étages) | Palier 3 | 2 essais par jour, puis 2 à acheter | Runes, poussière |
+| Donjon d'Éveil (10 étages) | Palier 7 | 2 essais par jour, puis 2 à acheter | Essence au choix, fragments |
 | Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
 | Raid (60 s, record) | Palier 20 | 3 essais par jour | Selon les dégâts |
 
-Un étage de donjon gagné se **balaie** : ×1, ×3, ×5 ou ×10, avec arrêt sur rune légendaire, sac plein ou essais épuisés. Une défaite ne coûte pas d'essai, sauf au raid.
+Un étage de donjon gagné se **balaie**, avec arrêt sur rune légendaire, sac plein ou essais épuisés. Une défaite ne coûte pas d'essai, sauf au raid.
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe au jour 6, ou au jour 11 avec une seule connexion par jour. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe vers le jour 9, ou entre le jour 11 et le jour 13 avec une seule connexion par jour. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

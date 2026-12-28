@@ -108,7 +108,7 @@ export function pickNode(node, now = Date.now()) {
   if (node.kind === 'or') r.gold = Math.round(idleRates(best).gold * 0.07 * (1 + S.upgrades.gold * 0.05) * eventMult('gold'));
   if (node.kind === 'poudre') r.dust = 3 + z * 2;
   if (node.kind === 'eclat') r.frags = 1 + z;
-  if (node.kind === 'coffre') r.crystals = 40 + z * 20;
+  if (node.kind === 'coffre') r.cles = 1;
   if (node.kind === 'fleur') {
     const types = S.team.flatMap((id) => byId(id)?.types || []), list = types.length ? types : TYPE_KEYS;
     r.essence = { [list[randInt(0, list.length - 1)]]: Math.round((1 + z) * eventMult('essence')) };

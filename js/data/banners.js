@@ -1,33 +1,32 @@
-// Bannières d'invocation et rotation. Tout est piloté par données.
-import { TYPE_KEYS } from './types.js';
+// Bannières d'invocation, clés et garanties. Tout est piloté par données.
 import { seeded, pick } from '../core/rng.js';
 import { dayIndex } from './events-config.js';
 
-export const PULL_COST = { 1: 100, 10: 900 };
-export const BASE_RATES = { commun: 0.60, rare: 0.25, epique: 0.11, legendaire: 0.035, mythique: 0.005 };
-
-// Pity : « soft » augmente la chance à chaque tirage, « hard » garantit.
-export const PITY = {
-  legendaire: { soft: 40, hard: 60, step: 0.03 },
-  mythique:   { soft: 220, hard: 280, step: 0.008 },
+/** Clé manquante : complétée en cristaux si price existe. La clé d'aube ne s'achète jamais. */
+export const KEYS = {
+  cles:  { label: 'Clé pâle',   price: 90 },
+  armes: { label: 'Clé de forge', price: 90 },
+  aube:  { label: 'Clé d\'aube', price: 0 },
 };
-
+// goal : rareté garantie au tirage « hard ». soft : la chance monte de « step » par tirage, et la vedette est assurée.
+// star : part de vedette quand la rareté visée tombe avant soft.
 export const BANNERS = {
-  standard: { label: 'Standard',         shiny: 0.005, rates: BASE_RATES, desc: 'Toutes les créatures, sans préférence.' },
-  focus:    { label: 'Focus éléments',   shiny: 0.008, rates: BASE_RATES, desc: 'Un tirage sur deux vise les trois types du jour.', focusChance: 0.5 },
-  event:    { label: 'Événement',        shiny: 0.015, rates: BASE_RATES, desc: 'Un légendaire et un mythique mis en avant. Si un tirage les rate, le suivant de même rareté est garanti.', featuredChance: 0.5 },
+  perso: {
+    label: 'Personnages', key: 'cles', shiny: 0.008, goal: 'legendaire', soft: 60, hard: 80, step: 0.05, star: 0.5,
+    rates: { commun: 0.556, rare: 0.32, epique: 0.11, legendaire: 0.012, mythique: 0.002 },
+    desc: 'La vedette de la semaine est garantie au plus tard au 80ᵉ tirage.',
+  },
+  aube: {
+    label: 'Aube', key: 'aube', shiny: 0.02, goal: 'mythique', soft: 30, hard: 40, step: 0.08, star: 0.6,
+    rates: { commun: 0, rare: 0.52, epique: 0.36, legendaire: 0.1, mythique: 0.02 },
+    desc: 'Les personnages les plus puissants. Vedette mythique garantie au plus tard au 40ᵉ tirage.',
+  },
 };
+export const TEN_MIN_RANK = 2;                               // un ×10 contient au moins une épique
 
-/** Trois types mis en avant, renouvelés chaque jour. */
-export function focusTypes(now = Date.now()) {
-  const rng = seeded(dayIndex(now) * 7919 + 13);
-  const bag = [...TYPE_KEYS];
-  return [0, 1, 2].map(() => bag.splice(Math.floor(rng() * bag.length), 1)[0]);
-}
-
-/** Créatures vedettes, renouvelées chaque semaine. pool = catalogue complet. */
-export function featured(pool, now = Date.now()) {
-  const rng = seeded(Math.floor((dayIndex(now) + 3) / 7) * 104729 + 5);
-  const of = (r) => { const l = pool.filter((s) => s.rarity === r); return l.length ? pick(l, rng) : null; };
-  return { legendaire: of('legendaire'), mythique: of('mythique') };
+/** Vedette de chaque bannière, renouvelée chaque lundi. pool = catalogue complet. */
+export function featured(key, pool, now = Date.now()) {
+  const rng = seeded(Math.floor((dayIndex(now) + 3) / 7) * 104729 + key.length * 97 + 5);
+  const l = pool.filter((s) => s.rarity === BANNERS[key].goal);
+  return l.length ? pick(l, rng) : null;
 }

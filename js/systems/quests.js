@@ -5,22 +5,22 @@ import { dayKey, weekKey } from '../data/events-config.js';
 import { grant, ownedList } from './progression.js';
 
 export const DAILY = [
-  { id: 'chest',   type: 'chest',   goal: 2,   label: 'Ouvrir 2 coffres de veille',       reward: { crystals: 40 } },
-  { id: 'battle',  type: 'battle',  goal: 5,   label: 'Gagner 5 combats',                 reward: { crystals: 40 } },
-  { id: 'pick',    type: 'pick',    goal: 12,  label: 'Ramasser 12 ressources dans le monde', reward: { crystals: 40 } },
+  { id: 'chest',   type: 'chest',   goal: 2,   label: 'Ouvrir 2 coffres de veille',       reward: { crystals: 30 } },
+  { id: 'battle',  type: 'battle',  goal: 5,   label: 'Gagner 5 combats',                 reward: { crystals: 30 } },
+  { id: 'pick',    type: 'pick',    goal: 12,  label: 'Ramasser 12 ressources dans le monde', reward: { crystals: 30 } },
   { id: 'skill',   type: 'skill',   goal: 5,   label: 'Lancer 5 ultimes à la main',       reward: { crystals: 20 } },
   { id: 'levelUp', type: 'levelUp', goal: 5,   label: 'Entraîner des créatures 5 fois',   reward: { frags: 8 } },
   { id: 'pull',    type: 'pull',    goal: 1,   label: 'Faire une invocation',             reward: { dust: 60 } },
-  { id: 'dungeon', type: 'dungeon', goal: 5,   label: 'Terminer 5 donjons',               reward: { crystals: 50 } },
+  { id: 'dungeon', type: 'dungeon', goal: 2,   label: 'Terminer 2 donjons',               reward: { crystals: 30 } },
 ];
-export const DAILY_BONUS = { need: 4, reward: { crystals: 100 } };
+export const DAILY_BONUS = { need: 4, reward: { cles: 1 } };
 
 export const WEEKLY = [
-  { id: 'battle',  type: 'battle',  goal: 40,   label: 'Gagner 40 combats',           reward: { crystals: 200 } },
-  { id: 'dungeon', type: 'dungeon', goal: 60,   label: 'Terminer 60 donjons',         reward: { crystals: 200 } },
+  { id: 'battle',  type: 'battle',  goal: 40,   label: 'Gagner 40 combats',           reward: { cles: 3 } },
+  { id: 'dungeon', type: 'dungeon', goal: 14,   label: 'Terminer 14 donjons',         reward: { cles: 3 } },
   { id: 'runeUp',  type: 'runeUp',  goal: 30,   label: 'Réussir 30 améliorations de rune', reward: { dust: 500 } },
   { id: 'pull',    type: 'pull',    goal: 20,   label: 'Faire 20 invocations',        reward: { frags: 60 } },
-  { id: 'raid',    type: 'raid',    goal: 6,    label: 'Affronter 6 fois le raid',    reward: { crystals: 150 } },
+  { id: 'raid',    type: 'raid',    goal: 6,    label: 'Affronter 6 fois le raid',    reward: { aube: 1 } },
 ];
 
 // Succès à paliers. value() lit une valeur à vie.
@@ -31,10 +31,10 @@ export const ACHIEVEMENTS = [
   { id: 'pulls',   label: 'Invocations',               tiers: [10, 50, 150, 400, 1000], value: () => S.stats.pull || 0 },
   { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
   { id: 'runes',   label: 'Runes à +15',               tiers: [1, 6, 18, 36], value: () => Object.values(S.runes).filter((r) => r.lvl >= 15).length },
-  { id: 'six',     label: 'Créatures à 6 étoiles',     tiers: [1, 3, 6, 12], value: () => ownedList().filter((m) => m.stars >= 6).length },
+  { id: 'aube',    label: 'Créatures au rang Aube',     tiers: [1, 3, 5, 10], value: () => ownedList().filter((m) => m.rank >= 5).length },
   { id: 'tower',   label: 'Meilleur palier de tour',   tiers: [10, 25, 50, 75, 100], value: () => S.tower.best },
 ];
-export const achReward = (tierIndex) => ({ crystals: 50 + tierIndex * 25 });
+export const achReward = (tierIndex) => ({ crystals: 30 + tierIndex * 15 });
 
 /** Nouveau jour / nouvelle semaine : remet les compteurs à zéro. */
 export function rollQuests(now = Date.now()) {

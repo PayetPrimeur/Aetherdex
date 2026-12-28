@@ -18,7 +18,7 @@ import { ZONES } from '../data/world-config.js';
 import { CLASS_XP, classCap } from '../data/hero-config.js';
 import { beaten, guardian } from './story.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
-import { classXp, teamStats, playerXp, grant, track } from './progression.js';
+import { classXp, teamStats, playerXp, grant, pay, track } from './progression.js';
 import { createRune, bagFull } from './runes.js';
 import * as B from './battle.js';
 
@@ -95,10 +95,18 @@ export function rollSeasons(now = Date.now()) {
   const m = monthKey(now), d = dayKey(now);
   if (S.tower.season !== m) { S.tower.season = m; S.tower.floor = 1; changed('dungeons'); }
   if (S.raid.day !== d) { S.raid.day = d; S.raid.tries = 0; changed('dungeons'); }
-  if (S.tries.day !== d) { S.tries = { day: d, runes: 0, eveil: 0 }; changed('dungeons'); }
+  if (S.tries.day !== d) { S.tries = { day: d, runes: 0, eveil: 0, runesPlus: 0, eveilPlus: 0 }; changed('dungeons'); }
 }
 /** Essais restants aujourd'hui, ou Infinity si le mode n'a pas de limite. */
-export const triesLeft = (key = 'raid') => (key === 'raid' ? D.DUNGEONS.raid.tries - S.raid.tries : D.DUNGEONS[key].tries ? D.DUNGEONS[key].tries - (S.tries[key] || 0) : Infinity);
+export const triesLeft = (key = 'raid') => (key === 'raid' ? D.DUNGEONS.raid.tries - S.raid.tries : D.DUNGEONS[key].tries ? D.DUNGEONS[key].tries + (S.tries[key + 'Plus'] || 0) - (S.tries[key] || 0) : Infinity);
+/** Prix d'un essai de plus, ou null : seulement quand il n'en reste plus, deux fois par jour. */
+export const extraPrice = (key) => (!D.DUNGEONS[key].sweep || !isUnlocked(key) || triesLeft(key) > 0 ? null : D.EXTRA_TRIES[S.tries[key + 'Plus']] ?? null);
+export function buyTry(key) {
+  const p = extraPrice(key);
+  if (p == null || !pay({ crystals: p })) return false;
+  S.tries[key + 'Plus']++; changed('dungeons'); emit('key');
+  return true;
+}
 
 /** Pourquoi un combat est impossible, ou null. */
 export function blocker(key, floor, type = null) {
@@ -156,7 +164,7 @@ export function leaveBattle() { C.battle = null; C.ctx = null; }
 function finish() {
   const b = C.battle, x = C.ctx;
   const win = b.over === 'win' || x.key === 'raid';
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [] };
+  const loot = { gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, essence: {}, runes: [] };
   if (x.key === 'exped') {
     const out = Exp.afterFight(b.units.filter((u) => u.side === B.ALLY), win);
     x.done = out.done;
@@ -200,7 +208,7 @@ function winCampaign(stage, loot) {
   const t = teamStats(), boss = F.isBossStage(stage);
   take(loot, {
     gold: F.winGold(stage) * (boss ? 3 : 1) * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'),
-    crystals: F.firstClearCrystals(stage), dust: boss ? 20 + stage : 4,
+    crystals: F.firstClearCrystals(stage), cles: MINIBOSS[stage] ? 3 : boss ? 1 : 0, aube: MINIBOSS[stage] ? 1 : 0, dust: boss ? 20 + stage : 4,
   });
   if (boss) {
     const rune = createRune({ grades: [1, Math.min(5, 1 + Math.floor(stage / 20))], rarity: { rare: 50, epique: 35, legendaire: 13, mythique: 2 } });
@@ -229,12 +237,12 @@ function rewards(key, floor, type, loot, score = 0) {
       const rune = createRune({ grades: D.runeGrades(floor), rarity: D.runeRarity(floor) });
       if (rune) loot.runes.push(rune);
     }
-    take(loot, { dust: Math.round((10 + floor * 10) * bonus), crystals: chance(0.6) ? 5 : 0 });
+    take(loot, { dust: Math.round((50 + floor * 45) * bonus), cles: chance(0.3) ? 1 : 0 });
   }
   if (key === 'eveil') {
     take(loot, {
       essence: { [type]: Math.round(D.essenceGain(floor) * (0.85 + rand() * 0.3) * bonus * eventMult('essence')) },
-      frags: chance(0.7 + floor * 0.03) ? randInt(1, 1 + Math.ceil(floor / 2)) : 0,
+      frags: randInt(4, 6 + floor * 2), cles: chance(0.3) ? 1 : 0,
     });
   }
   if (key === 'tour') {
@@ -245,7 +253,7 @@ function rewards(key, floor, type, loot, score = 0) {
   }
   if (floor === S.dungeons[key]) {
     S.dungeons[key]++;
-    take(loot, { crystals: 30 });
+    take(loot, { cles: 1 });
     if (floor < d.floors) emit('toast', { text: `${d.label} : étage ${floor + 1} débloqué, étage ${floor} balayable`, rarity: 'epique' });
   }
 }
@@ -253,7 +261,7 @@ function rewards(key, floor, type, loot, score = 0) {
 /** Balayage : rejoue instantanément un étage déjà gagné. S'arrête selon les mêmes conditions qu'une série. */
 export function sweep(key, floor, runs, { type = null, stopRare = false } = {}) {
   if (!isCleared(key, floor)) return null;
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [] };
+  const loot = { gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, essence: {}, runes: [] };
   let done = 0, reason = 'Série terminée';
   while (done < runs) {
     const why = blocker(key, floor);

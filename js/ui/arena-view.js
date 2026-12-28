@@ -8,7 +8,7 @@ import { SETS } from '../data/runes-config.js';
 import * as I from '../systems/idle.js';
 import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, icon, openDialog, refreshNeeds } from './dom.js';
+import { $, action, esc, icon, openDialog, refreshNeeds, resLabel } from './dom.js';
 import { classChip } from './hero-view.js';
 import { toast } from './toasts.js';
 
@@ -62,7 +62,7 @@ export function lootHtml(l) {
   const line = (k, label, n) => (n >= 1 ? `<li>${icon[k]}<b>+${F.fmt(n)}</b><small>${label}</small></li>` : '');
   const ess = Object.entries(l.essence || {}).map(([t, n]) => `<li><span class="sw" style="background:${TYPES[t].color}"></span><b>+${n}</b><small>${TYPES[t].label}</small></li>`).join('');
   const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.grade - a.grade);
-  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${ess}</ul>
+  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${['cles', 'armes', 'aube', 'larmes'].map((k) => line(k, resLabel(k, l[k] || 0), l[k] || 0)).join('')}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${ess}</ul>
     ${runes.length ? `<div class="gems">${runes.slice(0, 12).map((r) => `<button class="gem-btn" data-rar="${r.rarity}" data-act="rune" data-id="${esc(r.uid)}" ${S.runes[r.uid] ? '' : 'disabled'} aria-label="Rune ${SETS[r.set].label}, ${RARITY[r.rarity].label}"><span class="gem">${r.slot}</span><small>${SETS[r.set].label}</small></button>`).join('')}${runes.length > 12 ? `<small>et ${runes.length - 12} autres</small>` : ''}</div>` : ''}`;
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }

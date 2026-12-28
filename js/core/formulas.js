@@ -4,21 +4,22 @@ import { TYPES, RARITY, NATURES, STATS, COMBOS } from '../data/types.js';
 import { SETS, mainValue } from '../data/runes-config.js';
 
 /* ---------- Créatures ---------- */
-export const MAX_STARS = 6;
-export const MAX_AWAKEN = 5;
-export const STAR_MULT = [0, 1, 1.35, 1.85, 2.6, 3.7, 5.3];
+/** Rang : il monte en fusionnant des doublons. Il remplace étoiles et éveil. */
+export const RANKS = [null, 'Braise', 'Flamme', 'Brasier', 'Fanal', 'Aube'];
+export const MAX_RANK = 5;
+export const RANK_MULT = [0, 1, 1.4, 2, 2.9, 4.2];
 export const SHINY_MULT = 2;                                   // +100 %
-export const levelCap = (stars) => stars * 10;                 // 1★ → 10 … 6★ → 60
+export const levelCap = (rank) => 10 + rank * 10;              // 20, 30, 40, 50, 60
 export const levelMult = (lvl) => 1.05 ** (lvl - 1);
-export const awakenMult = (awk) => 1 + 0.2 * awk;
-export const levelCost = (lvl, rarity) => Math.round(30 * 1.2 ** (lvl - 1) * RARITY[rarity].cost);
-export const starCost = (stars) => ({
-  gold: Math.round(400 * 9 ** (stars - 1)),
-  frags: [0, 15, 50, 180, 600, 1800][stars],
+export const FRAG_FROM = 20;                                   // à partir de ce niveau, il faut aussi des fragments
+export const levelCost = (lvl, rarity) => ({
+  gold: Math.round(30 * 1.2 ** (lvl - 1) * RARITY[rarity].cost),
+  ...(lvl >= FRAG_FROM ? { frags: Math.ceil((lvl - FRAG_FROM + 2) / 2) } : {}),
 });
-export const awakenCost = (awk) => ({ echo: 1, essence: [15, 35, 80, 160, 300][awk] });
-/** Un écho manquant peut être remplacé par des fragments. */
-export const echoPrice = (rarity) => RARITY[rarity].frags * 3;
+/** Fusion vers le rang suivant : exemplaires identiques, essences du premier type, et une larme d'aube pour le dernier. */
+export const fuseCost = (rank) => ({ copies: [0, 1, 1, 4, 7][rank], essence: [0, 15, 60, 220, 700][rank], larmes: rank === 4 ? 1 : 0 });
+/** Un exemplaire manquant se remplace par des fragments : cher, mais personne n'est jamais bloqué. */
+export const copyPrice = (rarity) => ({ commun: 25, rare: 80, epique: 260, legendaire: 800, mythique: 2200 })[rarity];
 
 /* ---------- Runes équipées → bonus ---------- */
 export function runeBonus(runes) {
@@ -40,11 +41,11 @@ export function runeBonus(runes) {
 
 /**
  * Calcule les stats finales d'une créature.
-  * Stats = (base + IV + plats) × niveau × étoiles × éveil × chromatique × runes
+  * Stats = (base + IV + plats) × niveau × rareté × rang × chromatique × runes
  */
 export function computeMon(mon, sp, runes = [], lvl = mon.lvl) {
   const b = runeBonus(runes);
-  const mult = levelMult(lvl) * STAR_MULT[mon.stars] * awakenMult(mon.awk) * (mon.shiny ? SHINY_MULT : 1);
+  const mult = levelMult(lvl) * RARITY[sp.rarity].power * RANK_MULT[mon.rank] * (mon.shiny ? SHINY_MULT : 1);
   const nat = NATURES[mon.nat] || {};
   const flat = { hp: b.hpF, atk: b.atkF, spa: b.atkF, def: b.defF, spd: b.defF, spe: 0 };
   const pct = { hp: b.hpP, atk: b.atkP, spa: b.atkP, def: b.defP, spd: b.defP, spe: b.speP };
@@ -127,14 +128,15 @@ export function synergies(membersTypes) {
   return out;
 }
 
-/** Passif d'Éveil 1 : aura pour les alliés de même type (doublée à l'Éveil 5). */
-export const passiveAura = (awk) => (awk >= 5 ? 0.16 : awk >= 1 ? 0.08 : 0);
-export const skillPower = (awk) => (awk >= 3 ? 1.5 : 1) * (1 + 0.05 * awk);
+/** Effets de rang en combat : aura pour les alliés de même type, puis compétences plus fortes. */
+export const passiveAura = (rank) => (rank >= 5 ? 0.16 : rank >= 2 ? 0.08 : 0);
+export const skillPower = (rank) => [0, 1, 1.08, 1.4, 1.55, 1.85][rank];
+export const RANK_PERK = [null, null, '+8 % d\'attaque aux alliés de même type', 'compétences +40 %', 'compétences +55 %', 'compétences +85 %, aura doublée'];
 
 /* ---------- Résonance ---------- */
 /** Les cinq plus hauts niveaux tirent les autres : une créature neuve est jouable tout de suite. */
 export const resonance = (levels) => (levels.length < TEAM_SIZE ? 1 : [...levels].sort((a, b) => b - a)[TEAM_SIZE - 1]);
-export const effectiveLevel = (mon, res) => Math.max(mon.lvl, Math.min(res, levelCap(mon.stars)));
+export const effectiveLevel = (mon, res) => Math.max(mon.lvl, Math.min(res, levelCap(mon.rank)));
 
 /* ---------- Campagne ---------- */
 export const BOSS_EVERY = 5;
@@ -147,14 +149,14 @@ export const foeMult = (stage) => 0.9 * 1.068 ** (stage - 1) * ease(stage);
 export const foeStart = (stage) => { const k = 1 - ramp(stage, 1, 14); return { hp: 1 + 1.2 * k, atk: 1 - 0.4 * k }; };
 /** Les boss prennent leur pleine mesure au palier 25. */
 export const bossMult = (stage) => { const k = ramp(stage, 5, 25); return { hp: 2.2 + 1.8 * k, atk: 1.1 + 0.15 * k }; };
-export const firstClearCrystals = (stage) => (isBossStage(stage) ? 80 : 15);
+export const firstClearCrystals = (stage) => (isBossStage(stage) ? 40 : 8);
 
 /* ---------- Coffre de veille ---------- */
 // Rendement horaire selon le dernier palier franchi.
 export const idleRates = (stage) => ({
   gold: 450 * 1.065 ** (stage - 1),
   dust: 5 + stage * 0.6,
-  crystals: 3 + stage * 0.05,
+  crystals: 1.2 + stage * 0.008,
   essence: 1.5 + stage * 0.12,
   runes: 0.35,
 });

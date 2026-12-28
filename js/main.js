@@ -58,8 +58,8 @@ const leavePanel = () => { history.replaceState(null, '', location.pathname + lo
 
 function drawTop() {
   const r = S.res;
-  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['dust', fmt(r.dust)], ['frags', fmt(r.frags)]]
-    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', dust: 'Poussière', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
+  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['cles', fmt(r.cles)], ['frags', fmt(r.frags)]]
+    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', cles: 'Clés pâles', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
   if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
 }
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */

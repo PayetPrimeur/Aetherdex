@@ -157,3 +157,35 @@ dialog::backdrop { background: #071115cc; }
   display: grid; gap: 6px; justify-items: center; pointer-events: none; }
 .toast { background: #0b181df2; border-radius: var(--r-m); padding: 8px 14px 8px 12px; font-size: 14.5px; font-weight: 550; box-shadow: inset 0 0 0 1.5px var(--rar, var(--line)); max-width: 440px; }
 @media (min-width: 1000px) { #toasts { inset: auto 330px 20px auto; justify-items: end; } }
+
+/* Rang et doublons */
+.rank { display: inline-flex; gap: 2px; vertical-align: -2px; }
+.rank svg { width: 10px; height: 14px; fill: #0b1a21; stroke: #5d747c; stroke-width: 1; }
+.rank .on { fill: #ffb347; stroke: #ffdf94; }
+.rank-line { display: flex; gap: 9px; align-items: center; justify-content: center; }
+.rank-line .rank svg { width: 15px; height: 20px; }
+.rank-line b { font: 600 17px/1 var(--display); }
+.card .rank { justify-content: center; display: flex; }
+.dup { position: absolute; right: 6px; top: 5px; padding: 1px 6px; border-radius: 9px; background: #0c1820d9; color: #ffc7b3; font: 400 13px/1.35 var(--mono); }
+.purse { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.purse span { display: inline-flex; align-items: center; gap: 5px; } .purse svg, .pulls svg { width: 18px; height: 18px; }
+.pulls .btn span { display: inline-flex; align-items: center; gap: 4px; }
+.pulls .btn span svg + svg { margin-left: 6px; }
+.tag.star { left: auto; right: 6px; background: var(--gilt); color: #2a1c05; }
+.cast.solo img:nth-child(2) { z-index: 1; transform: scale(1.35); transform-origin: 50% 100%; }
+.cast.solo img:not(:nth-child(2)) { opacity: .5; }
+
+/* Rang Aube : un liseré de lumière qui tourne, réservé aux créatures au maximum */
+@property --dawn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.card.dawn, .mon-hero.dawn, .bench .dawn { border: 2.5px solid transparent !important; outline: 0; background: linear-gradient(#2b2440, #17343d) padding-box, conic-gradient(from var(--dawn), #ffd257, #ff9fc0, #b9a5ff, #8fe6e0, #fff3c4, #ffd257) border-box !important; box-shadow: 0 0 16px #ffc76b59; animation: dawn 6s linear infinite; }
+.card.dawn .rank .on, .mon-hero.dawn .rank .on { fill: #ffd9f0; stroke: #ffd257; }
+.card.dawn b, .mon-hero.dawn h1 { background: linear-gradient(100deg, #ffe7a8, #ffc2d8, #d8ccff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mon-hero.dawn { border-radius: var(--r-l); padding-bottom: 14px; }
+.unit.dawn img { filter: drop-shadow(0 0 5px #ffd257) drop-shadow(0 0 13px #ff9fc0a0); }
+@keyframes dawn { to { --dawn: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .dawn { animation: none !important; } }
+.poster .cap { position: relative; z-index: 2; }
+.poster { min-height: 330px; }
+.poster .cast.solo { padding-bottom: 46px; }
+.poster .cast.solo img:nth-child(2) { transform: none; }
+.btn.main span svg { filter: drop-shadow(0 0 1px #24333b) drop-shadow(0 0 1px #24333b); }

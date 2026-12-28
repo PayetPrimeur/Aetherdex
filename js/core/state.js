@@ -4,14 +4,16 @@ import { emit } from './events.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
 import { ZONES } from '../data/world-config.js';
+import { byId } from '../data/catalog-provider.js';
 import { mirror } from '../platform/platform.js';
+import { BANNERS } from '../data/banners.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
-import { MAX_STARS, MAX_AWAKEN, levelCap, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
+import { MAX_RANK, levelCap, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 function fresh() {
   const now = Date.now();
@@ -19,7 +21,7 @@ function fresh() {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
     hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
-    res: { gold: 0, crystals: 900, dust: 60, frags: 10, essence: {} },
+    res: { gold: 0, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, essence: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
     runes: {},                      // { [uid]: {...} }
     team: emptyTeam(),              // 0-1 devant, 2-4 derrière
@@ -29,11 +31,11 @@ function fresh() {
     campaign: { best: 1 },             // prochain palier à battre
     idle: { at: now, day: '', quick: 0 },                  // coffre de veille
     upgrades: { train: 0, guard: 0, gold: 0, beacon: 0 },
-    pity: { standard: {}, focus: {}, event: {} },          // { sinceLegendaire, sinceMythique, owedLegendaire, owedMythique }
+    pity: { perso: 0, aube: 0 },                           // tirages depuis la dernière garantie, par bannière
     dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
-    tries: { day: '', runes: 0, eveil: 0 },                // essais de donjon utilisés aujourd'hui
+    tries: { day: '', runes: 0, eveil: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
     exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
     world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
@@ -94,7 +96,7 @@ export function hydrate(raw) {
   const nats = (v, max) => [...new Set((Array.isArray(v) ? v : []).filter((k) => Number.isInteger(k) && k >= 0 && k <= max))];
   s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0) };
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
-  s.res = like({ ...base.res, essence: 0 }, r.res);
+  s.res = like({ ...base.res, essence: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
   s.res.essence = {};
   for (const t of TYPE_KEYS) { const n = int(obj(r.res.essence)[t], 0); if (n) s.res.essence[t] = n; }
 
@@ -109,9 +111,9 @@ export function hydrate(raw) {
   }
   for (const [key, m] of Object.entries(obj(r.mons))) {
     const id = int(key, 0); if (!id) continue;
-    const stars = int(m?.stars, 1, 1, MAX_STARS);
+    const old = r.v < 4 ? fromStars(m, id) : null, rank = old ? old.rank : int(m?.rank, 1, 1, MAX_RANK);
     const mon = {
-      id, stars, lvl: int(m.lvl, 1, 1, levelCap(stars)), awk: int(m.awk, 0, 0, MAX_AWAKEN), echo: int(m.echo, 0),
+      id, rank, lvl: int(m.lvl, 1, 1, levelCap(rank)), copies: old ? old.copies : int(m.copies, 0),
       shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: [null, null, null, null, null, null],
     };
     for (const k of STATS) mon.iv[k] = int(obj(m.iv)[k], 0, 0, 20);
@@ -132,10 +134,9 @@ export function hydrate(raw) {
   s.campaign.best = int(s.campaign.best, 1, 1, 4000);
   s.idle = like(base.idle, r.idle); s.idle.at = Math.min(now, r.idle ? s.idle.at : s.lastSeen);
   s.upgrades = like(base.upgrades, r.upgrades);
-  for (const b of Object.keys(s.pity)) {
-    const p = obj(obj(r.pity)[b]);
-    s.pity[b] = { sinceLegendaire: int(p.sinceLegendaire, 0), sinceMythique: int(p.sinceMythique, 0), owedLegendaire: !!p.owedLegendaire, owedMythique: !!p.owedMythique };
-  }
+  // Avant la version 4 : la garantie légendaire la plus avancée est reprise, plafonnée juste avant le tirage garanti.
+  if (r.v < 4) s.pity.perso = Math.min(BANNERS.perso.hard - 1, Math.max(0, ...['standard', 'focus', 'event'].map((k) => int(obj(obj(r.pity)[k]).sinceLegendaire, 0))));
+  else for (const k of Object.keys(s.pity)) s.pity[k] = int(obj(r.pity)[k], 0, 0, BANNERS[k].hard - 1);
   s.dungeons = like(base.dungeons, r.dungeons);
   s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid); s.tries = like(base.tries, r.tries);
   const zr = obj(r.zones), known = (v, list) => list.filter((k) => Array.isArray(v) && v.includes(k));
@@ -157,6 +158,15 @@ export function hydrate(raw) {
   return s;
 }
 
+/** Versions 1 à 3 : étoiles et éveil deviennent un rang. Le niveau atteint reste possible, les échos deviennent des exemplaires. */
+function fromStars(m, id) {
+  const awk = int(m?.awk, 0, 0, 5), lvl = int(m?.lvl, 1, 1, 60), start = [1, 2, 3, 4, 5], stars = int(m?.stars, 1, 1, 6);
+  const base = start[Math.max(0, RARITIES.indexOf(byId(id)?.rarity))];
+  let rank = Math.min(MAX_RANK, 1 + Math.max(0, stars - base) + Math.floor(awk / 2));
+  while (rank < MAX_RANK && lvl > levelCap(rank)) rank++;
+  return { rank, copies: int(m?.echo, 0) + awk % 2 };
+}
+
 /** Expédition en cours : reprise si elle est cohérente, sinon abandonnée sans rien coûter. */
 function expedRun(x, s) {
   if (!x || !Object.hasOwn(EXTRAS, x.zone) || !Array.isArray(x.home)) return null;
@@ -170,7 +180,7 @@ function expedRun(x, s) {
 /** Versions 1 et 2 (3 devant, 3 derrière) → 5 créatures (2 devant, 3 derrière). La moins avancée des six retourne dans la collection. */
 function fromSix(t, mons) {
   const old = [0, 1, 2, 3, 4, 5].map((i) => ({ id: int(t?.[i], 0), i })).filter((x) => mons[x.id]);
-  const worth = (x) => mons[x.id].stars * 100 + mons[x.id].lvl;
+  const worth = (x) => mons[x.id].rank * 100 + mons[x.id].lvl;
   if (old.length > TEAM_SIZE) old.splice(old.indexOf(old.reduce((a, b) => (worth(b) < worth(a) ? b : a))), 1);
   const team = emptyTeam(), left = [];
   for (const x of old) {

@@ -15,6 +15,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
 - Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 créatures (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les créatures viennent des Sphères.
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
+- Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - Pas de travail visuel poussé sans demande.

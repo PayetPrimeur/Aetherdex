@@ -75,7 +75,7 @@ const openDialogKeep = () => { const d = $('#dialog'), t = d.scrollTop; openDial
 action('runeLock', () => R.toggleLock(current));
 action('runeOff', () => R.unequip(current));
 action('runeSell', () => { const g = R.recycle([current]); closeDialog(); toast(`+${g.dust} poussière`); });
-action('runeTo', () => openDialog(() => `<h2>Équiper sur</h2><div class="grid">${ownedList().sort((a, b) => S.team.includes(b.id) - S.team.includes(a.id) || b.stars - a.stars || b.lvl - a.lvl).slice(0, 60).map((m) => monCard(m, { act: 'runeOn', tag: S.team.includes(m.id) ? 'Équipe' : '' })).join('')}</div>`));
+action('runeTo', () => openDialog(() => `<h2>Équiper sur</h2><div class="grid">${ownedList().sort((a, b) => S.team.includes(b.id) - S.team.includes(a.id) || b.rank - a.rank || b.lvl - a.lvl).slice(0, 60).map((m) => monCard(m, { act: 'runeOn', tag: S.team.includes(m.id) ? 'Équipe' : '' })).join('')}</div>`));
 action('runeOn', ({ id }) => { R.equip(current, Number(id)); sfx.ok(); openDialog(sheet); });
 
 /* Choix d'une rune pour un emplacement, depuis la fiche d'une créature */
