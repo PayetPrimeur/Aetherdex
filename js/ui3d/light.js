@@ -12,9 +12,10 @@ export const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r =
 
 /* ---------- Lumière de peintre : trois tons posés au pinceau, bords irréguliers, aucun reflet ---------- */
 { const k = 'lights_physical_pars_fragment', src = T.ShaderChunk[k], a = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'; if (!src.includes(a)) throw new Error('lumière'); T.ShaderChunk[k] = `
-  float ph(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
-  float pn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(ph(i),ph(i+vec3(1.,0.,0.)),f.x),mix(ph(i+vec3(0.,1.,0.)),ph(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(ph(i+vec3(0.,0.,1.)),ph(i+vec3(1.,0.,1.)),f.x),mix(ph(i+vec3(0.,1.,1.)),ph(i+vec3(1.,1.,1.)),f.x),f.y),f.z); }
-` + src.replace(a, `float raw = dot( geometryNormal, directLight.direction ); vec3 pw = (geometryPosition - viewMatrix[3].xyz) * mat3(viewMatrix); float br = pn(pw*vec3(7.,3.,7.))*.6 + pn(pw*vec3(23.,9.,23.))*.4 - .5; 
+  /* Touches de pinceau : deux ondes brisées, calculées une fois par point et partagées par toutes les lumières */
+  float brush = 9.;
+  float touche(vec3 p) { if (brush > 8.) brush = .3*sin(p.x*7.1 + p.y*3.3 + 2.1*sin(p.z*5.3 + p.y*2.9)) + .2*sin(p.z*17. - p.y*8.7 + 1.7*sin(p.x*13.1)); return brush; }
+` + src.replace(a, `float raw = dot( geometryNormal, directLight.direction ); vec3 pw = (geometryPosition - viewMatrix[3].xyz) * mat3(viewMatrix); float br = touche(pw); 
 #ifdef NET
 	float dotNL = .6*smoothstep(-.02,.2,raw + br*.1) + .3*smoothstep(.45,.75,raw + br*.16);
 #else

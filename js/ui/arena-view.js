@@ -71,7 +71,7 @@ export function lootHtml(l) {
 }
 /** Écran de butin : un coffre qui s'ouvre dans la lumière. */
 export function spoils(title, l, extra = '', scene = null) {
-  openDialog(() => `<div class="scene spoils"><span class="rays"></span><div class="plate"><h1>${esc(title)}</h1></div><div class="open">${drawing('ouvert')}</div><div class="haul">${lootHtml(l)}${extra}</div><button class="btn main big" data-act="close">Prendre</button></div>`, scene);
+  openDialog(() => `<div class="scene spoils"><span class="rays"></span><div class="plate"><h1>${esc(title)}</h1></div><div class="open">${artUrl('rendus/tresor') ? `<img class="trove" src="${artUrl('rendus/tresor')}" alt="">` : drawing('ouvert')}</div><div class="haul">${lootHtml(l)}${extra}</div><button class="btn main big" data-act="close">Prendre</button></div>`, scene);
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }
 function drawLog() { if ($('#log')) $('#log').innerHTML = log.join('') || '<li><small>Rien encore.</small></li>'; }

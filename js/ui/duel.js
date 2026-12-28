@@ -18,7 +18,7 @@ let A = null;                                            // combat affiché : { 
 let g = null, dpr = 1, solid3d = false;
 
 /* ---------- Lieu du combat ---------- */
-const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'], prologue: ['gardien', '104,112,235'] };
+const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'], vague: ['mark-seuil', '150,120,255'], prologue: ['gardien', '104,112,235'] };
 function where(key, floor, type) {
   if (key === 'campaign') return World.stagePos(floor);
   if (key === 'detour') return World.slot(`det-${type}`);
@@ -57,6 +57,7 @@ const at = (uid) => A?.units.get(uid);
 /** Vrai tant qu'on place l'équipe : la caméra remonte le terrain au-dessus des portraits. */
 let placing = false; export const setPlacing = (on) => { placing = on; };
 /** Tutoriel : fait entrer ou sortir un combattant du terrain. */
+export const reslot = (uid, slot) => { const n = at(uid); if (n) { n.u.slot = slot; n.home = spot(n.u); } };
 export const show = (uid, on) => { const n = at(uid); if (n) { n.gone = !on; n.in = 0; } };
 export const screenOf = (uid, h = 0) => { const n = at(uid); return n && C.project(n.home.x, n.home.y, h); };
 /** Place occupée à l'écran par un combattant : pieds en (x, y). */
@@ -214,7 +215,7 @@ function pose(n) {
   }
   if (n.kb > 0) { const k = n.kb; o.x += n.kx * Math.sin(k * 3.14); o.y += n.ky * Math.sin(k * 3.14); o.rot -= 0.22 * k * (n.u.boss ? 0.4 : 1); o.sx *= 1 + 0.13 * k; o.sy *= 1 - 0.13 * k; }
   if (n.dead) { const k = Math.min(1, n.dead / 0.7); o.x += n.kx * 2.4 * ease.out(k); o.y += n.ky * 2.4 * ease.out(k); o.lift = Math.sin(Math.min(1, k * 1.4) * 3.14) * 34; o.rot = -1.5 * ease.out(k); o.a = 1 - ease.in(k); }
-  if (n.joy) { const k = (n.joy * 1.9 + n.phase * 0.2) % 1; o.lift = Math.max(0, Math.sin(k * 3.14 * 1.3)) * 34; o.arm = -1.9 + Math.sin(n.joy * 9) * 0.3; o.sy += k > 0.8 ? -0.07 : 0.03; }
+  if (n.joy && !solid3d) { const k = (n.joy * 1.9 + n.phase * 0.2) % 1; o.lift = Math.max(0, Math.sin(k * 3.14 * 1.3)) * 34; o.arm = -1.9 + Math.sin(n.joy * 9) * 0.3; o.sy += k > 0.8 ? -0.07 : 0.03; }
   return o;
 }
 function paint(n) {
@@ -247,11 +248,13 @@ export function update(real) {
   // Caméra : plan large sur les deux équipes, et gros plan sur celui qui déchaîne son ultime
   if (A.look && (A.look.t -= dt) <= 0) A.look = null;
   A.dim += ((ulti ? 1 : 0) - A.dim) * Math.min(1, real * 9);
-  const L = !calm.matches && A.look?.n, foot = A.live && !placing ? 0 : (document.querySelector('.prep-foot')?.offsetHeight || 230), fit = wide ? Math.min(cam.w / 600, (cam.h - foot * 0.6) / 430) : Math.min(cam.w / 370, (cam.h - (foot ? foot + 90 : 110)) / (foot ? 505 : 490)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 8 : -14) + (foot ? (foot - (wide ? 90 : 40)) / 2 / (cam.zoom * 0.78) : 0) };
+  const L = !calm.matches && A.look?.n, foot = A.live && !placing ? 0 : (document.querySelector('.prep-foot')?.offsetHeight || 230), fit = wide ? Math.min(cam.w / 600, (cam.h - foot * 0.6) / 430) : Math.min(cam.w / 420, (cam.h - (foot ? foot + 90 : 110)) / (foot ? 505 : 490)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.5 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : A.won ? party() : { x: A.x, y: A.y + (wide ? 8 : -14) + (foot ? (foot - (wide ? 90 : 40)) / 2 / (cam.zoom * 0.78) : 0) };
   A.zoom += (want - A.zoom) * k; C.lean(A.zoom);
   const jump = Math.hypot(aim.x - cam.x, aim.y - cam.y) > 1500, z = jump ? 1 : k; cam.x += (aim.x - cam.x) * z; cam.y += (aim.y - cam.y) * z;
   A.shake *= Math.exp(-real * 9);
 }
+/** Milieu de l'équipe gagnante : la caméra vient danser avec elle. */
+const party = () => { const l = [...A.units.values()].filter((n) => n.joy); return l.length ? { x: l.reduce((s, n) => s + n.home.x, 0) / l.length, y: l.reduce((s, n) => s + n.home.y, 0) / l.length - 30 } : { x: A.x, y: A.y }; };
 /** Décalage de l'écran pendant une secousse, en pixels. */
 export const quake = () => (A && A.shake > 0.3 ? [rnd(-1, 1) * A.shake, rnd(-1, 1) * A.shake] : [0, 0]);
 /** Terrain dégagé pour le combat. */
@@ -260,14 +263,16 @@ export const center = () => A;
 /** Sorts à montrer en volume, vidés à chaque image par world-view.js. */
 const spells = []; export const takeSpells = () => spells.splice(0); const spell = (o) => { if (spells.length < 24) spells.push(o); };
 export const elements = () => [...new Set([...A.units.values()].map((n) => n.el))];
+/** Danse de victoire : tous se balancent ensemble, et chacun fait un tour sur lui-même à son moment. */
+const dance = (n) => { const k = (n.joy * 0.34 + 1 - n.u.slot * 0.13) % 1, q = k < 0.24 ? k / 0.24 : 0; return Math.sin(n.joy * 2.7) * 0.42 + q * q * (3 - 2 * q) * 6.2832; };
 /** Les combattants pour le décor 3D : place, regard, geste en cours. */
 export function cast() {
   const v = speed() * 1, mid = (side) => { const l = [...A.units.values()].filter((n) => n.u.side === side && !n.gone); return l.length ? { x: l.reduce((a, n) => a + n.home.x, 0) / l.length, y: l.reduce((a, n) => a + n.home.y, 0) / l.length } : A; }, c = [mid(0), mid(1)];
   return [...A.units.values()].filter((n) => !n.gone && n.o).map((n) => {
     const f = fighter(n.u), to = n.m?.to && !n.m.to.gone ? n.m.to : c[1 - n.u.side], o = n.o, moves = MOVES[n.u.sp.cls] || MOVES.rougeserment, back = o.dir !== n.dir ? Math.PI : 0;
-    let shot = null; if (n.dead) shot = { id: 'mort' + n.u.uid, clip: 'Death01', last: 0.7 / v, stay: true }; else if (n.m) shot = { id: n.m, clip: moves[{ basic: 0, active: 1, ult: 2 }[n.m.kind] ?? 0], last: (n.m.hit + n.m.rec * 0.8) / v }; else if (n.kb > 0.75) shot = { id: `coup${n.hits = n.kb > (n.kb0 || 0) ? (n.hits || 0) + 1 : n.hits || 0}`, clip: 'Hit_Chest', last: 0.42 / v }; else if (n.joy) shot = { id: 'joie', clip: 'Yes', last: 1.6 };
+    let shot = null; if (n.dead) shot = { id: 'mort' + n.u.uid, clip: 'Death01', last: 0.7 / v, stay: true }; else if (n.m) shot = { id: n.m, clip: moves[{ basic: 0, active: 1, ult: 2 }[n.m.kind] ?? 0], last: (n.m.hit + n.m.rec * 0.8) / v }; else if (n.kb > 0.75) shot = { id: `coup${n.hits = n.kb > (n.kb0 || 0) ? (n.hits || 0) + 1 : n.hits || 0}`, clip: 'Hit_Chest', last: 0.42 / v }; else if (n.joy) shot = { id: 'joie', clip: 'Dance_Loop', loop: true };
     n.kb0 = n.kb; const run = n.in < 1 ? 0.9 : 0;
-    return { id: 'duel' + n.u.uid, key: `${n.u.sp.id}${!!n.u.boss}`, look: f.look, arme: f.arme, idle: 'Sword_Idle', x: o.x, y: o.y, h: o.lift, face: Math.atan2(to.x - o.x, to.y - o.y) + back, pace: run, tall: n.u.boss ? 1.65 : 1, shot, hide: o.a < 0.3 && !n.dead };
+    return { id: 'duel' + n.u.uid, key: `${n.u.sp.id}${!!n.u.boss}`, look: f.look, arme: f.arme, idle: 'Sword_Idle', x: o.x + (n.joy ? Math.sin(n.joy * 2.7) * 9 : 0), y: o.y, h: o.lift, joy: !!n.joy, face: n.joy ? dance(n) : Math.atan2(to.x - o.x, to.y - o.y) + back, pace: run, tall: n.u.boss ? 1.65 : 1, shot, hide: o.a < 0.3 && !n.dead };
   });
 }
 /** En 3D, les corps ne sont plus dessinés ici : seuls restent les effets, les jauges et les nombres. */

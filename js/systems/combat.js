@@ -44,16 +44,17 @@ function special(key, floor, type) {
   if (key === 'campaign' && MINIBOSS[floor]) { const m = MINIBOSS[floor]; return { ...m, boss: true, adds: floor >= 20 ? 4 : floor >= 10 ? 3 : 2, title: m.name }; }
   if (key === 'detour') { const d = Zones.detour(type); return { level: d.level, boss: !!d.elite, adds: 2, title: d.name, region: 1, seed: d.level * 977 + d.f * 1000 }; }
   if (key === 'exped') return Exp.foeSpec(floor);
+  if (key === 'vague') { const level = D.rushLevel(floor, S.campaign.best); return { level, boss: floor % 10 === 0, adds: 3, seed: floor * 577 + S.campaign.best, region: 1 + (floor % 4) }; }
   return null;
 }
 /** Composition ennemie, toujours la même pour un palier donné : on peut donc s'y préparer. */
 const cache = new Map();
 export function encounter(key, floor, type = null) {
-  const id = `${key}/${floor}/${type}`;
+  const id = `${key}/${floor}/${type}${key === 'vague' ? `/${S.campaign.best}` : ''}`;
   if (cache.has(id)) return cache.get(id);
   const sp = special(key, floor, type), lvl = sp ? sp.level : floor;
   if (sp) type = sp.type || null;
-  const d = D.DUNGEONS[key], rng = seeded(sp?.seed ? Math.round(sp.seed) : floor * 7919 + key.length * 131 + (type ? type.charCodeAt(0) * 17 + type.length : 0));
+  const d = key === 'vague' ? null : D.DUNGEONS[key], rng = seeded(sp?.seed ? Math.round(sp.seed) : floor * 7919 + key.length * 131 + (type ? type.charCodeAt(0) * 17 + type.length : 0));
   const mult = d ? d.mult(floor) : F.foeMult(lvl);
   const boss = key === 'raid' || (sp ? sp.boss : d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
   const region = d ? 1 + (floor % 4) : sp?.region || regionOf(Math.max(1, Math.floor(lvl)));
@@ -86,7 +87,7 @@ export function encounter(key, floor, type = null) {
 }
 
 /* ---------- Accès ---------- */
-export const maxFloor = (key) => (key === 'tour' ? S.tower.floor : key === 'raid' ? 1 : Math.min(D.DUNGEONS[key].floors, S.dungeons[key]));
+export const maxFloor = (key) => (key === 'tour' ? S.tower.floor : key === 'raid' ? 1 : key === 'vague' ? S.vague.n + 1 : Math.min(D.DUNGEONS[key].floors, S.dungeons[key]));
 export const isUnlocked = (key) => S.campaign.best > D.DUNGEONS[key].unlock;
 export const isCleared = (key, floor) => !!D.DUNGEONS[key].sweep && floor < S.dungeons[key];
 
@@ -120,6 +121,7 @@ export function blocker(key, floor, type = null) {
   if (key === 'gardien') return beaten(floor) ? 'Gardien déjà vaincu' : guardian()?.ready ? null : 'Quelqu\'un doit d\'abord te parler de lui';
   const d = D.DUNGEONS[key];
   if (!isUnlocked(key)) return `Bats le boss du palier ${d.unlock}`;
+  if (key === 'vague') return floor !== S.vague.n + 1 ? 'Combat déjà gagné' : floor % D.RUSH === 0 && gearFull() ? 'Coffre d\'équipement plein' : null;
   if (key === 'tour' && floor > d.floors) return 'Tour terminée ce mois-ci';
   if (key === 'tour' && floor !== S.tower.floor) return floor < S.tower.floor ? 'Palier déjà gagné' : 'Étage verrouillé';
   if (floor > maxFloor(key)) return 'Étage verrouillé';
@@ -189,8 +191,8 @@ function finish() {
   if (win) {
     track('battle');
     if (x.boss && x.key !== 'raid') track('boss');
-    if (x.key === 'campaign') winCampaign(x.floor, loot); else if (x.key === 'gardien') winGuardian(x.floor, loot); else if (x.key === 'detour') winDetour(x.type, loot); else if (x.key !== 'exped') rewards(x.key, x.floor, x.type, loot, b.score);
-    classXp(x.key === 'gardien' ? CLASS_XP.guardian : x.boss ? CLASS_XP.boss : CLASS_XP.win);
+    if (x.key === 'campaign') winCampaign(x.floor, loot); else if (x.key === 'gardien') winGuardian(x.floor, loot); else if (x.key === 'detour') winDetour(x.type, loot); else if (x.key === 'vague') winRush(x.floor, loot); else if (x.key !== 'exped') rewards(x.key, x.floor, x.type, loot, b.score);
+    classXp(x.key === 'vague' ? 3 : x.key === 'gardien' ? CLASS_XP.guardian : x.boss ? CLASS_XP.boss : CLASS_XP.win);
   }
   const mvp = b.units.filter((u) => u.side === B.ALLY).sort((p, q) => q.dealt + q.healed - p.dealt - p.healed);
   changed('res', 'dungeons', 'stage');
@@ -210,6 +212,13 @@ function winDetour(id, loot) {
   take(loot, Zones.detour(id).reward);
   playerXp(10 * eventMult('xp'));
   changed('zone');
+}
+/** Déferlante : un peu de tout à chaque combat, une arme rare au bout de la série. */
+function winRush(n, loot) {
+  S.vague.n = n; const chief = n % 10 === 0;
+  take(loot, { ...D.rushReward(n), gold: Math.round(F.winGold(D.rushLevel(n, S.campaign.best)) * (chief ? 1.5 : 0.5) * eventMult('gold')), essence: chief ? { [pick(TYPE_KEYS)]: 20 } : {} });
+  if (n % D.RUSH === 0) { const it = createGear({ slot: 0, rarity: D.RUSH_WEAPON }); if (it) loot.gear.push(it); take(loot, { crystals: 50 }); }
+  playerXp(2 * eventMult('xp'));
 }
 function winGuardian(chapter, loot) {
   S.story.bosses.push(chapter);

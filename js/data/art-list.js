@@ -167,6 +167,7 @@ export const ART = {
  "rendus/titan-ombre": "art/rendus/titan-ombre.webp",
  "rendus/titan-soleil": "art/rendus/titan-soleil.webp",
  "rendus/titan-terre": "art/rendus/titan-terre.webp",
+ "rendus/tresor": "art/rendus/tresor.webp",
  "rendus/varoc-buste": "art/rendus/varoc-buste.webp",
  "rendus/varoc": "art/rendus/varoc.webp",
  "rendus/velda-buste": "art/rendus/velda-buste.webp",

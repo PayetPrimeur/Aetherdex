@@ -504,4 +504,11 @@ await test('prologue et guide : aucune conséquence sur la partie, conseils uniq
   assert.equal(new Set(TIPS.map((t) => t.id)).size, TIPS.length); for (const t of TIPS) assert(t.text.length < 90, t.id);
   S.tips = ['marcher']; const bad = JSON.parse(JSON.stringify(S)); bad.tips.push('<b>', 'constructor'); assert.deepEqual(hydrate(bad).tips, ['marcher']);
 });
+await test('déferlante : sans limite d\'essais, ordre strict, arme épique ou légendaire au 50e, défaite sans perte, sauvegarde', async () => {
+  newGame(); assert(!K.startBattle('vague', 1)); S.res.cles = 20; G.pull('perso', 10); G.pull('perso', 10); P.autoTeam(); strong(); S.campaign.best = 12; const guns = () => Object.values(S.gear).filter((g) => Gc.GEAR[g.tpl].slot === 0), had = guns().length;
+  assert(!K.startBattle('vague', 2));
+  for (let i = 1; i <= 50; i++) { const gold = S.res.gold, r = fight('vague', i); assert(r.win, `combat ${i}`); assert(S.res.gold > gold && S.vague.n === i); assert.equal(r.loot.gear.length, i === 50 ? 1 : 0); }
+  const w = guns(); assert.equal(w.length, had + 1); assert(['epique', 'legendaire'].includes(Gc.GEAR[w.at(-1).tpl].rarity)); assert(!K.startBattle('vague', 50));
+  assert.equal(hydrate(JSON.parse(JSON.stringify(S))).vague.n, 50); const bad = JSON.parse(JSON.stringify(S)); bad.vague = { n: '<b>' }; assert.equal(hydrate(bad).vague.n, 0); newGame();
+});
 console.log(`${n} tests réussis`);

@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-cba4fea179';
+const CACHE = 'aetherdex-b120a257a5';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -170,6 +170,7 @@ const FILES = [
  "art/rendus/titan-ombre.webp",
  "art/rendus/titan-soleil.webp",
  "art/rendus/titan-terre.webp",
+ "art/rendus/tresor.webp",
  "art/rendus/varoc-buste.webp",
  "art/rendus/varoc.webp",
  "art/rendus/velda-buste.webp",
@@ -194,6 +195,7 @@ const FILES = [
  "art3d/n_Rocks_Diffuse.webp",
  "art3d/nature.bin",
  "art3d/oeil.webp",
+ "art3d/ombres.webp",
  "art3d/paysan.webp",
  "art3d/peau_f.webp",
  "art3d/peau_m.webp",
@@ -289,6 +291,7 @@ const FILES = [
  "js/ui/coach.js",
  "js/ui/collection-view.js",
  "js/ui/dom.js",
+ "js/ui/drag.js",
  "js/ui/duel.js",
  "js/ui/dungeons-view.js",
  "js/ui/expedition-view.js",

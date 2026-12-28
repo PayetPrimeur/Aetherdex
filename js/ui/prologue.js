@@ -8,6 +8,7 @@ import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
 import { $, action, bust, esc } from './dom.js';
 import * as Duel from './duel.js';
+import { draggable } from './drag.js';
 import { sceneOf } from './sprites.js';
 import { coach, hide } from './coach.js';
 
@@ -41,28 +42,31 @@ function placing() {
   P.stage = 'place'; K.C.hold = true; Duel.setPlacing(true); const bt = $('#battle .bt'); bt.classList.add('placing'); for (const u of us()) Duel.show(u.uid, false);
   bt.insertAdjacentHTML('beforeend', `<div class="posts" id="place">${us().map((u, i) => `<button class="post free" data-i="${i}" aria-label="Place ${i < 2 ? 'devant' : 'derrière'}"><span class="disc"></span></button>`).join('')}</div>
     <div class="prep-foot" id="pfoot"><div class="bench" id="pbench">${us().map((u, i) => `<button data-i="${i}" data-rar="${u.sp.rarity}" aria-label="${esc(u.sp.name)}">${bust(u.sp)}</button>`).join('')}</div><button class="btn main full" id="pgo" disabled>Combattre</button></div>`);
-  const card = (i) => `#pbench [data-i="${i}"]`, spot = (i) => `#place [data-i="${i}"]`, left = new Set([0, 1, 2, 3, 4]);
-  const hold = (i) => { $(card(i)).classList.add('held'); $(spot(i)).classList.add('on'); sfx.tap(); };
-  const put = (i) => { left.delete(i); Duel.show(`0-${i}`, true); $(card(i)).classList.remove('held'); $(card(i)).classList.add('in'); $(spot(i)).classList.remove('on', 'free'); sfx.skill(); haptic(); };
-  let next = null;
+  const card = (i) => `#pbench [data-i="${i}"]`, spot = (i) => `#place [data-i="${i}"]`, left = new Set([0, 1, 2, 3, 4]), unitAt = (slot) => us().find((u) => u.slot === slot), num = (u) => Number(u.uid.slice(2));
+  let want = [], next = null;                              // cartes que l'on peut saisir, et la suite une fois posées
+  const row = (i) => (i < 2 ? [0, 1] : [2, 3, 4]), free = (slot) => $(spot(slot))?.classList.contains('free');
+  const put = (i, slot) => {
+    const u = unit(`0-${i}`), v = unitAt(slot), was = u.slot; if (v && v !== u) { Duel.reslot(v.uid, was); } Duel.reslot(u.uid, slot);
+    left.delete(i); want = want.filter((k) => k !== i); Duel.show(u.uid, true); $(card(i)).classList.add('in'); $(spot(slot)).classList.remove('free'); sfx.skill(); haptic(); if (!want.length && next) { const f = next; next = null; hide(); later(0.7, f); }
+  };
+  draggable($('#pfoot'), { scroll: '#pbench', from: (t) => { const b = t.closest('#pbench button'), i = Number(b?.dataset.i); return b && want.includes(i) ? { id: i, html: bust(unit(`0-${i}`).sp), el: b } : null; }, spots: () => [...document.querySelectorAll('#place .post.free')].map((el) => ({ i: Number(el.dataset.i), el })).filter((o) => want.some((k) => row(k).includes(o.i))), drop: (i, slot) => { if (slot != null && row(i).includes(slot) && free(slot)) put(i, slot); } });
+  const slide = (i, text, then) => { want = [i]; next = then; coach({ text, at: card(i), to: spot(i) }); };
   const last = () => coach({ text: NIGHT.element, at: around('0-4'), then: () => { $('#pgo').disabled = false; coach({ text: NIGHT.go, at: '#pgo', press: () => { $('#place').remove(); $('#pfoot').remove(); bt.classList.remove('placing'); Duel.setPlacing(false); begin(); } }); } });
-  $('#pbench').onclick = (e) => { const b = e.target.closest('button'), i = Number(b?.dataset.i); if (!b || !next || !left.has(i)) return; hold(i); put(i); if (!left.size) { next = null; later(0.7, last); } };
-  later(0.8, () => coach({ text: NIGHT.place, then: () => coach({ text: NIGHT.front, at: area([0, 1]), then: () => coach({ text: NIGHT.pick, at: card(0), press: () => { hold(0); coach({ text: NIGHT.drop, at: spot(0), press: () => { put(0);
-    later(0.7, () => coach({ text: NIGHT.second, at: card(1), press: () => { hold(1); coach({ text: NIGHT.drop2, at: spot(1), press: () => { put(1); later(0.7, () => coach({ text: NIGHT.back, at: area([2, 3, 4]), then: () => { next = true; $('#pbench').classList.add('go'); } })); } }); } })); } }); } }) }) }));
+  later(0.8, () => coach({ text: NIGHT.place, then: () => coach({ text: NIGHT.front, at: area([0, 1]), then: () => slide(0, NIGHT.pick, () => slide(1, NIGHT.second, () => coach({ text: NIGHT.back, at: area([2, 3, 4]), then: () => { want = [2, 3, 4]; next = last; $('#pbench').classList.add('go'); } }))) }) }));
 }
 /** Les places restent collées au sol, où que soit la caméra. */
 function follow() { for (const n of document.querySelectorAll('#place .post')) { const p = Duel.slotOn(0, Number(n.dataset.i)); if (p) n.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; } }
 /** File d'actions espacées dans le temps, avancée par frame(). */
 const later = (d, f) => P.queue.push([d, f]);
 function begin() {
-  P.stage = 'lecon'; sfx.charge();
-  later(0.9, () => say('0-1', NIGHT.line, () => coach({ text: NIGHT.auto, at: around('0-0'), then: () => {
+  P.stage = 'lecon'; sfx.charge(); K.C.hold = false;          // le combat part dès qu'on touche « Combattre »
+  later(2.2, () => { K.C.hold = true; coach({ text: NIGHT.auto, at: around('0-0'), then: () => {
     K.C.hold = false;
-    later(2.6, () => {
+    later(2.4, () => {
       K.C.hold = true; const u = unit('0-1'); u.energy = 100;
       coach({ text: NIGHT.ult, at: `.ult[data-id="${u.uid}"]`, press: () => { K.C.hold = false; K.castUlt(u.uid); later(3.4, aim); } });
     });
-  } })));
+  } }); });
 }
 function aim() {
   K.C.hold = true; const add = foes().find((u) => !u.boss) || boss();
@@ -99,6 +103,8 @@ export function frame(dt) {
   if (!P || document.hidden) return; follow();
   // Personne ne tombe avant l'heure, et le monstre non plus.
   if (P.stage !== 'fin' && K.C.battle) { for (const u of us()) u.hp = Math.max(u.hp, u.max * 0.45); const b = boss(); if (b) b.hp = Math.max(b.hp, b.max * 0.32); }
+  // Filet de sécurité : rien à lire, rien de prévu, et le combat figé ? Il repart.
+  if (P.stage === 'lecon' && K.C.hold && !P.queue.length && !document.querySelector('.coach')) { if ((P.stuck = (P.stuck || 0) + dt) > 3) { P.stuck = 0; aim(); } } else P.stuck = 0;
   if (P.queue.length && !document.querySelector('.coach') && (P.queue[0][0] -= dt) <= 0) P.queue.shift()[1]();
 }
 action('proSkip', finish);

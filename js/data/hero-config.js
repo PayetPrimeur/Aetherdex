@@ -84,9 +84,9 @@ export function cleanName(v) {
 
 // Récit d'arrivée. light : taille de la lumière à l'écran, de 0 à 1.
 export const PROLOGUE = [
-  { light: 0.08, title: 'Panne de courant', text: 'Ta rue est noire d\'un bout à l\'autre. Il reste une lumière, tout au fond, que tu n\'avais jamais remarquée.' },
-  { light: 0.25, title: 'Tu marches vers elle', text: 'Le goudron devient de l\'herbe. L\'air sent la pluie et la cendre. Quand tu te retournes, il n\'y a plus de rue.' },
-  { light: 0.5, title: 'Le dernier Veilleur', text: 'Un vieil homme tient debout contre une lanterne immense. « J\'ai appelé aussi loin que j\'ai pu. D\'autres viendront peut-être. Toi, tu es là. »' },
-  { light: 0.75, title: 'Le Mangeur d\'aubes', text: '« Il y a cent ans, il a dévoré les cinq plus grands. Leurs échos dorment dans les Sphères. Réveille-les, et rallume les zones jusqu\'à lui. »' },
-  { light: 1, title: 'La flamme', text: 'Sa main s\'ouvre, et il n\'y a plus personne. La flamme, elle, brûle encore. Elle attend ton nom.' },
+  { light: 0.08, title: 'Chez toi, ce soir', text: 'Panne de courant. Toute ta rue est noire. Au bout, une seule lanterne brille. Tu ne l\'avais jamais vue.' },
+  { light: 0.25, title: 'Un autre monde', text: 'Tu marches jusqu\'à elle. Quand tu te retournes, ta rue a disparu. Il n\'y a plus qu\'une forêt, et de la brume.' },
+  { light: 0.5, title: 'Le Veilleur', text: '« C\'est moi qui t\'ai appelé. Seuls les gens de ton monde peuvent ouvrir les Sphères et réveiller nos héros. »' },
+  { light: 0.75, title: 'Ta mission', text: '« Six lanternes éteintes mènent au Mangeur d\'aubes. Rallume-les une par une. Puis, avec les héros, bats-le. »' },
+  { light: 1, title: 'La flamme', text: 'Il te confie la dernière flamme, puis disparaît. À toi de continuer.' },
 ];

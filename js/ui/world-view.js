@@ -21,7 +21,7 @@ import * as Duel from './duel.js';
 import * as Alive from './alive.js';
 import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
-import { $, action, icon, more, resName, openDialog, closeDialog, esc } from './dom.js';
+import { $, action, fullHeight, icon, more, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
 import { artUrl, backdrop, drawing } from './stage-art.js';
 import * as Zones from '../systems/zones.js';
@@ -45,7 +45,7 @@ const blocked = () => document.body.classList.contains('panel') || !!document.qu
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
-  const list = W.PLACES.map((p) => ({ ...p, verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
+  const list = W.PLACES.map((p) => ({ ...p, sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
   const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
@@ -149,7 +149,7 @@ function update(dt) {
   Alive.tick(dt, p, me.moving, banner);
   Explore.tick(p, dt, { x: dx, y: dy });
   const prev = near?.id;
-  near = things().map((t) => [t, Math.hypot(t.x - p.x, t.y - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+  near = things().map((t) => [t, Math.hypot((t.sx ?? t.x) - p.x, (t.sy ?? t.y) - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.x, p.y);
@@ -168,7 +168,7 @@ const DO = { talk: '<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 10.5h.1M12 1
 /** La bulle reste collée à ce qu'elle désigne : à droite s'il y a la place, sinon à gauche. */
 function placeBubble() {
   const el = $('#prompt'); if (!near || el.hidden) return;
-  const o = C.project(near.x, near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
+  const o = C.project(near.sx ?? near.x, near.sy ?? near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
   const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 20, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
@@ -181,7 +181,7 @@ function prompt() {
   el.hidden = !near;
   if (!near) return;
   const icon = near.npc ? 'talk' : near.foe ? 'fight' : near.view || near.gate ? 'door' : near.spot ? 'eye' : 'hand', name = near.tag ? '' : near.name;
-  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
+  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
   placeBubble();
 }
 let bannerT = 0;
@@ -300,9 +300,9 @@ function draw3d(dt) {
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
-    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0) tags.push(t);
+    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId()) tags.push(t);
     const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
-    if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.x, t.y, t.id === 'lanterne' ? 210 : 96); }
+    if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.sx, t.sy, t.id === 'lanterne' ? 112 : 126); }
     else if (t.gate) { three.place('barche', t.x, t.y, 0.8); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
     else if (t.lamp) { three.place('blanterne', t.x, t.y, 0.7); if (t.ready) pin(t.x, t.y, 168); }
     else if (t.npc) { folk.push({ id: t.id, key: t.id, look: FOLK[t.npc], idle: 'Idle_Talking_Loop', x: t.x, y: t.y, face: near }); if (t.sign && !sp) pin(t.x, t.y, 118, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }
@@ -467,9 +467,9 @@ function hud(p, tags) {
   if (!blocked()) { g.globalAlpha = stick?.on ? 0.3 : 0.16; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = stick?.on ? 0.85 : 0.4; g.beginPath(); g.arc(jx + (stick?.dx || 0) * 52, jy + (stick?.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
 /** Hauteur de l'étiquette au-dessus du sol, selon ce qu'elle nomme. */
-const TOP = { lanterne: 205, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
+const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
-  const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.x, t.y, h); if (!o) return;
+  const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.sx ?? t.x, t.sy ?? t.y, h); if (!o) return;
   const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px Forum, serif`;
   const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
@@ -516,7 +516,7 @@ export function frame(now) {
   if (three) draw3d(dt); else draw(); compass(); placeBubble(); speechAt(); if (ms < 200) ease(ms);
 }
 function size(keep) {
-  VW = innerWidth; VH = innerHeight; if (keep !== true) dpr = Math.min(2, devicePixelRatio || 1); C.lens(VW, VH);
+  VW = innerWidth; VH = fullHeight(); if (keep !== true) dpr = Math.min(2, devicePixelRatio || 1); C.lens(VW, VH);
   three?.size(VW, VH);
   cv.width = VW * dpr; cv.height = VH * dpr; dark.width = Math.ceil(VW / 4); dark.height = Math.ceil(VH / 4);
 }

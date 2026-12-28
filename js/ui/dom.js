@@ -141,3 +141,11 @@ export function ask(text, label, onYes) {
   openDialog(() => `<h2 class="ask">${esc(text)}</h2><div class="row"><button class="btn line grow" data-act="close">Annuler</button><button class="btn danger grow" data-act="yes">${esc(label)}</button></div>`);
   action('yes', () => { closeDialog(); onYes(); });
 }
+
+/** Hauteur réelle de l'écran. Ajoutée à l'écran d'accueil d'un iPhone, l'app reçoit une hauteur amputée de la barre d'état : on reprend celle du téléphone. */
+export function fullHeight() {
+  const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, up = innerHeight >= innerWidth, h = Math.max(screen.width, screen.height), gap = h - innerHeight;
+  return app && navigator.standalone !== undefined && up && gap > 0 && gap < 130 ? h : innerHeight;
+}
+const measure = () => document.documentElement.style.setProperty('--H', `${fullHeight()}px`);
+measure(); addEventListener('resize', measure); addEventListener('orientationchange', () => setTimeout(measure, 300));

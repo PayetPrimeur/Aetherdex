@@ -12,6 +12,7 @@ import { autoEquip } from '../systems/runes.js';
 import { autoGear, autoTeamGear } from '../systems/gear.js';
 import { ROLES, STATUS, kitOf, roleOf } from '../data/skills.js';
 import { action, ask, bar, bust, chips, costTxt, elIco, esc, icon, img, monCard, more, openDialog, rankTxt, refreshDialog, resIco, tok, typeTag, $ } from './dom.js';
+import { draggable } from './drag.js';
 import { backdrop, ghost, itemImg, runeImg } from './stage-art.js';
 import { toast } from './toasts.js';
 
@@ -33,17 +34,12 @@ export function synBlock() {
 }
 export const presetBlock = () => `<div class="stack" style="gap:6px">${S.presets.map((p, i) => `<div class="row"><b class="grow">${esc(p.name)}</b><button class="btn line" data-act="presetSave" data-i="${i}">Enregistrer</button><button class="btn" data-act="presetLoad" data-i="${i}" ${p.team ? '' : 'disabled'}>Charger</button></div>`).join('')}</div>`;
 
-/* ---------- L'équipe sur scène : un appui ouvre la fiche, « Déplacer » échange deux places ---------- */
-let picked = null, moving = false;
+/* ---------- L'équipe sur scène : un appui ouvre la fiche, un glisser échange deux places ---------- */
 const troupe = () => `<div class="troupe"><span class="power">${F.fmt(P.teamStats().power)}</span>${S.team.map((id, i) => { const m = S.mons[id], sp = m && byId(id);
-  return `<button class="t${i} ${picked === i ? 'picked' : ''}" style="--d:${-i * 0.6}s" data-act="place" data-i="${i}" aria-label="${sp ? esc(sp.name) : 'Place libre'}, ${F.isFront(i) ? 'avant' : 'arrière'}">${sp ? `${img(sp, m.shiny)}<small>${P.levelOf(m)}</small>` : '<span class="void">+</span>'}</button>`; }).join('')}</div>`;
-action('place', ({ i }) => {
-  i = Number(i);
-  if (!moving) { if (S.team[i]) openMon(S.team[i]); return; }
-  if (picked == null) picked = i; else { if (picked !== i) P.swapSlots(picked, i); picked = null; moving = false; }
-  render(root);
-});
-action('moveTeam', () => { moving = !moving; picked = null; render(root); });
+  return `<button class="t${i} " style="--d:${-i * 0.6}s" data-act="place" data-i="${i}" aria-label="${sp ? esc(sp.name) : 'Place libre'}, ${F.isFront(i) ? 'avant' : 'arrière'}">${sp ? `${img(sp, m.shiny)}<small>${P.levelOf(m)}</small>` : '<span class="void">+</span>'}</button>`; }).join('')}</div>`;
+action('place', ({ i }) => { if (S.team[Number(i)]) openMon(S.team[Number(i)]); });
+/** On déplace un personnage en le faisant glisser vers une autre place. */
+function troupeDrag(view) { const t = view.querySelector('.troupe'); if (!t) return; draggable(t, { from: (e) => { const b = e.closest('[data-i]'), id = b && S.team[Number(b.dataset.i)]; return id ? { id: Number(b.dataset.i), html: bust(byId(id), S.mons[id].shiny), el: b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (a, b) => { if (b != null && a !== b) { P.swapSlots(a, b); render(root); } } }); }
 
 /* ---------- Liste ---------- */
 function filtered() {
@@ -79,9 +75,9 @@ export const orb = (ico, label, act, attrs = '', on = false) => `<button class="
 export function render(view) {
   root = view;
   view.innerHTML = `<div class="tent">${troupe()}
-    <div class="bagbar">${orb('auto', 'Meilleure', 'autoTeam')}${orb('move', 'Déplacer', 'moveTeam', `aria-pressed="${moving}"`, moving)}${orb('syn', 'Synergies', 'teamInfo')}${orb('sort', 'Trier', 'listTools')}${orb('hammer', 'Doublons', 'breakAll', P.breakSurplus().n ? '' : 'disabled')}</div>
+    <div class="bagbar">${orb('auto', 'Meilleure', 'autoTeam')}${orb('syn', 'Synergies', 'teamInfo')}${orb('sort', 'Trier', 'listTools')}${orb('hammer', 'Doublons', 'breakAll', P.breakSurplus().n ? '' : 'disabled')}</div>
     <div class="bag"><div id="list"></div></div></div>`;
-  drawList();
+  drawList(); troupeDrag(view);
 }
 /** Qui bat qui, en un coup d'œil. */
 const wheel = () => `<div class="wheel6" role="img" aria-label="Feu bat Air, Air bat Terre, Terre bat Eau, Eau bat Feu. Ombre et Lumière se craignent.">${['feu', 'air', 'terre', 'eau', 'feu'].map((t) => `<span>${elIco(t)}<small>${TYPES[t].label}</small></span>`).join('<i>▸</i>')}</div><div class="wheel6">${`<span>${elIco('ombre')}<small>Ombre</small></span><i>◂▸</i><span>${elIco('lumiere')}<small>Lumière</small></span>`}</div>`;
@@ -98,7 +94,7 @@ function drawList() {
     : `<div class="empty">${P.ownedList().length ? 'Rien ici.' : 'Personne pour l\'instant.'}<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>`;
 }
 const lockedCard = (sp) => `<button class="card locked" data-rar="${sp.rarity}" data-act="unknown" data-id="${sp.id}" aria-label="${esc(sp.name)}, pas encore rencontré">${bust(sp)}${elIco(sp.types[0])}<b>${esc(sp.name)}</b><span class="lv">${RARITY[sp.rarity].label}</span></button>`;
-export const leave = () => { root = null; picked = null; moving = false; };
+export const leave = () => { root = null; };
 
 /* ---------- Fiche ---------- */
 import { artOf, fondOf } from './sprites.js';

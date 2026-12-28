@@ -4,7 +4,7 @@ import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { TYPES, TYPE_KEYS } from '../data/types.js';
-import { DUNGEONS, RUNES_PER_RUN, GEAR_PER_RUN, eclatGain, essenceGain, towerReward, raidTier } from '../data/dungeons.js';
+import { DUNGEONS, RUSH, RUNES_PER_RUN, GEAR_PER_RUN, eclatGain, essenceGain, towerReward, raidTier } from '../data/dungeons.js';
 import { byId } from '../data/characters.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
@@ -20,7 +20,10 @@ const typeOf = (key) => (DUNGEONS[key].chooseType ? (o.type ||= byId(S.team.find
 function card(key) {
   const d = DUNGEONS[key], open = K.isUnlocked(key), max = K.maxFloor(key), floor = d.sweep ? (o.floor[key] ||= max) : key === 'tour' ? S.tower.floor : 1;
   let low = `<p>Palier ${d.unlock}</p>`;
-  if (open) {
+  if (open && key === 'vague') {
+    const n = S.vague.n % RUSH, why = K.blocker(key, S.vague.n + 1);
+    low = `<div class="rush in-note"><i style="transform:scaleX(${n / RUSH})"></i><img src="${artUrl('rendus/ncoffre') || ''}" alt=""></div><p class="vs"><b class="num">${n} / ${RUSH}</b><small>combats</small></p><div class="row"><button class="btn main grow" data-act="enter" data-k="vague" data-f="${S.vague.n + 1}" ${why ? 'disabled' : ''}>${why || 'Se lancer'}</button></div>`;
+  } else if (open) {
     const why = K.blocker(key, floor), over = floor > d.floors, clear = K.isCleared(key, floor), foe = over ? 0 : K.encounter(key, floor, typeOf(key)).power, mine = teamStats().power, extra = K.extraPrice(key), left = K.triesLeft(key);
     low = `${key === 'raid' ? `<b class="num" style="font-size:20px">${S.raid.best ? fmt(S.raid.best) : '—'}</b>` : `<div class="step">${d.sweep ? `<button data-act="step" data-k="${key}" data-d="-1" ${floor > 1 ? '' : 'disabled'} aria-label="Étage précédent">‹</button>` : ''}<b>Étage ${floor}</b>${d.sweep ? `<button data-act="step" data-k="${key}" data-d="1" ${floor < max ? '' : 'disabled'} aria-label="Étage suivant">›</button>` : ''}</div>
       <p class="vs"><b class="num" style="color:var(--${mine >= foe ? 'good' : 'bad'})">${fmt(mine)}</b><small>contre</small><b class="num">${fmt(foe)}</b></p>`}
@@ -31,7 +34,7 @@ function card(key) {
   return `<section class="camp-note" data-key="${key}"><h2>${d.label}</h2><button class="orb-btn" data-act="gateInfo" data-k="${key}" aria-label="Détails">i</button><div class="low">${low}</div></section>`;
 }
 /** Cinq portes taillées dans la falaise : place, lueur, et ce qui les distingue. */
-const DOOR = { forge: [26, 70, '#ff9a3c'], runes: [75, 45, '#7fc4ff'], eveil: [25, 27, '#8fe07a'], tour: [66, 16, '#cfe4ff'], raid: [75, 77, '#ff5a52'] };
+const DOOR = { forge: [20, 70, '#ff9a3c'], runes: [81, 38, '#7fc4ff'], eveil: [19, 33, '#8fe07a'], vague: [50, 55, '#b79bff'], tour: [52, 15, '#cfe4ff'], raid: [81, 76, '#ff5a52'] };
 const SHAPE = {
   forge: '<path d="M16 100V52Q16 14 50 14T84 52V100" fill="none" stroke="#6b4a35" stroke-width="13"/><path d="M8 30 26 10 34 22 16 42ZM92 30 74 10 66 22 84 42Z" fill="#8a93a0"/>',
   runes: '<path d="M14 100 20 30 38 12H62L80 30 86 100" fill="none" stroke="#5f6d80" stroke-width="13" stroke-linejoin="round"/><path d="M50 2V20M44 8 50 14 56 8M13 70 22 64M87 70 78 64" stroke="#bfe6ff" stroke-width="3" fill="none" stroke-linecap="round"/>',
@@ -40,7 +43,7 @@ const SHAPE = {
   raid: '<path d="M10 100 14 40 2 10 28 22 50 4 72 22 98 10 86 40 90 100" fill="#4a2a2e"/><path d="M28 34 34 48 42 36 50 50 58 36 66 48 72 34" fill="#f3e3c4"/>',
 };
 /** Image de chaque porte : le monument du monde où l'on entre. */
-const GATE = { forge: 'mcendres', runes: 'mcairns', eveil: 'msouches', tour: 'mseuil', raid: 'titan-ombre' };
+const GATE = { forge: 'mcendres', runes: 'mcairns', eveil: 'msouches', tour: 'mseuil', raid: 'titan-ombre', vague: 'egare-ombre' };
 const portal = (key) => { const [x, y, c] = DOOR[key], open = K.isUnlocked(key); return `<button class="portal ${open ? '' : 'off'}" style="--x:${x}%;--y:${y}%;--c:${c}" data-act="toGate" data-k="${key}" aria-pressed="${key === o.at}">${artUrl(`rendus/${GATE[key]}`) ? `<img src="${artUrl(`rendus/${GATE[key]}`)}" alt=""><i class="halo-g"></i>${open ? "" : `<span class="shut">${drawing("verrou")}</span>`}` : `<svg viewBox="0 0 100 104" aria-hidden="true"><defs><radialGradient id="d${key}" cy=".75"><stop stop-color="#fff8e0"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="#1a100b"/></radialGradient></defs><ellipse cx="50" cy="101" rx="50" ry="6" fill="#000" fill-opacity=".4"/>${key === 'tour' || key === 'raid' ? SHAPE[key] : ''}<path class="glow" d="M22 100V56Q22 24 50 24T78 56V100Z" fill="url(#d${key})"/>${key === 'tour' || key === 'raid' ? '' : SHAPE[key]}${open ? '' : '<path d="M36 66V58A14 14 0 0 1 64 58V66" fill="none" stroke="#d9c9a2" stroke-width="6"/><rect x="31" y="66" width="38" height="28" rx="5" fill="#c99a4c"/>'}</svg>`}<b>${DUNGEONS[key].label}</b></button>`; };
 export function render(view) {
   root = view; o.at ||= 'forge';
@@ -49,7 +52,7 @@ export function render(view) {
 }
 action('toGate', ({ k }) => { o.at = k; render(root); });
 action('step', ({ k, d }) => { o.floor[k] = Math.min(K.maxFloor(k), Math.max(1, o.floor[k] + Number(d))); render(root); });
-action('gateInfo', ({ k }) => { const d = DUNGEONS[k], n = o.floor[k] || 1, gain = { forge: `${GEAR_PER_RUN} pièces, environ ${eclatGain(n)} éclats, parfois une clé de forge. Légendaires à partir de l'étage 4`, runes: `${RUNES_PER_RUN} runes et de la poussière. Mythiques à partir de l'étage 5`, eveil: `Environ ${essenceGain(n)} essences et des fragments`, tour: rewardTxt(towerReward(S.tower.floor)), raid: S.raid.best ? `Ton rang : ${raidTier(S.raid.best)}` : 'Pas encore de record' }[k];
+action('gateInfo', ({ k }) => { const d = DUNGEONS[k], n = o.floor[k] || 1, gain = { forge: `${GEAR_PER_RUN} pièces, environ ${eclatGain(n)} éclats, parfois une clé de forge. Légendaires à partir de l'étage 4`, runes: `${RUNES_PER_RUN} runes et de la poussière. Mythiques à partir de l'étage 5`, eveil: `Environ ${essenceGain(n)} essences et des fragments`, tour: rewardTxt(towerReward(S.tower.floor)), vague: 'Or, poussière et éclats à chaque combat. Essences et fragments toutes les 10 victoires. Une arme sur quatre est légendaire', raid: S.raid.best ? `Ton rang : ${raidTier(S.raid.best)}` : 'Pas encore de record' }[k];
   openDialog(() => `<h1>${d.label}</h1><p>${d.desc}</p><p>${gain}.</p>${d.sweep ? `<p>Un étage gagné se balaie : tu reçois les récompenses sans rejouer. Deux essais gratuits par jour, puis deux de plus en cristaux. Une défaite ne coûte rien.</p><label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire</label>` : ''}`); });
 action('pickType', () => openDialog(() => `<h1>Essence</h1><div class="punches">${TYPE_KEYS.map((t) => `<button data-act="dtype" data-v="${t}" aria-pressed="${t === typeOf('eveil')}">${elIco(t)}<small>${TYPES[t].label}</small><b class="num">${S.res.essence[t] || 0}</b></button>`).join('')}</div>`));
 export const leave = () => { root = null; };
