@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"><title>AetherDex, essai en 3D</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #7fb3c4; font-family: 'Trebuchet MS', system-ui, sans-serif; } canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#stick { position: fixed; left: 26px; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); width: 112px; height: 112px; border-radius: 50%; background: #fff3d822; border: 2px solid #fff3d855; pointer-events: none; opacity: .75; box-sizing: border-box; } #stick i { position: absolute; left: 32px; top: 32px; width: 44px; height: 44px; border-radius: 50%; background: #fff3d8b0; }
+#spell { position: fixed; right: 24px; bottom: calc(env(safe-area-inset-bottom, 0px) + 44px); width: 88px; height: 88px; border-radius: 50%; border: 4px solid #6b4a35; background: radial-gradient(circle at 40% 30%, #ffd98a, #ff8a3c 48%, #a8321c); box-shadow: 0 6px 16px #0007, inset 0 0 0 3px #ffe7ad99; padding: 0; touch-action: manipulation; } #spell:active { transform: scale(.92); } #spell svg { width: 46px; } #spell:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#load { position: fixed; inset: 0; display: grid; place-items: center; background: #1d2b2c; color: #ffe9c4; font-size: 20px; }
+</style></head>
+<body><canvas id="c" aria-label="Essai en 3D : glisse le doigt ou utilise les flèches pour marcher, touche le bouton de feu pour lancer un sort"></canvas><div id="stick"><i></i></div><button id="spell" aria-label="Lancer un sort de feu"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M25 4c3 9 14 13 14 25a15 15 0 0 1-30 0c0-7 4-10 6-15 2 3 3 5 3 8 4-4 7-10 7-18Z" fill="#fff4d2"/><path d="M24 24c2 5 7 7 7 12a7 7 0 0 1-14 0c0-5 5-6 7-12Z" fill="#ff7a2c"/></svg></button><div id="load">La forêt se lève</div>
+<script type="module">/*CODE*/</script></body></html>
