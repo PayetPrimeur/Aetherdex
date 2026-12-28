@@ -18,6 +18,8 @@ export const openCount = () => W.ZONES.filter((_, i) => isOpen(i)).length;
 export const map = T.land;
 export const slot = T.slot;
 export const openness = T.openness;
+export const water = T.depthOf;
+export const groveAt = T.groveAt;
 /** Point du sentier principal d'une zone, de son entrée (0) à sa sortie (1). */
 export const along = (zone, t) => T.land().along(zone, t);
 
@@ -25,7 +27,9 @@ export const along = (zone, t) => T.land().along(zone, t);
 export function stagePos(stage) {
   const i = W.ZONES.findLastIndex((z) => stage >= z.from), z = W.ZONES[i], next = W.ZONES[i + 1];
   const n = next ? next.from - z.from : 25, k = next ? stage - z.from : (stage - z.from) % n;
-  return along(i, 0.17 + 0.66 * (n > 1 ? k / (n - 1) : 1));
+  // Jamais sur l'eau : le groupe attend un peu plus loin.
+  let t = 0.17 + 0.66 * (n > 1 ? k / (n - 1) : 1); for (let j = 0; j < 14; j++, t += t > 0.8 ? -0.012 : 0.012) { const p = along(i, t); if (T.depthOf(p.x, p.y) < -150) return p; }
+  return along(i, t);
 }
 /** Monument de chaque zone, caché dans sa clairière. L'avoir trouvé permet d'y revenir depuis la carte. */
 export const landmarks = W.ZONES.map((z, zone) => { const p = slot(`mark-${z.id}`); return { zone, id: z.id, name: z.landmark.name, x: p.x, y: p.y - 30, r: 66 }; });
@@ -63,6 +67,15 @@ export function move(p, dx, dy) {
   propsIn(x - 60, y - 60, x + 60, y + 60, (o) => { if (W.PROP_R[o.kind]) push(o, W.PROP_R[o.kind] * o.s); });
   for (const o of fixed) push(o, o.r);
   for (const o of moving) push(o, o.r);
+  // La rivière ne se traverse que par ses passages.
+  if (T.depthOf(x, y) > -14) {
+    const on = T.deckAt(x, y, -8);
+    if (!on) {
+      const was = T.depthOf(ox, oy) > -14 && T.deckAt(ox, oy, 6);
+      if (was) { const q = T.deckAt(x, y, 60), k = q && (q.b.w - 9) / (q.d || 1); if (q) { x = q.x + (x - q.x) * k; y = q.y + (y - q.y) * k; } else { x = ox; y = oy; } }
+      else for (let k = 0; k < 4 && T.depthOf(x, y) > -14; k++) { const gx = T.depthOf(x + 12, y) - T.depthOf(x - 12, y), gy = T.depthOf(x, y + 12) - T.depthOf(x, y - 12), n = Math.hypot(gx, gy) || 1, m = Math.min(14, T.depthOf(x, y) + 14.5); x -= gx / n * m; y -= gy / n * m; }
+    }
+  }
   // Les fourrés repoussent vers la lisière : on glisse le long au lieu de s'arrêter net.
   for (let k = 0; k < 3; k++) {
     const o = openness(x, y); if (o >= T.THICK) break;
@@ -74,6 +87,9 @@ export function move(p, dx, dy) {
   p.x = x; p.y = y;
   return Math.hypot(p.x - ox, p.y - oy);
 }
+/** Hauteur du tablier sous les pieds : un pont est bombé, un gué est au ras de l'eau. */
+export function lift(x, y) { if (T.depthOf(x, y) < -40) return 0; const q = T.deckAt(x, y, 4); return q ? rise(q.b, q.k) : 0; }
+export const rise = (b, k) => ({ pont: 24, cordes: -5, rondin: 13, gue: 4 })[b.kind] * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 /** Vrai si on peut se tenir là. */
 export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && move(p, 0, 0) < 0.6; };
 export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed(); }

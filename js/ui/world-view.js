@@ -17,6 +17,8 @@ import * as Art from './world-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
 import * as Duel from './duel.js';
+import * as Alive from './alive.js';
+import { GLOW } from './flora.js';
 import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
 import { backdrop, drawing } from './stage-art.js';
@@ -95,6 +97,10 @@ function up(e) {
   if (!tap || e.type === 'pointercancel') return;
   // Toucher un lieu ou un personnage : on y marche, puis on interagit. Le plus proche de la caméra l'emporte.
   const hit = things().map((t) => [t, C.project(t.x, t.y)]).filter(([t, q]) => q && Math.abs(q.x - e.clientX) < Math.max(26, 66 * q.s) && e.clientY < q.y + 34 * q.s && e.clientY > q.y - Math.max(40, (t.view ? 170 : t.foe ? 150 : 105) * q.s)).sort((a, b) => b[1].s - a[1].s)[0]?.[0];
+  if (!hit) {
+    const q = Alive.pick(e.clientX, e.clientY, (k) => Art.prop(k.kind, k.v));
+    if (q) { const near = Math.hypot(q.x - S.world.x, q.y - S.world.y) < 330; if (near && Alive.isWonder(q)) return Alive.wonder(q, banner); if (near) { Alive.shake(q); if (W.PROP_R[q.kind]) return; } }
+  }
   const { x, y } = C.ground(e.clientX, e.clientY);
   if (hit && hit.id === near?.id) return hit.run();
   goal = hit ? { x: hit.x, y: hit.y + 30 } : { x, y }; goalAct = hit?.id || null; stuck = 0;
@@ -119,7 +125,8 @@ function update(dt) {
     const side = dx * cam.cos + dy * cam.sin;               // gauche ou droite à l'écran
     if (Math.abs(side) > 0.15) me.dir = side > 0 ? 1 : -1;
     const was = me.step; me.step += got / 26;
-    if (Math.floor(me.step) > Math.floor(was) && !calm.matches) steps.push({ x: p.x + Math.random() * 14 - 7, y: p.y + 2, t: 0.5 });
+    if (Math.floor(me.step) > Math.floor(was) && World.water(p.x, p.y) > -20) sfx.wood();
+    else if (Math.floor(me.step) > Math.floor(was) && !calm.matches) steps.push({ x: p.x + Math.random() * 14 - 7, y: p.y + 2, t: 0.5 });
     if (got > want * 0.2) stuck = 0;
     else if (goal && (stuck += dt) > 0.5) goal = null;
     if ((saveT += dt) > 2) { saveT = 0; markDirty(); }
@@ -131,6 +138,7 @@ function update(dt) {
     const r = World.pickNode(n);
     if (r) reward(n, r);
   }
+  Alive.tick(dt, p, me.moving, banner);
   Explore.tick(p, dt, { x: dx, y: dy });
   const prev = near?.id;
   near = things().map((t) => [t, Math.hypot(t.x - p.x, t.y - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
@@ -188,27 +196,36 @@ function sprite(a, x, y, size, dir = 1, lift = 0, walk = null) {
   Art.drawActor(g, a, x, y, size, { dir, lift, sx: 1 - b * 0.012, sy: 1 + b * 0.02 - Math.abs(s) * 0.03, rot: s * 0.05 + (s ? 0.04 : 0), arm: s ? s * 0.32 : b * 0.05 });
 }
 /** Feuillages et herbes penchent avec le vent, pied fixe. */
-const SWAY = { chene: 0.016, bouleau: 0.024, sapin: 0.014, arbre: 0.018, buisson: 0.03, fougere: 0.05, herbe: 0.09, fleurs: 0.07 };
+const SWAY = { chene: 0.016, bouleau: 0.024, sapin: 0.014, arbre: 0.018, buisson: 0.03, fougere: 0.05, herbe: 0.09, fleurs: 0.07, cerisier: 0.018, saule: 0.034, arbrelune: 0.018, erable: 0.018, tordu: 0.01, geant: 0.005, hortensia: 0.028, rosier: 0.03, baies: 0.03, clochette: 0.06, lys: 0.06, tournelune: 0.05, spores: 0.02, roseau: 0.08, champigeant: 0.004, champignon: 0.004 };
 function windy(q) {
   const k = calm.matches ? 0 : SWAY[q.kind], a = Art.prop(q.kind, q.v);
   if (!k) return baked(a, q.x, q.y, q.s);
-  const lean = (Math.sin(clock * 1.3 + q.x * 0.006 + q.y * 0.004) + 0.45 * Math.sin(clock * 3.1 + q.x * 0.05)) * k;
-  g.save(); g.transform(1, 0, -lean, 1, lean * q.y, 0); baked(a, q.x, q.y, q.s); g.restore();
+  const { lean: push, sq } = Alive.sway(q), lean = push + (Math.sin(clock * 1.3 + q.x * 0.006 + q.y * 0.004) + 0.45 * Math.sin(clock * 3.1 + q.x * 0.05)) * k;
+  g.save(); g.transform(1, 0, -lean, 1, lean * q.y, 0); if (sq) { g.translate(q.x, q.y); g.scale(1 + sq, 1 - sq); g.translate(-q.x, -q.y); } baked(a, q.x, q.y, q.s); g.restore();
 }
 function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 8) * s, a.w * s, a.h * s); }
 
+let lampC = null;
+/** Halo qui perce la nuit, dessiné une fois. */
+function lamplight() { if (lampC) return lampC; lampC = document.createElement('canvas'); lampC.width = lampC.height = 128; const t = lampC.getContext('2d'), gr = t.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.5, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); t.fillStyle = gr; t.fillRect(0, 0, 128, 128); return lampC; }
+/** Rais de lumière entre les arbres : ils glissent doucement quand on avance. */
+function rays() {
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) { const span = VW + 420, x = (((i * 0.29 * span - cam.x * 0.5) % span) + span) % span - 260, w = 60 + (i * 53) % 70, a = 0.055 + 0.035 * Math.sin(clock * 0.5 + i * 2), gr = g.createLinearGradient(0, 0, 0, VH * 0.85); gr.addColorStop(0, `rgba(255,236,190,${a.toFixed(3)})`); gr.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x + 210, 0); g.lineTo(x + 210 + w, 0); g.lineTo(x + w * 1.5, VH * 0.85); g.lineTo(x, VH * 0.85); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+}
 /** Teinte de la nuit : celle de la zone, fondue d'une zone à l'autre. */
 let night = null;
 function nightOf() {
-  const want = lastZone < 0 ? [10, 16, 34, 0.5] : W.ZONES[lastZone]?.night || [10, 16, 34, 0.5];
+  const want = lastZone < 0 ? [14, 22, 52, 0.3] : W.ZONES[lastZone]?.night || [14, 22, 52, 0.3];
   // Même décor, donc même teinte de ciel partout : seule la nuit s'épaissit vers le world boss.
   night = night ? night.map((v, i) => v + (want[i] - v) * 0.03) : [...want];
   return `${night[0] | 0},${night[1] | 0},${night[2] | 0},${night[3].toFixed(3)}`;
 }
 /** Ce qui flotte dans l'air de la zone. Calculé depuis l'horloge : rien à stocker. */
-const AIR = { aube: ['#ffc4d6', 26, 12, -9], lucioles: ['#e6ffb0', 16, 6, -5], feuilles: ['#ffb45c', 20, -26, 34], pluie: ['#bfe9ff', 60, -60, 620], poussiere: ['#e6dcff', 22, 24, -4], braises: ['#ff9a4c', 34, 14, -62], neige: ['#ffffff', 54, -22, 62] };
+const AIR = { petales: ['#ffc9dc', 24, 26, 30], lueurs: ['#b9e4ff', 26, 8, -13], aube: ['#ffc4d6', 26, 12, -9], lucioles: ['#e6ffb0', 16, 6, -5], feuilles: ['#ffb45c', 20, -26, 34], pluie: ['#bfe9ff', 60, -60, 620], poussiere: ['#e6dcff', 22, 24, -4], braises: ['#ff9a4c', 34, 14, -62], neige: ['#ffffff', 54, -22, 62] };
 function air() {
-  const z = lastZone, k = z == null || z < 0 ? 'lucioles' : W.ZONES[z].air, [color, n, vx, vy] = AIR[k];
+  const z = lastZone, k = z == null || z < 0 ? 'lucioles' : W.GROVES[World.groveAt(cam.x, cam.y)].air, [color, n, vx, vy] = AIR[k];
   if (calm.matches) return;
   g.fillStyle = g.strokeStyle = color; g.lineWidth = 1.4;
   for (let i = 0; i < n; i++) {
@@ -216,15 +233,19 @@ function air() {
     g.globalAlpha = (k === 'pluie' ? 0.28 : 0.35 + 0.35 * Math.sin(clock * 2 + i * 1.7)) * s;
     if (g.globalAlpha <= 0.02) continue;
     g.beginPath();
-    if (k === 'pluie') { g.moveTo(x, y); g.lineTo(x - 2, y + 15 * s); g.stroke(); } else if (k === 'feuilles') { g.ellipse(x + w * 2, y, 6 * s, 2.6 * s, clock + i, 0, 7); g.fill(); } else { g.arc(x + w, y, (k === 'neige' ? 2.6 : 1.9) * s, 0, 7); g.fill(); }
+    if (k === 'pluie') { g.moveTo(x, y); g.lineTo(x - 2, y + 15 * s); g.stroke(); } else if (k === 'feuilles' || k === 'petales') { g.ellipse(x + w * 2, y, 6 * s, 2.6 * s, clock + i, 0, 7); g.fill(); } else { g.arc(x + w, y, (k === 'neige' ? 2.6 : 1.9) * s, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
 }
 
-const FLAT = new Set(['mare', 'morsure']);              // couchés sur le sol : dessinés avant tout le reste
+const FLAT = new Set(['mare', 'morsure', 'nenuphars']);              // couchés sur le sol : dessinés avant tout le reste
+/** Le sol prend la couleur du bosquet qu'il porte. */
+function tints() {
+  const B = 300; for (let j = Math.floor((cam.y - 1300) / B); j <= (cam.y + 700) / B; j++) for (let i = Math.floor((cam.x - 900) / B); i <= (cam.x + 900) / B; i++) { const x = (i + (j & 1) / 2) * B, y = j * B; if (World.zoneAt(x, y) >= 0) Land.patch(x, y, 310, W.GROVES[World.groveAt(x, y)].tint, 0.34); }
+}
 function draw() {
   const duel = Duel.active(), p = duel ? Duel.center() : S.world, items = [], floors = [], overs = [], lights = [], flats = [], tags = [];
-  Land.use(g, dpr); Land.land(); Land.paths();
+  Land.use(g, dpr); Land.land(); tints(); Land.rivers(clock); Land.paths();
   Land.disc(W.CAMP.x, W.CAMP.y + 20, W.CAMP.r * 0.8, '#5b6a55', 0.35);
   if (duel) { Land.disc(p.x, p.y, 400, '#c4cba0', 0.07); Land.disc(p.x, p.y, 290, '#d2d3a6', 0.09); }
   /** À l'écran, avec une marge en unités du monde. */
@@ -236,7 +257,10 @@ function draw() {
     if (!inside(q.x, q.y) || (duel ? Duel.inArena(q.x, q.y) : !World.isOpen(World.zoneAt(q.x, q.y)))) return;
     if (FLAT.has(q.kind)) { flats.push(q); return; }
     items.push([q.y, () => windy(q), q.x, 'decor', q]);
+    const gl = GLOW[q.kind]; if (gl && lights.length < 46) lights.push([q.x, q.y, gl[0] * q.s * (1 + 0.6 * Alive.pulse(q)), 0.62 + 0.3 * Alive.pulse(q), gl[1] * q.s]);
   });
+  if (!duel) { Alive.scene(g, items, floors); }
+  Land.bridges(items, lights);
   if (!duel) for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
   if (!duel) Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
   for (const l of World.landmarks) if ((duel ? !Duel.inArena(l.x, l.y) : World.isOpen(l.zone)) && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.05), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
@@ -266,7 +290,7 @@ function draw() {
       lights.push([t.x, t.y, 170, 0.8, 40]);
     }
   }
-  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 96, me.dir, hop(me.step, me.moving), me.moving ? me.step : null); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
+  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y - World.lift(p.x, p.y), 96, me.dir, hop(me.step, me.moving), me.moving ? me.step : null); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
   let scene = null;
   if (duel) { scene = Duel.layers(g, dpr); items.push(...scene.items); lights.push(...scene.lights); } else {
     items.push([p.y, hero, p.x]); lights.push([p.x, p.y, 420, 1, 20]);
@@ -276,7 +300,7 @@ function draw() {
   // À plat sur le sol
   if (goal && !duel) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const q of flats) { const o = C.project(q.x, q.y); if (o) { C.stand(g, dpr, q.x, q.y, o); baked(Art.prop(q.kind, q.v), q.x, q.y + 85 * q.s, q.s); } }
+  for (const q of flats) { const o = C.project(q.x, q.y); if (o) { C.stand(g, dpr, q.x, q.y, o); baked(Art.prop(q.kind, q.v), q.x, q.y + (q.kind === 'mare' ? 85 : 20) * q.s, q.s); } }
   for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
   scene?.ground();
   // Debout, du plus loin au plus proche, avec un voile de brume tous les quelques pas
@@ -316,14 +340,13 @@ function draw() {
   dg.globalCompositeOperation = 'destination-out';
   for (const [x, y, r, a, h = 0] of lights) {
     const o = C.project(x, y, h); if (!o) continue;
-    const sr = r * o.s * q, sx = o.x * q, sy = o.y * q, gr = dg.createRadialGradient(sx, sy, 0, sx, sy, sr);
-    gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.5, `rgba(0,0,0,${a * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = gr; dg.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    const sr = r * o.s * q; dg.globalAlpha = Math.min(1, a); dg.drawImage(lamplight(), o.x * q - sr, o.y * q - sr, sr * 2, sr * 2);
   }
-  g.drawImage(dark, 0, 0, VW, VH);
+  dg.globalAlpha = 1; g.drawImage(dark, 0, 0, VW, VH); rays();
   // Halo chaud de la Lanterne
   const L = C.project(W.CAMP.x + 36, W.CAMP.y, 135);
   if (L && L.v < 1500) { const r = 240 * L.s, gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, r); gr.addColorStop(0, 'rgba(255,214,130,.42)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(L.x - r, L.y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
-  air();
+  air(); if (!duel) Alive.over(g);
   if (duel) return Duel.over();
   // Le nom de chaque lieu, au-dessus de lui, lisible de jour comme de nuit
   g.textAlign = 'center';
@@ -390,6 +413,7 @@ function mapUrl() {
   t.fillStyle = '#8f8aa8'; t.fillRect(0, 0, c.width, c.height);
   for (let j = 0; j < n * 3; j++) for (let i = 0; i < n * 3; i++) { const x = (i + 0.5) * World.FOG_CELL / 3, y = (j + 0.5) * World.FOG_CELL / 3, z = World.zoneAt(x, y), o = World.openness(x, y); t.fillStyle = z >= 0 && !World.isOpen(z) ? '#8f8aa8' : o > -20 ? '#8fa878' : o > -90 ? '#4f7560' : '#2f5148'; t.fillRect(i * k / 3, j * k / 3, k / 3 + 0.5, k / 3 + 0.5); }
   t.lineCap = t.lineJoin = 'round';
+  for (const r of World.map().rivers) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], z = World.zoneAt(b.x, b.y); if (z >= 0 && !World.isOpen(z)) continue; t.strokeStyle = '#4aa3b8'; t.lineWidth = b.w * 2.6 * u; t.beginPath(); t.moveTo(a.x * u, a.y * u); t.lineTo(b.x * u, b.y * u); t.stroke(); }
   for (const r of World.map().trails) { if (!World.isOpen(r.zone)) continue; t.strokeStyle = r.main ? '#e9d6a6' : '#b9ad86'; t.lineWidth = r.main ? 4 : 2; t.beginPath(); r.pts.forEach((p, i) => t[i ? 'lineTo' : 'moveTo'](p.x * u, p.y * u)); t.stroke(); }
   // Ce qui n'a pas été vu reste sous le parchemin.
   const m = document.createElement('canvas'); m.width = m.height = n; const q = m.getContext('2d'); q.fillStyle = '#3a3654';

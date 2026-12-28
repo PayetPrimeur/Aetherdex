@@ -22,7 +22,23 @@ function note(freq, len, { type = 'triangle', to = freq, vol = 1, at = 0 } = {})
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.02);
 }
+/** Souffle filtré : feuillages, éclaboussures. */
+let hiss = null;
+function breath(freq, len, vol, to = freq) {
+  const c = ready(); if (!c) return;
+  if (!hiss) { hiss = c.createBuffer(1, c.sampleRate * 0.6, c.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+  s.buffer = hiss; f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.2); s.stop(t + len);
+}
+let quiet = 0;
 export const sfx = {
+  rustle(power = 0.5) { const now = performance.now(); if (now - quiet < 130) return; quiet = now; breath(2600 + Math.random() * 1400, 0.16 + power * 0.22, 0.16 + power * 0.3, 1400); },
+  chime(i, power = 1) { note([784, 880, 988, 1175, 1319, 1568][i % 6], 0.7, { type: 'sine', vol: 0.12 + power * 0.22 }); },
+  plop() { note(520, 0.12, { type: 'sine', to: 190, vol: 0.22 }); },
+  wood() { note(150 + Math.random() * 40, 0.05, { to: 90, vol: 0.2 }); },
+  tap() { note(640, 0.05, { type: 'sine', to: 820, vol: 0.2 }); },
+  open() { breath(700, 0.28, 0.2, 2200); note(392, 0.16, { type: 'sine', vol: 0.16 }); note(587, 0.24, { type: 'sine', vol: 0.16, at: 0.06 }); },
   hit(crit) {
     const now = performance.now(); if (now - last < 40) return; last = now;
     note(crit ? 420 : 210 + Math.random() * 40, 0.07, { type: 'square', to: crit ? 180 : 90, vol: crit ? 0.5 : 0.28 });

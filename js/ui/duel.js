@@ -229,7 +229,7 @@ export function update(real) {
   // Caméra : plan large sur les deux équipes, et gros plan sur celui qui déchaîne son ultime
   if (A.look && (A.look.t -= dt) <= 0) A.look = null;
   A.dim += ((ulti ? 1 : 0) - A.dim) * Math.min(1, real * 9);
-  const L = !calm.matches && A.look?.n, fit = wide ? Math.min(cam.w / 760, cam.h / 540) : Math.min(cam.w / 480, cam.h / 860), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 18 : 26) + (A.live ? 0 : wide ? 40 : 55) };
+  const L = !calm.matches && A.look?.n, fit = wide ? Math.min(cam.w / 760, cam.h / 540) : Math.min(cam.w / 480, (cam.h - (A.live ? 90 : 290)) / (A.live ? 700 : 560)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 18 : 26) + (A.live ? 0 : wide ? 40 : 115 / cam.zoom) };
   A.zoom += (want - A.zoom) * k; C.lean(A.zoom);
   const jump = Math.hypot(aim.x - cam.x, aim.y - cam.y) > 1500, z = jump ? 1 : k; cam.x += (aim.x - cam.x) * z; cam.y += (aim.y - cam.y) * z;
   A.shake *= Math.exp(-real * 9);

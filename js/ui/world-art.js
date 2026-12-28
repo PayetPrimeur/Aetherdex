@@ -4,6 +4,7 @@ import { artOf } from './sprites.js';
 import { ART } from '../data/art-list.js';
 import { lookOf } from '../data/characters.js';
 import { NPCS } from '../data/story-config.js';
+import { FLORA } from './flora.js';
 
 const cache = new Map();
 const NAMES = { n: 'ressource-', b: 'lieu-', x: 'epreuve-', p: 'decor-', m: 'monument-' };
@@ -61,6 +62,7 @@ const PROPS = {
   buisson: [80, 50, (g, v) => { shade(g, 24); const c = ['#27493f', '#30503c', '#254341'][v]; oval(g, c, -12, -10, 15, 12); oval(g, c, 12, -10, 15, 11); oval(g, '#3a6250', 0, -17, 14, 12); }],
   roseau: [60, 80, (g, v) => { for (let i = -2; i < 3; i++) { line(g, '#4c6c60', 3, i * 6, 0, i * 9 + v, -40 - (i & 1) * 12); oval(g, '#7a5a48', i * 9 + v, -46 - (i & 1) * 12, 3, 8); } }],
 };
+Object.assign(PROPS, FLORA);
 export const prop = (kind, v) => { const [w, h, fn] = PROPS[kind]; return bake(`p${kind}${v}`, w, h, (g) => fn(g, v)); };
 
 const NODE = {
