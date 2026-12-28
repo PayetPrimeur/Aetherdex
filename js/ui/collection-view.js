@@ -1,4 +1,4 @@
-// Collection : équipe, presets, catalogue des 493 créatures, fiche détaillée.
+// Collection : équipe, presets, catalogue de la bêta, fiche détaillée.
 import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';

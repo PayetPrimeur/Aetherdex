@@ -8,7 +8,7 @@ Le jeu est déjà prêt à recevoir les images. Une image rangée sous le bon no
 2. **Les fonds d'écran et le héros** (début du lot 1). C'est ce qui se voit le plus.
 3. **Les 15 premières images validées servent à entraîner un modèle de style** dans l'outil. Toutes les suivantes sortent de ce modèle.
 4. **Le Mangeur d'aubes**, puis le décor du premier biome.
-5. **Équipement**, puis les créatures, de la plus rare à la plus commune.
+5. **Équipement**, puis les 72 créatures de la bêta, de la plus rare à la plus commune.
 
 Une image qui jure avec les autres se refait, même si elle est belle seule.
 
@@ -35,7 +35,7 @@ Full body, single character, three-quarter view FACING LEFT, neutral confident s
 92% of the image height, centered, filling about 85% of the height. Transparent background. No ground, no cast shadow.
 Subject: [SUJET]
 ```
-Les trois stades d'une même lignée gardent la même couleur dominante et le même trait distinctif, en plus imposant.
+Une seule créature par lignée dans la bêta : chacune a sa propre silhouette. Plus elle est rare, plus elle est imposante et détaillée.
 
 **Héros vu en grand** : comme un personnage, `heroic, more detailed costume`.
 

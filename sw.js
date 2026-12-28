@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-4eb1035959';
+const CACHE = 'aetherdex-e2b15219f0';
 const FILES = [
  "./",
  "css/animations.css",
@@ -38,6 +38,7 @@ const FILES = [
  "js/data/gear-config.js",
  "js/data/hero-config.js",
  "js/data/lessons.js",
+ "js/data/roster.js",
  "js/data/runes-config.js",
  "js/data/skills.js",
  "js/data/story-config.js",

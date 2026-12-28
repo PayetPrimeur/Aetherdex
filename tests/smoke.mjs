@@ -42,8 +42,15 @@ on('mons team runes gear upgrades', P.invalidateTeam);
 await Cat.loadCatalog();
 Q.initQuests();
 
+await test('bêta : 72 créatures, chaque type, rôle, rareté, classe et région bien servi, une par lignée', () => {
+  const c = Cat.all(), n = (f) => c.filter(f).length; assert.equal(c.length, 72); assert.equal(new Set(c.map((x) => x.line)).size, 72);
+  for (const t of TYPE_KEYS) { assert(n((x) => x.types.includes(t)) >= 5, t); assert(c.some((x) => x.types.includes(t) && !classOf(x) && RARITIES.indexOf(x.rarity) >= 2), `boss ${t}`); }
+  for (const r of ['gardien', 'lame', 'traqueur', 'soutien', 'arcaniste']) assert(n((x) => roleOf(x) === r) >= 13, r); for (const k of Object.keys(CLASSES)) assert(n((x) => classOf(x) === k) >= 2, k); for (let r = 1; r < 5; r++) assert.equal(n((x) => x.region === r), 18);
+  newGame(); S.res.cles = 200; for (let i = 0; i < 20; i++) for (const x of G.pull('perso', 10)) assert(c.includes(x.sp)); for (let f = 1; f <= 80; f++) for (const u of K.encounter('campaign', f).units) assert(c.some((x) => x.id === u.sp.id));
+  const old = Cat.complete().find((x) => !c.includes(x)).id; P.obtain(old); assert(hydrate(JSON.parse(JSON.stringify(S))).mons[old] && P.ownedList().some((m) => m.id === old), 'une créature hors bêta reste à son joueur');
+});
 await test('catalogue : 493 créatures uniques, 4 régions, 18 types, 5 raretés', () => {
-  const c = Cat.all();
+  const c = Cat.complete();
   assert.equal(c.length, 493);
   assert.equal(new Set(c.map((x) => x.id)).size, 493);
   assert.equal(new Set(c.map((x) => x.name)).size, 493);
@@ -52,7 +59,7 @@ await test('catalogue : 493 créatures uniques, 4 régions, 18 types, 5 raretés
   for (const r of RARITIES) assert(c.some((x) => x.rarity === r), r);
 });
 await test('classes : 10 classes présentes, accordées au rôle, une seule par lignée, portraits valides', () => {
-  const c = Cat.all(), seen = new Set(), line = new Map();
+  const c = Cat.complete(), seen = new Set(), line = new Map();
   for (const s of c) {
     const k = classOf(s);
     if (k) { seen.add(k); assert.equal(CLASSES[k].role, roleOf(s)); }
@@ -155,8 +162,9 @@ await test('effets de combat : bouclier, énergie, soins, épines, second souffl
   newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); const foes = K.encounter('campaign', 12).units, mk = (fx, more = {}) => P.teamStats().members.map((u) => ({ ...u, fx, ...more }));
   const b = B.createBattle({ allies: mk({ rempart: 0.2, etincelle: 40 }), foes, rng: seeded(2) }); for (const u of b.units.filter((x) => x.side === 0)) { assert(Math.abs(u.shield - u.max * 0.2) < 1e-6); assert.equal(u.energy, 70); }
   for (const k of Rc.FX_KEYS) { const x = B.createBattle({ allies: mk({ [k]: Rc.fxValue(k, 1) }), foes: foes.map((f) => ({ ...f, fx: { [k]: Rc.fxValue(k, 1) } })), rng: seeded(5) }); while (!x.over) { B.step(x, 0.05); for (const u of x.units) assert(Number.isFinite(u.hp) && u.hp >= 0 && u.hp <= u.max + 1e-6 && u.energy <= 100, k); } }
-  const lost = (res) => { const x = B.createBattle({ allies: mk({}, { res }), foes, rng: seeded(6) }); for (let i = 0; i < 100; i++) B.step(x, 0.05); return x.units.filter((u) => u.side === 0).reduce((n, u) => n + u.max - u.hp, 0); };
-  assert(lost(Object.fromEntries(Object.keys(Gc.VEINS).map((v) => [v, 0.6]))) < lost({}) * 0.75);
+  // PV démultipliés : personne ne tombe, on mesure donc bien les dégâts reçus.
+  const lost = (res) => { let n = 0; for (let k = 0; k < 6; k++) { const x = B.createBattle({ allies: mk({}, { res }).map((u) => ({ ...u, hp: u.hp * 50, role: 'lame' })), foes: foes.map((f) => ({ ...f, hp: f.hp * 50 })), rng: seeded(6 + k) }); for (let i = 0; i < 300; i++) B.step(x, 0.05); n += x.units.filter((u) => u.side === 0).reduce((a, u) => a + u.max - u.hp, 0); } return n; };
+  assert(lost(Object.fromEntries(Object.keys(Gc.VEINS).map((v) => [v, 0.6]))) < lost({}) * 0.6);
 });
 await test('partie d\'avant l\'équipement : runes converties, poussière rendue, trois au plus par créature, équipe habillée', () => {
   newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); const old = JSON.parse(JSON.stringify(S)), id = S.team[0]; old.v = 4; old.runes = {}; delete old.gear; delete old.res.eclats; delete old.res.poincons; old.res.dust = 100; for (const m of Object.values(old.mons)) delete m.gear;
@@ -279,7 +287,7 @@ await test('adaptateur externe : utilisé s\'il est valide, sinon retour au cata
   Cat.registerCatalogAdapter(async (p) => { p(0.5); return Array.from({ length: 493 }, (_, i) => ({ id: i + 1, name: `Test ${i}`, types: ['eau'], region: 1 + (i % 4), rarity: RARITIES[i % 5], base: { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 } })); });
   await Cat.loadCatalog(); assert.equal(Cat.catalogSource(), 'externe'); assert.equal(Cat.byId(1).name, 'Test 0');
   Cat.registerCatalogAdapter(async () => { throw new Error('réseau'); });
-  await Cat.loadCatalog(); assert.equal(Cat.catalogSource(), 'local'); assert.equal(Cat.all().length, 493);
+  await Cat.loadCatalog(); assert.equal(Cat.catalogSource(), 'local'); assert.equal(Cat.complete().length, 493);
   console.warn = warn;
 });
 await test('hors connexion : tous les fichiers du jeu sont dans sw.js', () => {

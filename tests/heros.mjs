@@ -1,7 +1,7 @@
 // Équité des classes du héros : chaque bonus affronte les autres, à équipes identiques. Usage : node tests/heros.mjs [équipes]
 import { seeded, pick } from '../js/core/rng.js';
 import { battleStats } from '../js/core/formulas.js';
-import { loadCatalog, all } from '../js/data/catalog-provider.js';
+import { loadCatalog, complete as all } from '../js/data/catalog-provider.js';
 import { roleOf, ROLES } from '../js/data/skills.js';
 import { HEROES, released, withHero } from '../js/data/hero-config.js';
 import * as B from '../js/systems/battle.js';

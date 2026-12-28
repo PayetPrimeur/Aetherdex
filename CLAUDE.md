@@ -18,6 +18,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par créature).
 - **Un décor par biome, tiré de son world boss** (`BIOMES` dans `js/data/world-config.js`) ; ses 6 zones le partagent, les traces du boss augmentent vers lui. Dire « biome » et « zone », jamais « contrée ».
+- Bêta limitée à 72 créatures sur 493 (`js/data/roster.js`, validé par Romain). `all()` = celles en jeu, `complete()` = tout le catalogue.
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.

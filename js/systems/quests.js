@@ -2,6 +2,7 @@
 import { S, changed } from '../core/state.js';
 import { on, emit } from '../core/events.js';
 import { dayKey, weekKey } from '../data/events-config.js';
+import { ROSTER } from '../data/roster.js';
 import { grant, ownedList } from './progression.js';
 
 export const DAILY = [
@@ -28,7 +29,7 @@ export const WEEKLY = [
 // Succès à paliers. value() lit une valeur à vie.
 export const ACHIEVEMENTS = [
   { id: 'stage',   label: 'Palier atteint',            tiers: [10, 25, 50, 75, 100, 150, 200], value: () => S.campaign.best },
-  { id: 'dex',     label: 'Espèces découvertes',       tiers: [15, 40, 80, 150, 250, 350, 493], value: () => ownedList().length },
+  { id: 'dex',     label: 'Espèces découvertes',       tiers: [10, 20, 32, 45, 58, 66, 72], value: () => ownedList().filter((m) => ROSTER.has(m.id)).length },
   { id: 'kills',   label: 'Combats gagnés',            tiers: [10, 50, 200, 600, 2000], value: () => S.stats.battle || 0 },
   { id: 'pulls',   label: 'Invocations',               tiers: [10, 50, 150, 400, 1000], value: () => S.stats.pull || 0 },
   { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },

@@ -213,6 +213,10 @@ Plus la ligne est haute, plus c'est risqué. On peut dépasser le jet parfait de
 
 Les runes donnent un **effet**, jamais une statistique. Trois par créature, toutes différentes, parmi douze : bouclier de départ, énergie de départ, soin quand elle abat un ennemi, renvoi de dégâts, première action renforcée, second souffle, etc. Niveau 10 maximum, chaque amélioration réussit. Les anciennes runes sont converties et leur poussière est rendue.
 
+## Créatures de la bêta
+
+72 sur 493 : 16 communes, 20 rares, 18 épiques, 12 légendaires, 6 mythiques. 43 monstres et 29 humanoïdes, une seule par lignée. Chaque type compte au moins 5 créatures, chaque rôle 14 ou 15, chaque région 18. Liste dans `js/data/roster.js`.
+
 ## Équipe
 
 - 2 / 3 / 5 du même type : +10 / +22 / +55 % d'attaque pour ce type.
@@ -234,4 +238,4 @@ Un étage de donjon gagné se **balaie**, avec arrêt sur rune légendaire, sac 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. `GRAINE=3 node tests/sim.mjs 14 4` change la chance du joueur. Sur 8 parties, le gardien du premier biome tombe entre le jour 7 et le jour 13, le plus souvent au jour 9, après environ 6 h de jeu actif (jour 5 à 9 et 4 h avant l'équipement). Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. `GRAINE=3 node tests/sim.mjs 14 4` change la chance du joueur. Sur 8 parties, le world boss du premier biome tombe entre le jour 5 et le jour 8, le plus souvent au jour 7, après environ 4 h 45 de jeu actif. Avec moins de créatures, les doublons viennent plus vite : c'était le jour 9 avec les 493. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
