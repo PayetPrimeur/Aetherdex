@@ -1,8 +1,30 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-6ca3201157';
+const CACHE = 'aetherdex-47ed164bf6';
 const FILES = [
  "./",
+ "art3d/gens.bin",
+ "art3d/n_Bark_DeadTree.webp",
+ "art3d/n_Bark_NormalTree.webp",
+ "art3d/n_Bark_TwistedTree.webp",
+ "art3d/n_Flowers.webp",
+ "art3d/n_Leaf_Pine_C.webp",
+ "art3d/n_Leaves.webp",
+ "art3d/n_Leaves_NormalTree_C.webp",
+ "art3d/n_Leaves_TwistedTree_C.webp",
+ "art3d/n_Mushrooms.webp",
+ "art3d/n_PathRocks_Diffuse.webp",
+ "art3d/n_Rocks_Diffuse.webp",
+ "art3d/nature.bin",
+ "art3d/oeil.webp",
+ "art3d/paysan.webp",
+ "art3d/peau_f.webp",
+ "art3d/peau_m.webp",
+ "art3d/peau_tf.webp",
+ "art3d/peau_tm.webp",
+ "art3d/poil1.webp",
+ "art3d/poil2.webp",
+ "art3d/rodeur.webp",
  "css/animations.css",
  "css/atelier.css",
  "css/battle.css",
@@ -79,6 +101,7 @@ const FILES = [
  "js/ui/explore-view.js",
  "js/ui/figures.js",
  "js/ui/flora.js",
+ "js/ui/folk.js",
  "js/ui/gacha-view.js",
  "js/ui/gear-view.js",
  "js/ui/hero-view.js",
@@ -95,6 +118,12 @@ const FILES = [
  "js/ui/toasts.js",
  "js/ui/world-art.js",
  "js/ui/world-view.js",
+ "js/ui3d/light.js",
+ "js/ui3d/models.js",
+ "js/ui3d/painter.js",
+ "js/ui3d/people.js",
+ "js/ui3d/world3d.js",
+ "js/vendor/three.module.min.js",
  "manifest.webmanifest"
 ];
 

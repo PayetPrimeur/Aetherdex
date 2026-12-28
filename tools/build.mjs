@@ -9,11 +9,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const walkArt = (dir) => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkArt(`${dir}/${e.name}`) : [`${dir}/${e.name}`])).filter((f) => /\.(webp|png|avif)$/.test(f));
 const walk = (dir) => readdirSync(join(root, dir), { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
-  .filter((f) => /\.(js|css|woff2|png)$/.test(f));
+  .filter((f) => /\.(js|css|woff2|png|webp|bin)$/.test(f));
 // Images déposées dans art/ : la liste est écrite ici, le jeu les utilise à la place des dessins par code.
 const art = existsSync(join(root, 'art')) ? walkArt('art').sort() : [];
 writeFileSync(join(root, 'js/data/art-list.js'), `// Généré par tools/build.mjs depuis le dossier art/ : ne pas modifier à la main.\nexport const ART = ${JSON.stringify(Object.fromEntries(art.map((f) => [f.slice(4).replace(/\.[a-z0-9]+$/, ''), f])), null, 1)};\n`);
-const files = ['index.html', 'manifest.webmanifest', ...['css', 'fonts', 'icons', 'js'].flatMap(walk), ...art].sort();
+const files = ['index.html', 'manifest.webmanifest', ...['art3d', 'css', 'fonts', 'icons', 'js'].flatMap(walk), ...art].sort();
 const hash = createHash('sha1');
 for (const f of files) hash.update(f).update(readFileSync(join(root, f)));
 

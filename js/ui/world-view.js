@@ -29,6 +29,7 @@ import { openExpedition } from './expedition-view.js';
 import { talk, look, speech } from './talk-view.js';
 import * as Explore from './explore-view.js';
 import { toast } from './toasts.js';
+import { FOLK, HERO, foeLook } from './folk.js';
 
 let cv, g, dark, dg, VW = 0, VH = 0, dpr = 1;
 const { cam } = C;
@@ -257,6 +258,48 @@ function air() {
   g.globalAlpha = 1;
 }
 
+/* ---------- Rendu 3D : le décor et les gens. L'interface reste dessinée ici, par-dessus ---------- */
+let three = null, was = null;
+/** Se charge pendant l'écran titre. En cas d'échec, l'ancien rendu 2D continue. */
+async function wake3d() { try { const m = await import('../ui3d/world3d.js'); m.start($('#world3d')); m.size(VW, VH); three = m; } catch (e) { console.warn('3D indisponible', e); $('#world3d').remove(); } }
+const STILL = new Set(['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore', 'voute']);
+function draw3d(dt) {
+  const p = S.world, items = [], floors = [], overs = [], lights = [], tags = [], folk = [];
+  const inside = (x, y, m = 130) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -40 && q.y < VH + 260 * q.s; };
+  // Le héros : son regard suit ses pas
+  const mx = was ? p.x - was.x : 0, my = was ? p.y - was.y : 0, go = Math.hypot(mx, my), jump = Alive.air(); if (go > 0.4) me.face = Math.atan2(mx, my); was = { x: p.x, y: p.y };
+  const sp = speech(); if (sp && sp.who) me.face = Math.atan2(sp.x - p.x, sp.y - p.y);
+  folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
+  World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.board(`deco${q.x},${q.y}`, Art.prop(q.kind, q.v), q.x, q.y, q.s); });
+  for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.board('n' + n.id, Art.nodeArt(n.kind), n.x, n.y, 1.1, Math.abs(Math.sin(clock * 2 + n.x)) * 3);
+  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.board('m' + l.id, Art.markArt(l.id), l.x, l.y, 1.05);
+  Alive.scene(g, items, floors); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
+  const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
+  for (const t of things()) {
+    if (!inside(t.x, t.y, 200)) continue;
+    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0) tags.push(t);
+    const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
+    if (t.view) { three.board('lieu' + t.id, Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.x, t.y, t.id === 'lanterne' ? 210 : 96); }
+    else if (t.gate) { three.board(t.id, Art.placeArt('arche'), t.x, t.y, 0.72); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
+    else if (t.lamp) { three.board(t.id, Art.placeArt('lanterne'), t.x, t.y, 0.6); if (t.ready) pin(t.x, t.y, 168); }
+    else if (t.npc) { folk.push({ id: t.id, key: t.id, look: FOLK[t.npc], idle: 'Idle_Talking_Loop', x: t.x, y: t.y, face: near }); if (t.sign && !sp) pin(t.x, t.y, 118, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }
+    else if (t.spot) { floors.push([() => { g.globalAlpha = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(t.x, t.y, 25, 0, 7); g.stroke(); g.globalAlpha = 1; }, t.x, t.y]); pin(t.x, t.y, 30, '#ffe7ac'); }
+    else if (t.foe) { const us = t.foe.units, lead = us.find((u) => u.boss) || us[0]; [lead, ...us.filter((u) => u !== lead).slice(0, 2)].forEach((u, i) => { const look = foeLook(u.sp, !!u.boss); folk.push({ id: t.id + i, key: `${u.sp.id}${!!u.boss}`, look, x: t.x + [0, -66, 66][i], y: t.y - (i ? 26 : 0), face: near, tall: u.boss ? 1.55 : 1 }); }); if (far < 420) pin(t.x, t.y, lead.boss ? 190 : 124, '#ff9a85'); }
+  }
+  three.render(dt, cam, folk);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH);
+  if (goal) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
+  for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
+  const row = items.map(([y, fn, x]) => ({ q: C.project(x, y), x, y, fn })).filter((o) => o.q && o.q.v < C.FAR), wide = VW / cam.zoom * 1.05 + 160, B = 170;
+  // La brume recouvre les zones fermées
+  for (let j = Math.floor((cam.y - C.FAR) / B); j <= (cam.y + 800) / B; j++) for (let i = Math.floor((cam.x - wide) / B); i <= (cam.x + wide) / B; i++) { const x = (i + (j & 1) / 2) * B, y = j * B, z = World.zoneAt(x, y), a = x < -100 || y < -100 || x > W.WIDTH + 100 || y > W.HEIGHT + 100 ? 1 : z < 0 ? 0 : fogs[z]; if (a < 0.02) continue; const q = C.project(x, y); if (q && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s) row.push({ q, puff: a, i: i * 7 + j * 13 }); }
+  row.sort((a, b) => b.q.v - a.q.v);
+  for (const o of row) { if (o.puff) { g.setTransform(dpr, 0, 0, dpr, 0, 0); Land.puff(o.q, o.i, clock, Math.min(0.96, o.puff)); } else { C.stand(g, dpr, o.x, o.y, o.q); o.fn(); } }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); for (const fn of overs) fn(); Alive.over(g);
+  if (Explore.carried()) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 104); g.setTransform(dpr, 0, 0, dpr, 0, 0); } }
+  hud(p, tags);
+}
+
 const FLAT = new Set(['mare', 'morsure', 'nenuphars']);              // couchés sur le sol : dessinés avant tout le reste
 /** Le sol prend la couleur du bosquet qu'il porte. */
 function tints() {
@@ -370,6 +413,10 @@ function draw() {
   if (L && L.v < 1500) { const r = 240 * L.s, gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, r); gr.addColorStop(0, 'rgba(255,214,130,.42)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(L.x - r, L.y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
   air(); if (!duel) Alive.over(g);
   if (duel) return Duel.over();
+  hud(p, tags);
+}
+/** Noms des lieux, butin et rond de déplacement. */
+function hud(p, tags) {
   // Le nom de chaque lieu, au-dessus de lui, lisible de jour comme de nuit
   g.textAlign = 'center';
   if (!speech()) for (const t of tags) { g.globalAlpha = t.show; label(t); } g.globalAlpha = 1;
@@ -434,10 +481,11 @@ export function frame(now) {
   closeUp += ((sp ? 1.5 : 1) - closeUp) * k; C.lean(closeUp);
   if (sp && Math.abs(sp.x - S.world.x) > 6) me.dir = sp.x > S.world.x ? 1 : -1;
   cam.x += (tx - cam.x) * (far ? 1 : k); cam.y += (ty - cam.y) * (far ? 1 : k);
-  draw(); compass(); placeBubble(); speechAt(); if (ms < 200) ease(ms);
+  if (three) draw3d(dt); else draw(); compass(); placeBubble(); speechAt(); if (ms < 200) ease(ms);
 }
 function size(keep) {
   VW = innerWidth; VH = innerHeight; if (keep !== true) dpr = Math.min(2, devicePixelRatio || 1); C.lens(VW, VH);
+  three?.size(VW, VH);
   cv.width = VW * dpr; cv.height = VH * dpr; dark.width = Math.ceil(VW / 4); dark.height = Math.ceil(VH / 4);
 }
 
@@ -468,7 +516,7 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); quickNav(); let was = ''; try { was = localStorage.getItem('aetherdex-menu'); } catch { /* navigation privée */ } fold(was === '1');
+  World.place(); size(); wake3d(); quickNav(); let was = ''; try { was = localStorage.getItem('aetherdex-menu'); } catch { /* navigation privée */ } fold(was === '1');
   setInterval(() => { if (document.hidden) return; pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   World.discover();
