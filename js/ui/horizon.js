@@ -78,7 +78,7 @@ export function bridges(items, lights) {
     const c = b.pts[b.pts.length >> 1]; if (!close(c)) continue;
     const n = b.pts.length - 1, up = (k) => World.rise(b, k);
     if (b.kind === 'gue') {
-      for (let i = 1; i < n; i += 2) { const p = b.pts[i], x = p.x + Math.sin(i * 5) * 9, y = p.y + Math.cos(i * 7) * 7, q = C.project(x, y); if (!q) continue; const r = (22 + (i * 7) % 9) * q.s; flat(); for (const [dx, dy, m, col, a] of [[0, 3, 1.28, '#d6fbff', 0.35], [0, 4, 1.04, '#2f3f48', 1], [0, -3, 1, '#7f8f96', 1], [-3, -6, 0.68, '#a9bab8', 1]]) { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.ellipse(q.x + dx * q.s, q.y + dy * q.s, r * m, r * m * 0.68, 0, 0, 7); g.fill(); } g.globalAlpha = 1; }
+      World.stones(b).forEach((p, i) => { const dip = p.dip || 0, q = C.project(p.x, p.y); if (!q) return; const r = (25 + (i * 7) % 6) * q.s; flat(); for (const [dx, dy, m, col, a] of [[0, 4, 1.3 + dip * 0.5, '#d6fbff', 0.32 + dip * 0.3], [0, 6, 1.05, '#2f3a38', 1], [0, -4 + dip * 7, 1, '#7c857c', 1], [-3, -7 + dip * 7, 0.7, '#a3ab9c', 1], [6, -3 + dip * 7, 0.3, '#5f8a4c', 1]]) { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.ellipse(q.x + dx * q.s, q.y + dy * q.s, r * m, r * m * 0.66, 0, 0, 7); g.fill(); } g.globalAlpha = 1; });
       continue;
     }
     const [dark, mid, lit] = WOOD[b.kind];

@@ -5,24 +5,19 @@ import { fmt } from '../core/formulas.js';
 import { TYPES, TYPE_KEYS } from '../data/types.js';
 import { DUNGEONS, RUNES_PER_RUN, GEAR_PER_RUN, eclatGain, essenceGain, towerReward, raidTier } from '../data/dungeons.js';
 import { byId } from '../data/characters.js';
-import { TITANS } from '../data/foes.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
-import { $, action, closeDialog, img, openDialog, resIco, rewardTxt, refreshNeeds, elIco } from './dom.js';
-import { artUrl } from './stage-art.js';
+import { $, action, closeDialog, openDialog, resIco, rewardTxt, refreshNeeds, elIco } from './dom.js';
 import { spoils } from './arena-view.js';
-import { sceneUrl } from './sprites.js';
 import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
 const o = { runs: 2, stopRare: true, floor: { forge: 0, runes: 0, eveil: 0 }, type: null };
-const SCENE = { forge: 3, runes: 1, eveil: 2, tour: 3, raid: 4 };
-const FACE = { forge: 'Le Maître de forge', runes: 'Le Carrier', eveil: 'La Reine Humus', tour: 'La Bourrasque', raid: 'Mâche-Nuit' };
 const typeOf = (key) => (DUNGEONS[key].chooseType ? (o.type ||= byId(S.team.find(Boolean))?.types[0] || 'feu') : null);
 
 function card(key) {
-  const d = DUNGEONS[key], open = K.isUnlocked(key), face = TITANS.find((x) => x.name === FACE[key]), max = K.maxFloor(key), floor = d.sweep ? (o.floor[key] ||= max) : key === 'tour' ? S.tower.floor : 1;
+  const d = DUNGEONS[key], open = K.isUnlocked(key), max = K.maxFloor(key), floor = d.sweep ? (o.floor[key] ||= max) : key === 'tour' ? S.tower.floor : 1;
   let low = `<p>Palier ${d.unlock}</p>`;
   if (open) {
     const why = K.blocker(key, floor), over = floor > d.floors, clear = K.isCleared(key, floor), foe = over ? 0 : K.encounter(key, floor, typeOf(key)).power, mine = teamStats().power, extra = K.extraPrice(key), left = K.triesLeft(key);
@@ -32,19 +27,24 @@ function card(key) {
       ${Number.isFinite(left) ? `<div class="pips" role="img" aria-label="${left} essais restants">${Array.from({ length: Math.max(left, d.tries) }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</div>` : ''}
       <div class="row">${extra ? `<button class="btn main grow" data-act="buyTry" data-k="${key}" data-need="crystals:${extra}">+1 essai ${resIco('crystals', extra)}</button>` : `${clear ? `<button class="btn grow" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>Balayer</button>` : ''}<button class="btn main grow" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${left <= 0 ? 'Demain' : why && floor <= d.floors ? why : 'Entrer'}</button>`}</div>`;
   }
-  return `<article class="gate ${open ? '' : 'off'}" data-key="${key}"><div class="view-in" style='background-image:${artUrl(`donjons/${key}`) ? `url("${artUrl(`donjons/${key}`)}")` : sceneUrl(SCENE[key])}'><h2>${d.label}</h2><button class="orb-btn" style="position:absolute;right:8px;bottom:8px;z-index:2" data-act="gateInfo" data-k="${key}" aria-label="Détails">i</button>${img(face)}</div><div class="low">${low}</div></article>`;
+  return `<section class="camp-note" data-key="${key}"><h2>${d.label}</h2><button class="orb-btn" data-act="gateInfo" data-k="${key}" aria-label="Détails">i</button><div class="low">${low}</div></section>`;
 }
+/** Cinq portes taillées dans la falaise : place, lueur, et ce qui les distingue. */
+const DOOR = { forge: [25, 74, '#ff9a3c'], runes: [73, 54, '#7fc4ff'], eveil: [24, 34, '#8fe07a'], tour: [62, 20, '#cfe4ff'], raid: [76, 85, '#ff5a52'] };
+const SHAPE = {
+  forge: '<path d="M16 100V52Q16 14 50 14T84 52V100" fill="none" stroke="#6b4a35" stroke-width="13"/><path d="M8 30 26 10 34 22 16 42ZM92 30 74 10 66 22 84 42Z" fill="#8a93a0"/>',
+  runes: '<path d="M14 100 20 30 38 12H62L80 30 86 100" fill="none" stroke="#5f6d80" stroke-width="13" stroke-linejoin="round"/><path d="M50 2V20M44 8 50 14 56 8M13 70 22 64M87 70 78 64" stroke="#bfe6ff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  eveil: '<path d="M14 100C6 60 22 16 50 12 78 16 94 60 86 100" fill="none" stroke="#5d4433" stroke-width="14"/><g fill="#5f9a4c"><ellipse cx="24" cy="30" rx="13" ry="9"/><ellipse cx="50" cy="9" rx="15" ry="9"/><ellipse cx="78" cy="31" rx="13" ry="9"/><ellipse cx="11" cy="62" rx="8" ry="11"/><ellipse cx="89" cy="64" rx="8" ry="11"/></g>',
+  tour: '<path d="M12 100V4H26V14H36V4H64V14H74V4H88V100" fill="#8b8a9c"/><path d="M12 100V4H26V100Z" fill="#fff" fill-opacity=".14"/>',
+  raid: '<path d="M10 100 14 40 2 10 28 22 50 4 72 22 98 10 86 40 90 100" fill="#4a2a2e"/><path d="M28 34 34 48 42 36 50 50 58 36 66 48 72 34" fill="#f3e3c4"/>',
+};
+const portal = (key) => { const [x, y, c] = DOOR[key], open = K.isUnlocked(key); return `<button class="portal ${open ? '' : 'off'}" style="--x:${x}%;--y:${y}%;--c:${c}" data-act="toGate" data-k="${key}" aria-pressed="${key === o.at}"><svg viewBox="0 0 100 104" aria-hidden="true"><defs><radialGradient id="d${key}" cy=".75"><stop stop-color="#fff8e0"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="#1a100b"/></radialGradient></defs><ellipse cx="50" cy="101" rx="50" ry="6" fill="#000" fill-opacity=".4"/>${key === 'tour' || key === 'raid' ? SHAPE[key] : ''}<path class="glow" d="M22 100V56Q22 24 50 24T78 56V100Z" fill="url(#d${key})"/>${key === 'tour' || key === 'raid' ? '' : SHAPE[key]}${open ? '' : '<path d="M36 66V58A14 14 0 0 1 64 58V66" fill="none" stroke="#d9c9a2" stroke-width="6"/><rect x="31" y="66" width="38" height="28" rx="5" fill="#c99a4c"/>'}</svg><b>${DUNGEONS[key].label}</b></button>`; };
 export function render(view) {
-  const keep = root === view ? $('.gates', view)?.scrollLeft : 0;
-  root = view;
-  view.innerHTML = `<div class="tabs3 five">${Object.entries(DUNGEONS).map(([k, d]) => `<button data-act="toGate" data-k="${k}" ${K.isUnlocked(k) ? '' : 'class="shut"'}>${d.label}</button>`).join('')}</div><div class="gates">${Object.keys(DUNGEONS).map(card).join('')}</div>`;
-  const g = $('.gates', view); if (keep) g.scrollLeft = keep;
-  // L'onglet du donjon au centre s'allume tout seul quand on glisse.
-  const lit = () => { const mid = g.scrollLeft + g.clientWidth / 2, all = [...g.children], at = all.reduce((a, c) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - mid) ? c : a), all[0]); for (const b of view.querySelectorAll('.five button')) b.setAttribute('aria-pressed', b.dataset.k === at.dataset.key); };
-  g.addEventListener('scroll', lit, { passive: true }); lit();
+  root = view; o.at ||= 'forge';
+  view.innerHTML = `<div class="cliff"><div class="doors">${Object.keys(DUNGEONS).map(portal).join('')}</div>${card(o.at)}</div>`;
   refreshNeeds();
 }
-action('toGate', ({ k }) => { const g = $('.gates', root), c = $(`.gate[data-key="${k}"]`, g); g.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - g.clientWidth / 2, behavior: 'smooth' }); });
+action('toGate', ({ k }) => { o.at = k; render(root); });
 action('step', ({ k, d }) => { o.floor[k] = Math.min(K.maxFloor(k), Math.max(1, o.floor[k] + Number(d))); render(root); });
 action('gateInfo', ({ k }) => { const d = DUNGEONS[k], n = o.floor[k] || 1, gain = { forge: `${GEAR_PER_RUN} pièces, environ ${eclatGain(n)} éclats, parfois une clé de forge. Légendaires à partir de l'étage 4`, runes: `${RUNES_PER_RUN} runes et de la poussière. Mythiques à partir de l'étage 5`, eveil: `Environ ${essenceGain(n)} essences et des fragments`, tour: rewardTxt(towerReward(S.tower.floor)), raid: S.raid.best ? `Ton rang : ${raidTier(S.raid.best)}` : 'Pas encore de record' }[k];
   openDialog(() => `<h1>${d.label}</h1><p>${d.desc}</p><p>${gain}.</p>${d.sweep ? `<p>Un étage gagné se balaie : tu reçois les récompenses sans rejouer. Deux essais gratuits par jour, puis deux de plus en cristaux. Une défaite ne coûte rien.</p><label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire</label>` : ''}`); });

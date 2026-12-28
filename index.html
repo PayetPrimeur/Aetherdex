@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="css/type.css">
 <link rel="stylesheet" href="css/animations.css">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/atelier.css">
 </head>
 <body>
 <div id="boot"><h1>AetherDex</h1><div class="bar"><i id="boot-bar" style="transform:scaleX(.05)"></i></div><p class="small" id="boot-text">La Lanterne s'allume</p></div>
@@ -37,7 +38,8 @@
 <div id="hunt" role="status" hidden></div>
 <nav id="quick-nav" aria-label="Accès rapide" hidden></nav>
 <div id="banner" aria-live="polite"></div>
-<div id="prompt" hidden></div>
+<button id="prompt" data-act="interact" hidden></button>
+<div id="speech" hidden></div>
 <section id="panel" aria-label="Lieu"><div class="panel-top"><button class="icon-btn" data-act="leavePanel" aria-label="Revenir au monde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button><b id="panel-name"></b><span id="panel-res"></span></div><main class="view" id="view"></main></section>
 
 <dialog id="dialog"></dialog>

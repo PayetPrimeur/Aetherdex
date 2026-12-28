@@ -26,7 +26,7 @@ import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { openExpedition } from './expedition-view.js';
-import { talk, look } from './talk-view.js';
+import { talk, look, speech } from './talk-view.js';
 import * as Explore from './explore-view.js';
 import { toast } from './toasts.js';
 
@@ -34,11 +34,11 @@ let cv, g, dark, dg, VW = 0, VH = 0, dpr = 1;
 const { cam } = C;
 const me = { dir: 1, step: 0, moving: false };
 let goal = null, goalAct = null, stick = null, stuck = 0, near = null, clock = 0;
-let steps = [], bits = [], lastZone = null, saveT = 0;
+let walking = false, steps = [], bits = [], lastZone = null, saveT = 0;
 const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]');
+const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]') || !!speech();
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
@@ -79,6 +79,7 @@ function lamp(z) {
 
 /* ---------- Commandes ---------- */
 function down(e) {
+  if (speech()) return action.run('talkNext', {});
   if (blocked() || stick) return;
   cv.setPointerCapture?.(e.pointerId);
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false };
@@ -119,7 +120,11 @@ function update(dt) {
     const ex = goal.x - p.x, ey = goal.y - p.y, d = Math.hypot(ex, ey);
     if (d < 8) goal = null; else { dx = ex / d; dy = ey / d; }
   }
-  me.moving = Math.hypot(dx, dy) > 0.08;
+  if (Alive.leaping() || (Math.hypot(dx, dy) > 0.08 && Alive.tryLeap(p, dx, dy))) {
+    const side = Alive.leapOn(p, dt); if (Math.abs(side) > 2) me.dir = side > 0 ? 1 : -1;
+    if (!Alive.leaping()) { World.discover(); markDirty(); } Alive.tick(dt, p, false, banner); if (near) { near = null; prompt(); } me.moving = false; return;
+  }
+  me.moving = Math.hypot(dx, dy) > 0.08; if (me.moving !== walking) document.body.classList.toggle('walking', walking = me.moving);
   if (me.moving) {
     const want = W.SPEED * dt, got = World.move(p, dx * want, dy * want);
     const side = dx * cam.cos + dy * cam.sin;               // gauche ou droite à l'écran
@@ -155,12 +160,24 @@ function reward(n, r) {
 }
 
 /* ---------- Affichage tête haute ---------- */
+/** Petits gestes dessinés dans la bulle. */
+const DO = { talk: '<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 10.5h.1M12 10.5h.1M16 10.5h.1"/>', fight: '<path d="M5 4l10 10M19 4 9 14M7 17l3-3M17 17l-3-3M5 19l2-2M19 19l-2-2"/>', door: '<path d="M6 20V10a6 6 0 0 1 12 0v10ZM14 14v.1"/>', eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>', hand: '<path d="M8 13V6a1.6 1.6 0 0 1 3.200 0v5V4.600a1.600 1.600 0 0 1 3.200 0V11 6.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6c-3 0-4.500-1.500-6.500-5L4 13.500a1.500 1.500 0 0 1 2.500-1.500Z"/>' };
+/** La bulle reste collée à ce qu'elle désigne : à droite s'il y a la place, sinon à gauche. */
+function placeBubble() {
+  const el = $('#prompt'); if (!near || el.hidden) return;
+  const o = C.project(near.x, near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
+  const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 20, o.y - h * 0.62));
+  el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+}
 let shownVerb = null;
 function prompt() {
   shownVerb = near?.verb;
   const el = $('#prompt');
   el.hidden = !near;
-  if (near) el.innerHTML = `${near.view ? '' : `<span><b>${esc(near.name)}</b>`}${near.sub ? `<small>${esc(near.sub)}</small>` : ''}${near.view ? '' : '</span>'}${near.quiet ? '' : `<button class="btn main" data-act="interact">${esc(near.verb)}</button>`}`;
+  if (!near) return;
+  const icon = near.npc ? 'talk' : near.foe ? 'fight' : near.view || near.gate ? 'door' : near.spot ? 'eye' : 'hand', name = near.tag ? '' : near.name;
+  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
+  placeBubble();
 }
 let bannerT = 0;
 export function banner(text, sub = '') {
@@ -191,12 +208,12 @@ function pips() {
 /* ---------- Rendu ---------- */
 const hop = (step, moving) => (moving ? Math.abs(Math.sin(step * 3.14)) * 7 : 0);
 /** Personnage du monde : il respire, et balance le bras en marchant. */
-function sprite(a, x, y, size, dir = 1, lift = 0, walk = null) {
+function sprite(a, x, y, size, dir = 1, lift = 0, walk = null, jump = null) {
   const b = calm.matches ? 0 : Math.sin(clock * 2.4 + x * 0.7), s = walk == null || calm.matches ? 0 : Math.sin(walk * 3.14);
-  Art.drawActor(g, a, x, y, size, { dir, lift, sx: 1 - b * 0.012, sy: 1 + b * 0.02 - Math.abs(s) * 0.03, rot: s * 0.05 + (s ? 0.04 : 0), arm: s ? s * 0.32 : b * 0.05 });
+  Art.drawActor(g, a, x, y, size, { dir, lift, sx: 1 - b * 0.012, sy: (1 + b * 0.02 - Math.abs(s) * 0.03) * (jump?.sy ?? 1), rot: s * 0.05 + (s ? 0.04 : 0), arm: jump?.arm || (s ? s * 0.32 : b * 0.05) });
 }
 /** Feuillages et herbes penchent avec le vent, pied fixe. */
-const SWAY = { chene: 0.016, bouleau: 0.024, sapin: 0.014, arbre: 0.018, buisson: 0.03, fougere: 0.05, herbe: 0.09, fleurs: 0.07, cerisier: 0.018, saule: 0.034, arbrelune: 0.018, erable: 0.018, tordu: 0.01, geant: 0.005, hortensia: 0.028, rosier: 0.03, baies: 0.03, clochette: 0.06, lys: 0.06, tournelune: 0.05, spores: 0.02, roseau: 0.08, champigeant: 0.004, champignon: 0.004 };
+const SWAY = { chene: 0.016, bouleau: 0.024, sapin: 0.014, arbre: 0.018, buisson: 0.03, fougere: 0.05, herbe: 0.09, fleurs: 0.07, cerisier: 0.018, saule: 0.034, arbrelune: 0.018, erable: 0.018, tordu: 0.01, geant: 0.005, hetre: 0.014, pommier: 0.016, peuplier: 0.022, pin: 0.012, bruyere: 0.05, hortensia: 0.028, rosier: 0.03, baies: 0.03, clochette: 0.06, lys: 0.06, tournelune: 0.05, spores: 0.02, roseau: 0.08, champigeant: 0.004, champignon: 0.004 };
 function windy(q) {
   const k = calm.matches ? 0 : SWAY[q.kind], a = Art.prop(q.kind, q.v);
   if (!k) return baked(a, q.x, q.y, q.s);
@@ -268,7 +285,7 @@ function draw() {
   for (const t of duel ? [] : things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const face = (C.local(t.x, t.y)[0] > 0 ? -1 : 1);
-    if (t.tag && Math.hypot(t.x - p.x, t.y - p.y) < (t.view || t.gate ? 1200 : 460)) tags.push(t);
+    if (t.tag && Math.hypot(t.x - p.x, t.y - p.y) < (t.view ? 900 : t.gate ? 420 : t.npc ? 240 : 380)) tags.push(t);
     if (t.view) {
       items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
       if (t.id === 'lanterne') lights.push([t.x + 36, t.y, 560 + Math.sin(clock * 3) * 7, 1, 120]); else lights.push([t.x, t.y, 130, 0.7, 40]);
@@ -278,7 +295,7 @@ function draw() {
       items.push([t.y, () => { baked(Art.placeArt('lanterne'), t.x, t.y, 0.6); if (t.ready) mark(t.x, t.y - 168); if (!t.lit) { g.globalAlpha = 0.55; g.fillStyle = '#10161c'; g.fillRect(t.x + 16, t.y - 115, 21, 31); g.globalAlpha = 1; } }, t.x]);
       lights.push(t.lit ? [t.x + 29, t.y, 360, 1, 100] : [t.x, t.y, 80, 0.5, 40]);
     } else if (t.npc) {
-      items.push([t.y, () => { sprite(Art.actor(Art.npcLook(t.npc)), t.x, t.y, 90, face, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.5 + t.x)) * 2); if (t.sign) mark(t.x, t.y - 98, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }, t.x]);
+      items.push([t.y, () => { sprite(Art.actor(Art.npcLook(t.npc)), t.x, t.y, 90, face, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.5 + t.x)) * 2); if (t.sign && !speech()) mark(t.x, t.y - 98, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }, t.x]);
       lights.push([t.x, t.y, 125, 0.8, 34]);
     } else if (t.spot) {
       items.push([t.y, () => { const k = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.globalAlpha = k; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.ellipse(t.x, t.y, 25, 14, 0, 0, 7); g.stroke(); g.globalAlpha = 1; mark(t.x, t.y - 26, '#ffe7ac'); }, t.x]);
@@ -290,7 +307,7 @@ function draw() {
       lights.push([t.x, t.y, 170, 0.8, 40]);
     }
   }
-  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y - World.lift(p.x, p.y), 96, me.dir, hop(me.step, me.moving), me.moving ? me.step : null); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
+  const jump = Alive.air(), hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y - World.lift(p.x, p.y), 96, me.dir, hop(me.step, me.moving) + jump.h, me.moving ? me.step : null, jump); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
   let scene = null;
   if (duel) { scene = Duel.layers(g, dpr); items.push(...scene.items); lights.push(...scene.lights); } else {
     items.push([p.y, hero, p.x]); lights.push([p.x, p.y, 420, 1, 20]);
@@ -326,7 +343,9 @@ function draw() {
       const im = o.prop && Art.prop(o.prop.kind, o.prop.v), w = im ? im.w * o.prop.s / 2 : 130, h = im ? im.h * o.prop.s : 210;
       const near = !duel && h > 90 && o.v < mine - 10 && o.v > mine - h * 1.25 && Math.abs(o.q.x - me.sx) < (w + 16) * o.q.s, a = near ? 0.2 : !duel && o.kind === 'decor' && h > 90 && Explore.covers(o.x, o.y, w, h) ? 0.16 : 1;
       if (near) veiled = true;
-      g.globalAlpha = a; o.fn(); g.globalAlpha = 1;
+      // En portrait, ce qui passe au premier plan s'efface : la vue reste dégagée.
+      const front = VH > VW && o.kind === 'decor' && h > 90 ? Math.max(0.14, Math.min(1, 1 - (mine - o.v - 90) / 230)) : 1;
+      g.globalAlpha = Math.min(a, front); o.fn(); g.globalAlpha = 1;
     } else o.fn();
   }
   // Derrière un feuillage, le héros reste net : on le redessine par-dessus.
@@ -350,7 +369,7 @@ function draw() {
   if (duel) return Duel.over();
   // Le nom de chaque lieu, au-dessus de lui, lisible de jour comme de nuit
   g.textAlign = 'center';
-  for (const t of tags) label(t);
+  if (!speech()) for (const t of tags) label(t);
   // Butin ramassé
   const at = S.hero.name && C.project(p.x, p.y);
   if (at) { const y = at.y + 21; g.font = "600 13.5px 'Plus Jakarta Sans', sans-serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
@@ -371,12 +390,21 @@ function label(t) {
   const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px 'Chakra Petch', sans-serif`;
   const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
-  g.fillStyle = t.hot ? '#4a1518e0' : '#101833e0'; g.strokeStyle = t.hot ? '#ff9a85' : '#e2b65a'; g.lineWidth = 1.6;
-  g.beginPath(); g.moveTo(o.x - w / 2 - 6, o.y); g.lineTo(o.x - w / 2, o.y - k); g.lineTo(o.x + w / 2, o.y - k); g.lineTo(o.x + w / 2 + 6, o.y); g.lineTo(o.x + w / 2, o.y + k); g.lineTo(o.x - w / 2, o.y + k); g.closePath(); g.fill(); g.stroke();
+  // Un petit panneau de bois
+  const l = o.x - w / 2, top = o.y - k; g.fillStyle = t.hot ? '#8a3a30' : '#6b4a35'; g.strokeStyle = '#24160f'; g.lineWidth = 2; g.beginPath(); g.moveTo(l + 2, top + 1); g.lineTo(l + w * 0.4, top - 1); g.lineTo(l + w - 2, top + 1); g.lineTo(l + w + 3, o.y); g.lineTo(l + w - 1, o.y + k); g.lineTo(l + w * 0.55, o.y + k + 1.5); g.lineTo(l + 1, o.y + k - 1); g.lineTo(l - 3, o.y); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#ffe7bd'; g.globalAlpha = 0.2; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l + 4, top + 4); g.lineTo(l + w - 4, top + 3); g.stroke(); g.globalAlpha = 1;
   g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
 function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
 
+let closeUp = 1;
+/** Bulle de parole au-dessus de celui qui parle. */
+function speechAt() {
+  const sp = speech(), el = $('#speech'); if (!sp) return;
+  const o = C.project(sp.x, sp.y, sp.who ? 106 : 100); if (!o) return;
+  const w = el.offsetWidth, h = el.offsetHeight, x = Math.max(10, Math.min(VW - w - 10, o.x - w * 0.5)), y = Math.max(14, o.y - h - 16);
+  el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; el.style.setProperty('--tail', `${Math.max(26, Math.min(w - 26, o.x - x)).toFixed(0)}px`);
+}
 let prev = 0, slow = 0;
 /** Téléphone qui peine : on baisse la finesse de l'image par paliers, jamais la fluidité. */
 function ease(ms) {
@@ -398,9 +426,12 @@ export function frame(now) {
   for (const b of bits) { b.h += (b.vh ?? 26) * dt; if (b.vx) { b.x += b.vx * dt; b.vh -= 260 * dt; } }
   W.ZONES.forEach((_, i) => { const want = World.isOpen(i) ? 0 : 1; fogs[i] = fogs[i] == null || calm.matches ? want : fogs[i] + Math.max(-dt * 0.45, Math.min(dt, want - fogs[i])); });
   // La caméra suit le héros et devance un peu ses pas.
-  const k = Math.min(1, dt * 5), far = Math.hypot(S.world.x - cam.x, S.world.y - cam.y) > 1200;
-  cam.x += (S.world.x - cam.x) * (far ? 1 : k); cam.y += (S.world.y - cam.y) * (far ? 1 : k);
-  draw(); compass(); if (ms < 200) ease(ms);
+  // Pendant une conversation, elle se glisse entre les deux et s'approche.
+  const sp = speech(), k = Math.min(1, dt * 5), tx = sp ? (S.world.x + sp.x) / 2 : S.world.x, ty = sp ? (S.world.y + sp.y) / 2 - 24 : S.world.y, far = Math.hypot(tx - cam.x, ty - cam.y) > 1200;
+  closeUp += ((sp ? 1.5 : 1) - closeUp) * k; C.lean(closeUp);
+  if (sp && Math.abs(sp.x - S.world.x) > 6) me.dir = sp.x > S.world.x ? 1 : -1;
+  cam.x += (tx - cam.x) * (far ? 1 : k); cam.y += (ty - cam.y) * (far ? 1 : k);
+  draw(); compass(); placeBubble(); speechAt(); if (ms < 200) ease(ms);
 }
 function size(keep) {
   VW = innerWidth; VH = innerHeight; if (keep !== true) dpr = Math.min(2, devicePixelRatio || 1); C.lens(VW, VH);

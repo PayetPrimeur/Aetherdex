@@ -3,17 +3,18 @@ import { sfx } from '../core/audio.js';
 import { haptic } from '../platform/platform.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
+import { depthOf, deckAt } from '../systems/terrain.js';
 import * as C from './camera.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** Ce qui tombe ou s'envole quand on secoue : couleurs, et façon de bouger. */
 const SHED = {
-  chene: ['#62a873', '#a8dc93'], bouleau: ['#b4d873', '#ecce62'], cerisier: ['#ffb7d0', '#fff0f5'], saule: ['#7fd0a8', '#c8f7cf'], arbrelune: ['#a5d2ff', '#ffffff'], erable: ['#ffb356', '#d9702f'], tordu: ['#ffe7a6', '#83b45c'], geant: ['#a8dc93', '#ffe7a6'], sapin: ['#2b5342', '#7fc98a'], arbre: ['#8b8794', '#6a5578'],
+  chene: ['#62a873', '#a8dc93'], bouleau: ['#b4d873', '#ecce62'], cerisier: ['#efc6cd', '#fff3f2'], saule: ['#97b85f', '#ccdc93'], arbrelune: ['#a5d2ff', '#ffffff'], erable: ['#d9a94f', '#c9b955'], tordu: ['#ffe7a6', '#83b45c'], geant: ['#a8dc93', '#ffe7a6'], sapin: ['#2b5342', '#5b8a56'], hetre: ['#80a850', '#c4d884'], pommier: ['#6f9f51', '#efc6cd'], peuplier: ['#86aa4a', '#cbd97e'], pin: ['#5b8a56', '#a06c4a'], bruyere: ['#b07ac0'], spores: ['#e2c6a4'], arbre: ['#8b8794', '#6a5578'],
   hortensia: ['#d3bdff', '#ffb9dc'], rosier: ['#ff6a86', '#ffc2cb'], baies: ['#8fb655', '#ff5a52'], buisson: ['#a3cf6b', '#5a9450'], fougere: ['#7fc98a'], herbe: ['#9ad184'], fleurs: ['#ffa9cd', '#ffe07a'], lys: ['#ff9fc6', '#ffffff'], tournelune: ['#ffe07a', '#cfe0ff'], roseau: ['#d9cfa8'],
 };
-const GLEAM = { clochette: '#cfe9ff', spores: '#d9fbff', champigeant: '#d9fbff', champignon: '#ffe9c9', cristal: '#c9f4ff' };
+const GLEAM = { clochette: '#e5ecff', champigeant: '#d9fbff', champignon: '#ffe9c9', cristal: '#c9f4ff' };
 const NAMES = { barque: 'La Barque des vergers', geantdort: 'Le Géant qui rêve', source: 'La Source claire', horloge: 'L\'Horloge sans heure', escalier: 'L\'Escalier de nulle part', aurore: 'Les Éclats d\'aurore' };
-const TREES = new Set(['chene', 'bouleau', 'cerisier', 'saule', 'arbrelune', 'erable', 'tordu', 'geant', 'sapin', 'arbre']);
+const TREES = new Set(['chene', 'bouleau', 'cerisier', 'saule', 'arbrelune', 'erable', 'tordu', 'geant', 'sapin', 'arbre', 'hetre', 'pommier', 'peuplier', 'pin']);
 const shaken = new Map(), met = new Set();               // plante → { t, p }
 let bits = [], birds = [], flies = [], fish = [], ripples = [], clock = 0, wait = 3, hush = 0;
 const hero = { x: 0, y: 0 };
@@ -63,9 +64,10 @@ export const isWonder = (q) => !!NAMES[q.kind];
 export function tick(dt, p, moving, banner) {
   clock += dt; hero.x = p.x; hero.y = p.y; hush -= dt;
   for (const [q, s] of shaken) if ((s.t += dt) > 2.4) shaken.delete(q);
+  for (const b of World.map().bridges) { if (b.stones) for (const q of b.stones) if (q.dip) q.dip = Math.max(0, q.dip - dt * 2.6); if (b.kind === 'cordes' && Math.abs(b.pts[0].x - p.x) < 600 && Math.abs(b.pts[0].y - p.y) < 600) { const on = moving && deckAt(p.x, p.y)?.b === b; b.sway = Math.max(0, Math.min(1, (b.sway || 0) + (on ? dt * 3 : -dt))); b.wave = Math.sin(clock * 10) * 4.5 * b.sway; } }
   if (moving) World.propsIn(p.x - 40, p.y - 30, p.x + 40, p.y + 30, (q) => { if (!W.PROP_R[q.kind] && (SHED[q.kind] || GLEAM[q.kind]) && Math.hypot(q.x - p.x, (q.y - p.y) * 1.5) < 30) shake(q, 0.4); });
   World.propsIn(p.x - 260, p.y - 260, p.x + 260, p.y + 260, (q) => { if (NAMES[q.kind] && !met.has(q.kind)) wonder(q, banner); });
-  for (const b of bits) { b.t += dt; b.x += (b.vx + (b.sway ? Math.sin(b.t * 4 + b.sway) * 26 : 0)) * dt; b.h += b.vh * dt; if (b.sway && b.h > 0) b.vh += (-46 - b.vh) * dt * 1.6; if (b.h < 0) { b.h = 0; b.vh = 0; b.vx = 0; b.sway = 0; } }
+  for (const b of bits) { b.t += dt; b.x += (b.vx + (b.sway ? Math.sin(b.t * 4 + b.sway) * 26 : 0)) * dt; b.h += b.vh * dt; if (b.g) b.vh -= b.g * dt; if (b.sway && b.h > 0) b.vh += (-46 - b.vh) * dt * 1.6; if (b.h < 0) { b.h = 0; b.vh = 0; b.vx = 0; b.sway = 0; } }
   bits = bits.filter((b) => b.t < b.d);
   for (const b of birds) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.h += b.vh * dt; } birds = birds.filter((b) => b.t < 3.4);
   if (calm.matches) return;
@@ -77,6 +79,30 @@ export function tick(dt, p, moving, banner) {
   if ((wait -= dt) < 0) { wait = rnd(1.6, 4.5); for (let k = 0; k < 14; k++) { const x = p.x + rnd(-420, 420), y = p.y + rnd(-520, 260); if (World.water(x, y) > 26) { fish.push({ x, y, t: 0, v: rnd(-50, 50) }); ripples.push({ x, y, t: 0 }); if (hush < 0 && Math.hypot(x - p.x, y - p.y) < 380) { sfx.plop(); hush = 6; } break; } } }
   for (const f of fish) { f.t += dt; if (f.t > 0.8 && !f.end) { f.end = true; ripples.push({ x: f.x + f.v * 0.8, y: f.y, t: 0 }); } } fish = fish.filter((f) => f.t < 0.8);
   for (const r of ripples) r.t += dt; ripples = ripples.filter((r) => r.t < 1.6);
+}
+/* ---------- Le gué : on pose le pied sur la première pierre, et on saute jusqu'à l'autre rive ---------- */
+let leap = null;
+export const leaping = () => !!leap;
+/** Hauteur, étirement et bras du héros en plein saut. */
+export const air = () => (leap && leap.t < 1 ? { h: Math.sin(leap.t * 3.14) * 40, arm: -1.5 * Math.sin(leap.t * 3.14), sy: 1 + 0.1 * Math.sin(leap.t * 3.14) } : leap ? { h: 0, arm: 0, sy: 0.9 } : { h: 0, arm: 0, sy: 1 });
+/** Commence la traversée si le héros marche vers les pierres. */
+export function tryLeap(p, dx, dy) {
+  if (leap || depthOf(p.x, p.y) < -44) return false;
+  const on = deckAt(p.x, p.y, 14); if (on?.b.kind !== 'gue') return false;
+  const l = World.stones(on.b), back = on.k > 0.5, list = back ? [...l].reverse() : l, goal = on.b.banks[back ? 0 : 1], from = on.b.banks[back ? 1 : 0];
+  if ((goal.x - from.x) * dx + (goal.y - from.y) * dy <= 0) return false;
+  leap = { path: [{ x: p.x, y: p.y }, ...list, goal], i: 0, t: 0, wait: 0 }; return true;
+}
+/** Avance d'un pas de temps. Renvoie le sens du saut à l'écran. */
+export function leapOn(p, dt) {
+  const a = leap.path[leap.i], b = leap.path[leap.i + 1];
+  if (leap.wait > 0) { leap.wait -= dt; if (leap.wait <= 0) { leap.i++; leap.t = 0; if (leap.i >= leap.path.length - 1) { leap = null; World.move(p, 0, 0); } } return 0; }
+  leap.t = Math.min(1, leap.t + dt / 0.34); p.x = a.x + (b.x - a.x) * leap.t; p.y = a.y + (b.y - a.y) * leap.t;
+  if (leap.t >= 1) {
+    const last = leap.i === leap.path.length - 2; leap.wait = last ? 0.1 : 0.07; sfx.hop(leap.i); haptic();
+    if (!last) { b.dip = 1; ripples.push({ x: b.x, y: b.y + 6, t: 0.2 }); if (!calm.matches) for (let k = 0; k < 7; k++) bits.push({ x: b.x + rnd(-14, 14), y: b.y + 6, h: 4, vx: rnd(-70, 70), vh: rnd(60, 130), g: 420, c: '#d6fbff', r: rnd(1.5, 3), d: 0.55, t: 0 }); }
+  }
+  return b.x - a.x;
 }
 /** Ajoute la petite faune à la scène : au sol, debout, et par-dessus la nuit. */
 export function scene(g, items, floors) {

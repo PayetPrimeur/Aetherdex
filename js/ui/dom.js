@@ -4,6 +4,7 @@ import { S } from '../core/state.js';
 import { byId } from '../data/characters.js';
 import { spriteUrl } from './sprites.js';
 import { SIGIL } from './figures.js';
+import { sfx } from '../core/audio.js';
 import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
 import { levelOf } from '../systems/progression.js';
 
@@ -19,6 +20,7 @@ action.run = (name, data = {}) => actions[name]?.(data);
 export function bindActions(root = document) {
   root.addEventListener('click', (e) => {
     const el = e.target.closest?.('[data-act]');
+    if (el && !el.disabled && el.tagName === 'BUTTON') sfx.tap();
     if (el && !el.disabled) actions[el.dataset.act]?.(el.dataset, el, e);
   });
   root.addEventListener('change', (e) => {
@@ -108,13 +110,24 @@ document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; i
 let render = null;
 /** fn renvoie le contenu : un écran composé (class="scene …"), ou des éléments simples, alors centrés sur le décor.
  *  scene : décor à montrer. Sans précision, celui du lieu ouvert, ou le monde assombri. */
-export function openDialog(fn, scene = null) { render = fn; const d = $('#dialog'), here = document.body.classList.contains('panel') ? $('#panel').style.backgroundImage : ''; d.className = 'stage'; d.style.backgroundImage = scene ? `url("${scene}")` : here; d.classList.toggle('veil', !scene && !here); refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
+/** Des poussières de lanterne montent derrière les menus. */
+export const motes = (n = 12) => `<div class="motes" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--s:${2 + (i * 7) % 4}px;--t:${9 + (i * 5) % 9}s;--w:-${(i * 3.7) % 14}s"></i>`).join('')}</div>`;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+/** Un écran s'ouvre : la brume s'écarte, les éléments se posent. */
+export function unveil(box, inside) {
+  if (still.matches) return;
+  sfx.open(); inside.querySelectorAll('.cell, .poster-q').forEach((c, i) => c.style.setProperty('--i', i));
+  inside.classList.add('fresh'); setTimeout(() => inside.classList.remove('fresh'), 1100);
+  box.querySelector(':scope > .curtain')?.remove(); const c = document.createElement('div'); c.className = 'curtain'; box.append(c); setTimeout(() => c.remove(), 640);
+}
+export function openDialog(fn, scene = null) { const next = render !== fn || !$('#dialog').open; render = fn; const d = $('#dialog'), here = document.body.classList.contains('panel') ? $('#panel').style.backgroundImage : ''; d.className = 'stage'; d.style.backgroundImage = scene ? `url("${scene}")` : here; d.classList.toggle('veil', !scene && !here); refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; if (next) unveil(d, d.querySelector('.dlg')); }
 export function refreshDialog() {
   if (!render) return;
   const d = $('#dialog'), top = d.scrollTop, focus = document.activeElement?.id;
   const typed = [...d.querySelectorAll('textarea')].map((t) => [t.id, t.value]);
   const body = render(), whole = /^\s*<div class="(scene|hero-s)\b/.test(body);
-  d.innerHTML = `<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Fermer">${icon.close}</button></div><div class="dlg ${whole ? '' : 'flow'}">${body}</div>`;
+  if (!d.querySelector(':scope > .dlg')) d.innerHTML = `${motes()}<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Fermer">${icon.close}</button></div><div class="dlg"></div>`;
+  const box = d.querySelector(':scope > .dlg'); box.className = `dlg ${whole ? '' : 'flow'}${box.classList.contains('fresh') ? ' fresh' : ''}`; box.innerHTML = body;
   for (const [id, v] of typed) { const t = document.getElementById(id); if (t) t.value = v; }   // ne jamais perdre une saisie
   d.scrollTop = top;
   if (focus) document.getElementById(focus)?.focus({ preventScroll: true });

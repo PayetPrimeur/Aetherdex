@@ -36,6 +36,7 @@ export const sfx = {
   rustle(power = 0.5) { const now = performance.now(); if (now - quiet < 130) return; quiet = now; breath(2600 + Math.random() * 1400, 0.16 + power * 0.22, 0.16 + power * 0.3, 1400); },
   chime(i, power = 1) { note([784, 880, 988, 1175, 1319, 1568][i % 6], 0.7, { type: 'sine', vol: 0.12 + power * 0.22 }); },
   plop() { note(520, 0.12, { type: 'sine', to: 190, vol: 0.22 }); },
+  hop(i) { note(330 * 1.122 ** (i % 8), 0.13, { type: 'sine', to: 420 * 1.122 ** (i % 8), vol: 0.26 }); breath(1500, 0.14, 0.18, 700); },
   wood() { note(150 + Math.random() * 40, 0.05, { to: 90, vol: 0.2 }); },
   tap() { note(640, 0.05, { type: 'sine', to: 820, vol: 0.2 }); },
   open() { breath(700, 0.28, 0.2, 2200); note(392, 0.16, { type: 'sine', vol: 0.16 }); note(587, 0.24, { type: 'sine', vol: 0.16, at: 0.06 }); },

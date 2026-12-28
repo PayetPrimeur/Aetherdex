@@ -89,7 +89,17 @@ export function move(p, dx, dy) {
 }
 /** Hauteur du tablier sous les pieds : un pont est bombé, un gué est au ras de l'eau. */
 export function lift(x, y) { if (T.depthOf(x, y) < -40) return 0; const q = T.deckAt(x, y, 4); return q ? rise(q.b, q.k) : 0; }
-export const rise = (b, k) => ({ pont: 24, cordes: -5, rondin: 13, gue: 4 })[b.kind] * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+export const rise = (b, k) => (({ pont: 24, cordes: -5, rondin: 13, gue: 4 })[b.kind] + (b.wave || 0)) * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+/** Pierres d'un gué : bien espacées, en léger zigzag. On les passe en sautant de l'une à l'autre. */
+export function stones(b) {
+  if (b.stones) return b.stones;
+  const run = [0]; for (let i = 1; i < b.pts.length; i++) run.push(run[i - 1] + Math.hypot(b.pts[i].x - b.pts[i - 1].x, b.pts[i].y - b.pts[i - 1].y));
+  const len = run.at(-1), at = (d) => { const i = Math.max(1, run.findIndex((v) => v >= d)), k = (d - run[i - 1]) / (run[i] - run[i - 1] || 1), p = b.pts[i - 1], q = b.pts[i]; return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; }, m = Math.max(3, Math.round((len - 44) / 56));
+  const u = b.pts[0], v = b.pts.at(-1), d = Math.hypot(v.x - u.x, v.y - u.y) || 1, nx = -(v.y - u.y) / d, ny = (v.x - u.x) / d;
+  b.stones = Array.from({ length: m }, (_, i) => { const p = at(28 + (len - 56) * (m === 1 ? 0.5 : i / (m - 1))), o = (i % 2 ? 9 : -9); return { x: p.x + nx * o, y: p.y + ny * o }; });
+  const ex = (v.x - u.x) / d * 30, ey = (v.y - u.y) / d * 30; b.banks = [{ x: u.x - ex, y: u.y - ey }, { x: v.x + ex, y: v.y + ey }];
+  return b.stones;
+}
 /** Vrai si on peut se tenir là. */
 export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && move(p, 0, 0) < 0.6; };
 export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed(); }

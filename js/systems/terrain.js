@@ -186,8 +186,8 @@ function make() {
     if (river > -14) { if (river < 34 && roll < 0.1 && bridges.every((b) => b.pts.every((q) => dist(q, { x, y }) > 130))) props.push({ kind: 'nenuphars', x: Math.round(x), y: Math.round(y), s, v: Math.floor(rng() * 3) }); continue; }
     if (river > -52 && roll < 0.5) kind = weighted({ roseau: 5, lys: 2, hortensia: 1, fougere: 2, clochette: 1, rocher: 0.4 }, rng);
     else if (o < -34) { if (roll < (o < THICK ? 0.95 : thin ? 0.34 : 0.72)) { const deep = o < -78; kind = weighted(deep ? v.trees : { ...v.trees, geant: 0 }, rng); s = deep ? 0.95 + rng() * 0.55 + Math.min(0.25, -o / 1200) : 0.75 + rng() * 0.4; } else if (o > THICK - 40) kind = weighted(under, rng); }
-    else if (o < 14) { if (roll < 0.78) kind = weighted(under, rng); }
-    else if (roll < 0.34) kind = weighted(v.field, rng);
+    else if (o < 14) { if (roll < 0.66) kind = weighted(under, rng); }
+    else if (roll < 0.24) kind = weighted(v.field, rng);
     if (!kind) continue;
     // Les lieux restent praticables : rien au milieu, mais une couronne de verdure qui les cache.
     const spot = discs.find((d) => dist(d, { x, y }) < d.r + 20);

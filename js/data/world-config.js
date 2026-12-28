@@ -12,7 +12,7 @@ export const MAP_VERSION = 2;
  * night : teinte et force de la nuit (première zone, dernière zone). air : ce qui flotte. traces : décors laissés par le boss.
  */
 export const BIOMES = [
-  { id: 'aube', name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', ground: '#47736a', path: '#8f8672', water: ['#1f5f78', '#37a0b4', '#a6f0ee'], night: [[16, 24, 58, 0.2], [30, 16, 64, 0.38]], air: 'aube',
+  { id: 'aube', name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', ground: '#4a7355', path: '#96866a', water: ['#1f5f78', '#37a0b4', '#a6f0ee'], night: [[16, 24, 58, 0.2], [30, 16, 64, 0.38]], air: 'aube',
     traces: { morsure: 0.6, soleil: 0.7 } },
 ];
 /**
@@ -20,12 +20,12 @@ export const BIOMES = [
  * under : sous-bois et lisières. field : ce qui pousse là où l'on marche. air : ce qui flotte.
  */
 export const GROVES = [
-  { id: 'vieux-bois', tint: '#3c7a5c', air: 'lucioles', trees: { chene: 6, bouleau: 2, geant: 0.35, sapin: 1, tordu: 0.6 }, under: { fougere: 6, buisson: 5, herbe: 5, spores: 2, champignon: 1, tronc: 0.6, souche: 0.6 }, field: { herbe: 7, fougere: 2, fleurs: 4 } },
-  { id: 'vergers', tint: '#7a6f7e', air: 'petales', trees: { cerisier: 7, bouleau: 2, chene: 1 }, under: { hortensia: 5, rosier: 4, herbe: 5, buisson: 2, lys: 3 }, field: { fleurs: 8, lys: 3, herbe: 5 } },
-  { id: 'vallon-lune', tint: '#3f6a92', air: 'lueurs', trees: { arbrelune: 5, saule: 3, champigeant: 1.1, tordu: 1 }, under: { clochette: 5, spores: 4, fougere: 3, tournelune: 2, herbe: 3, cristal: 0.5 }, field: { clochette: 3, herbe: 5, spores: 1.5, fleurs: 2 } },
-  { id: 'bois-dore', tint: '#8b8a4e', air: 'feuilles', trees: { erable: 6, bouleau: 3, chene: 1 }, under: { baies: 5, buisson: 3, herbe: 5, fougere: 2, tournelune: 1.5, champignon: 1 }, field: { herbe: 6, fleurs: 5, tournelune: 1 } },
-  { id: 'saulaie', tint: '#4a8f7c', air: 'lucioles', trees: { saule: 6, bouleau: 2, chene: 2 }, under: { hortensia: 3, roseau: 3, fougere: 4, baies: 2, herbe: 4, lys: 2 }, field: { herbe: 6, fleurs: 5, clochette: 1 } },
-  { id: 'cercle-fee', tint: '#5d5a92', air: 'lueurs', trees: { champigeant: 4, tordu: 2, arbrelune: 2, chene: 1.5 }, under: { spores: 6, champignon: 3, clochette: 2, fougere: 3, rosier: 2 }, field: { spores: 2.5, fleurs: 4, herbe: 5 } },
+  { id: 'vieux-bois', tint: '#3f6b45', air: 'lucioles', trees: { chene: 6, hetre: 3, bouleau: 1, geant: 0.3, sapin: 0.6 }, under: { fougere: 7, buisson: 5, herbe: 5, spores: 1.5, tronc: 0.7, souche: 0.7, rocher: 0.5 }, field: { herbe: 7, fougere: 2, fleurs: 3 } },
+  { id: 'vergers', tint: '#6f7a4c', air: 'petales', trees: { pommier: 6, cerisier: 2, bouleau: 1.5, chene: 1 }, under: { rosier: 3, herbe: 6, buisson: 4, lys: 2, hortensia: 2 }, field: { fleurs: 8, herbe: 6, lys: 1 } },
+  { id: 'hetraie', tint: '#5a7a4a', air: 'feuilles', trees: { hetre: 7, chene: 1.5, bouleau: 1 }, under: { fougere: 5, clochette: 5, herbe: 4, buisson: 3, spores: 1, tronc: 0.5 }, field: { clochette: 4, herbe: 6, fleurs: 2 } },
+  { id: 'erabliere', tint: '#8a7d46', air: 'feuilles', trees: { erable: 6, bouleau: 3, hetre: 1.5 }, under: { baies: 5, buisson: 4, herbe: 5, fougere: 3, spores: 1.5, champignon: 0.5 }, field: { herbe: 7, fleurs: 4 } },
+  { id: 'saulaie', tint: '#4c7d58', air: 'lucioles', trees: { saule: 6, peuplier: 3, bouleau: 1.5 }, under: { hortensia: 3, roseau: 3, fougere: 4, baies: 2, herbe: 5, lys: 2 }, field: { herbe: 6, fleurs: 5, tournelune: 0.6 } },
+  { id: 'pinede', tint: '#5d7350', air: 'lucioles', trees: { pin: 6, sapin: 1, chene: 2, bouleau: 1 }, under: { bruyere: 5, rocher: 1.5, fougere: 4, herbe: 5, buisson: 3 }, field: { bruyere: 4, herbe: 6, fleurs: 2 } },
 ];
 /** Une merveille par zone, sans rien à y gagner : juste l'envie d'être allé voir. */
 export const WONDERS = ['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore'];
@@ -50,7 +50,7 @@ export const ZONES = [
 export const SHORTCUTS = [[0, 3], [-1, 4], [3, 5]];
 
 // Rayon de collision de chaque décor (0 = on passe à travers).
-export const PROP_R = { morsure: 0, soleil: 17, sapinneige: 19, calcine: 15, champignon: 16, colonne: 20, fougere: 0, fleurs: 0, flaque: 0, nenuphar: 0, bruyere: 0, fissure: 0, congere: 0, herbe: 0, tronc: 0, mare: 96, chene: 18, bouleau: 13, sapin: 17, arbre: 15, souche: 17, rocher: 22, cairn: 21, cristal: 14, buisson: 0, roseau: 0, cerisier: 16, saule: 17, arbrelune: 15, erable: 16, tordu: 17, geant: 44, champigeant: 20, hortensia: 0, rosier: 0, baies: 0, clochette: 0, lys: 0, tournelune: 0, spores: 0, nenuphars: 0, voute: 0, geantdort: 96, escalier: 52, barque: 82, horloge: 36, source: 88, aurore: 74 };
+export const PROP_R = { morsure: 0, soleil: 17, sapinneige: 19, calcine: 15, champignon: 16, colonne: 20, fougere: 0, fleurs: 0, flaque: 0, nenuphar: 0, bruyere: 0, fissure: 0, congere: 0, herbe: 0, tronc: 0, mare: 96, chene: 18, bouleau: 13, sapin: 17, arbre: 15, souche: 17, rocher: 22, cairn: 21, cristal: 14, buisson: 0, roseau: 0, cerisier: 16, saule: 17, arbrelune: 15, erable: 16, tordu: 17, geant: 44, champigeant: 20, hetre: 18, pommier: 15, peuplier: 12, pin: 14, hortensia: 0, rosier: 0, baies: 0, clochette: 0, lys: 0, tournelune: 0, spores: 0, nenuphars: 0, voute: 0, geantdort: 96, escalier: 52, barque: 82, horloge: 36, source: 88, aurore: 74 };
 
 /** Versions dessinées de chaque plante, 3 par défaut (js/ui/flora.js). */
 export const VARS = { fleurs: 6, hortensia: 4, rosier: 4, baies: 4, buisson: 4, herbe: 4, spores: 4 };

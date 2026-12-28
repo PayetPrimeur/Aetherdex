@@ -9,7 +9,7 @@ import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
-import { resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { motes, unveil, resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
 import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
@@ -61,6 +61,7 @@ function show(name) {
   VIEWS[name].mod.render(v);
   v.scrollTop = 0;
   drawTop(); refreshNeeds();
+  unveil($('#panel'), v);
 }
 const route = () => show(location.hash.slice(1));
 const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
@@ -121,6 +122,7 @@ async function start() {
   on('mons team runes gear quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
 
   World.init();
+  $('#panel').insertAdjacentHTML('afterbegin', motes());
   on('battleStart', () => { if (current) leavePanel(); });
   addEventListener('hashchange', route);
   route();
