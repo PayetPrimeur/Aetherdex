@@ -1,0 +1,51 @@
+// node tools/build.mjs        → régénère sw.js (liste des fichiers hors connexion)
+// node tools/build.mjs --www  → prépare aussi le dossier www/ pour l'app iOS
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const walk = (dir) => readdirSync(join(root, dir), { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
+  .filter((f) => /\.(js|css|woff2|png)$/.test(f));
+const files = ['index.html', 'manifest.webmanifest', ...['css', 'fonts', 'icons', 'js'].flatMap(walk)].sort();
+const hash = createHash('sha1');
+for (const f of files) hash.update(f).update(readFileSync(join(root, f)));
+
+writeFileSync(join(root, 'sw.js'), `// Généré par tools/build.mjs : ne pas modifier à la main.
+// Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
+const CACHE = 'aetherdex-${hash.digest('hex').slice(0, 10)}';
+const FILES = ${JSON.stringify(['./', ...files], null, 1)};
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('aetherdex-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;     // Firebase n'est jamais mis en cache
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(e.request, { signal: AbortSignal.timeout(6000) });
+      if (res.ok) cache.put(e.request, res.clone());
+      return res;
+    } catch {
+      return (await cache.match(e.request, { ignoreSearch: true }))
+        || (e.request.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+    }
+  })());
+});
+`);
+console.log(`sw.js : ${files.length} fichiers`);
+
+if (process.argv.includes('--www')) {
+  rmSync(join(root, 'www'), { recursive: true, force: true });
+  for (const f of files) { mkdirSync(dirname(join(root, 'www', f)), { recursive: true }); cpSync(join(root, f), join(root, 'www', f)); }
+  console.log('www/ prêt pour Capacitor');
+}

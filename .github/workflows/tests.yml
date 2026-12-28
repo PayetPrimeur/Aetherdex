@@ -1,0 +1,17 @@
+# Vérifie le jeu à chaque modification : moteur, sauvegardes et liste hors connexion.
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/smoke.mjs
+      - name: sw.js est à jour
+        run: node tools/build.mjs && git diff --exit-code sw.js

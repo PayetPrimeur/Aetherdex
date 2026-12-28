@@ -1,0 +1,7 @@
+{
+  "appId": "com.example.aetherdex",
+  "appName": "AetherDex",
+  "webDir": "www",
+  "backgroundColor": "#0f2229",
+  "ios": { "contentInset": "never" }
+}

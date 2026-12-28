@@ -1,0 +1,31 @@
+// À coller dans la console Firebase > Firestore Database > Règles, puis « Publier ».
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Une seule sauvegarde par joueur : users/{uid}/saves/main
+    match /users/{uid}/saves/main {
+
+      // Seul le propriétaire connecté peut lire ou effacer sa partie.
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+
+      // Écriture : propriétaire uniquement, champs exacts, taille bornée,
+      // date imposée par le serveur, et 10 s minimum entre deux écritures
+      // (protège le quota même si le client est modifié).
+      allow create: if request.auth != null && request.auth.uid == uid && valide();
+      allow update: if request.auth != null && request.auth.uid == uid && valide()
+                    && request.time > resource.data.updatedAt + duration.value(10, 's');
+    }
+
+    function valide() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['json', 'savedAt', 'device', 'updatedAt'])
+          && d.json is string && d.json.size() < 900000        // limite Firestore : 1 Mio par document
+          && d.savedAt is number
+          && d.device is string && d.device.size() < 40
+          && d.updatedAt == request.time;
+    }
+
+    // Tout le reste est refusé par défaut.
+  }
+}

@@ -1,0 +1,106 @@
+// Quêtes quotidiennes, hebdomadaires et succès. Tout avance via l'événement « track ».
+import { S, changed } from '../core/state.js';
+import { on, emit } from '../core/events.js';
+import { dayKey, weekKey } from '../data/events-config.js';
+import { grant, ownedList } from './progression.js';
+
+export const DAILY = [
+  { id: 'chest',   type: 'chest',   goal: 2,   label: 'Ouvrir 2 coffres de veille',       reward: { crystals: 40 } },
+  { id: 'battle',  type: 'battle',  goal: 5,   label: 'Gagner 5 combats',                 reward: { crystals: 40 } },
+  { id: 'skill',   type: 'skill',   goal: 5,   label: 'Lancer 5 ultimes à la main',       reward: { energy: 20 } },
+  { id: 'levelUp', type: 'levelUp', goal: 5,   label: 'Entraîner des créatures 5 fois',   reward: { frags: 8 } },
+  { id: 'pull',    type: 'pull',    goal: 1,   label: 'Faire une invocation',             reward: { dust: 60 } },
+  { id: 'dungeon', type: 'dungeon', goal: 5,   label: 'Terminer 5 donjons',               reward: { crystals: 50 } },
+];
+export const DAILY_BONUS = { need: 4, reward: { crystals: 100 } };
+
+export const WEEKLY = [
+  { id: 'battle',  type: 'battle',  goal: 40,   label: 'Gagner 40 combats',           reward: { crystals: 200 } },
+  { id: 'dungeon', type: 'dungeon', goal: 60,   label: 'Terminer 60 donjons',         reward: { crystals: 200 } },
+  { id: 'runeUp',  type: 'runeUp',  goal: 30,   label: 'Réussir 30 améliorations de rune', reward: { dust: 500 } },
+  { id: 'pull',    type: 'pull',    goal: 20,   label: 'Faire 20 invocations',        reward: { frags: 60 } },
+  { id: 'raid',    type: 'raid',    goal: 6,    label: 'Affronter 6 fois le raid',    reward: { crystals: 150 } },
+];
+
+// Succès à paliers. value() lit une valeur à vie.
+export const ACHIEVEMENTS = [
+  { id: 'stage',   label: 'Palier atteint',            tiers: [10, 25, 50, 75, 100, 150, 200], value: () => S.campaign.best },
+  { id: 'dex',     label: 'Espèces découvertes',       tiers: [15, 40, 80, 150, 250, 350, 493], value: () => ownedList().length },
+  { id: 'kills',   label: 'Combats gagnés',            tiers: [10, 50, 200, 600, 2000], value: () => S.stats.battle || 0 },
+  { id: 'pulls',   label: 'Invocations',               tiers: [10, 50, 150, 400, 1000], value: () => S.stats.pull || 0 },
+  { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
+  { id: 'runes',   label: 'Runes à +15',               tiers: [1, 6, 18, 36], value: () => Object.values(S.runes).filter((r) => r.lvl >= 15).length },
+  { id: 'six',     label: 'Créatures à 6 étoiles',     tiers: [1, 3, 6, 12], value: () => ownedList().filter((m) => m.stars >= 6).length },
+  { id: 'tower',   label: 'Meilleur palier de tour',   tiers: [10, 25, 50, 75, 100], value: () => S.tower.best },
+];
+export const achReward = (tierIndex) => ({ crystals: 50 + tierIndex * 25 });
+
+/** Nouveau jour / nouvelle semaine : remet les compteurs à zéro. */
+export function rollQuests(now = Date.now()) {
+  const q = S.quests, d = dayKey(now), w = weekKey(now);
+  if (q.day !== d) { q.day = d; q.daily = {}; q.dailyBonus = false; changed('quests'); }
+  if (q.week !== w) { q.week = w; q.weekly = {}; changed('quests'); }
+}
+
+export function initQuests() {
+  rollQuests();
+  on('track', ({ type, n }) => {
+    for (const [list, bag] of [[DAILY, S.quests.daily], [WEEKLY, S.quests.weekly]]) {
+      for (const q of list) {
+        if (q.type !== type) continue;
+        const p = (bag[q.id] ||= { n: 0, done: false });
+        const before = p.n;
+        if (before >= q.goal) continue;
+        p.n = Math.min(q.goal, before + n);
+        if (p.n >= q.goal) emit('toast', { text: `Quête prête : ${q.label}`, rarity: 'rare' });
+        emit('quests');
+      }
+    }
+  });
+}
+
+export const progress = (scope, q) => S.quests[scope][q.id] || { n: 0, done: false };
+export function claim(scope, id) {
+  const q = (scope === 'daily' ? DAILY : WEEKLY).find((x) => x.id === id), p = progress(scope, q);
+  if (p.done || p.n < q.goal) return null;
+  p.done = true;
+  grant(q.reward);
+  changed('quests'); emit('key');
+  return q.reward;
+}
+export const dailyDone = () => DAILY.filter((q) => progress('daily', q).done).length;
+export function claimBonus() {
+  if (S.quests.dailyBonus || dailyDone() < DAILY_BONUS.need) return null;
+  S.quests.dailyBonus = true;
+  grant(DAILY_BONUS.reward);
+  changed('quests'); emit('key');
+  return DAILY_BONUS.reward;
+}
+export function achState(a) {
+  const got = S.ach[a.id] || 0, v = a.value();
+  return { tier: got, value: v, goal: a.tiers[got] ?? null, ready: got < a.tiers.length && v >= a.tiers[got] };
+}
+export function claimAch(id) {
+  const a = ACHIEVEMENTS.find((x) => x.id === id), st = achState(a);
+  if (!st.ready) return null;
+  S.ach[id] = st.tier + 1;
+  const reward = achReward(st.tier);
+  grant(reward);
+  changed('quests'); emit('key');
+  return reward;
+}
+export function claimAll() {
+  let n = 0;
+  for (const q of DAILY) if (claim('daily', q.id)) n++;
+  for (const q of WEEKLY) if (claim('weekly', q.id)) n++;
+  if (claimBonus()) n++;
+  for (const a of ACHIEVEMENTS) while (claimAch(a.id)) n++;
+  return n;
+}
+export function readyCount() {
+  let n = 0;
+  for (const [s, l] of [['daily', DAILY], ['weekly', WEEKLY]]) for (const q of l) { const p = progress(s, q); if (!p.done && p.n >= q.goal) n++; }
+  if (!S.quests.dailyBonus && dailyDone() >= DAILY_BONUS.need) n++;
+  for (const a of ACHIEVEMENTS) if (achState(a).ready) n++;
+  return n;
+}

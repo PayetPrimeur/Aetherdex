@@ -1,0 +1,79 @@
+// Généré par tools/build.mjs : ne pas modifier à la main.
+// Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
+const CACHE = 'aetherdex-41b51a6d85';
+const FILES = [
+ "./",
+ "css/animations.css",
+ "css/battle.css",
+ "css/components.css",
+ "css/layout.css",
+ "css/tokens.css",
+ "fonts/figtree.woff2",
+ "fonts/marcellus.woff2",
+ "icons/icon-180.png",
+ "icons/icon-192.png",
+ "icons/icon-512.png",
+ "icons/icon-maskable.png",
+ "index.html",
+ "js/core/audio.js",
+ "js/core/events.js",
+ "js/core/formulas.js",
+ "js/core/loop.js",
+ "js/core/rng.js",
+ "js/core/state.js",
+ "js/data/banners.js",
+ "js/data/catalog-provider.js",
+ "js/data/dungeons.js",
+ "js/data/events-config.js",
+ "js/data/fallback-catalog.js",
+ "js/data/runes-config.js",
+ "js/data/skills.js",
+ "js/data/types.js",
+ "js/firebase/cloud-save.js",
+ "js/firebase/firebase-config.js",
+ "js/main.js",
+ "js/platform/platform.js",
+ "js/systems/battle.js",
+ "js/systems/combat.js",
+ "js/systems/gacha.js",
+ "js/systems/idle.js",
+ "js/systems/progression.js",
+ "js/systems/quests.js",
+ "js/systems/runes.js",
+ "js/ui/arena-view.js",
+ "js/ui/battle-view.js",
+ "js/ui/collection-view.js",
+ "js/ui/dom.js",
+ "js/ui/dungeons-view.js",
+ "js/ui/gacha-view.js",
+ "js/ui/quests-view.js",
+ "js/ui/runes-view.js",
+ "js/ui/settings-view.js",
+ "js/ui/sprites.js",
+ "js/ui/toasts.js",
+ "manifest.webmanifest"
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('aetherdex-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;     // Firebase n'est jamais mis en cache
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(e.request, { signal: AbortSignal.timeout(6000) });
+      if (res.ok) cache.put(e.request, res.clone());
+      return res;
+    } catch {
+      return (await cache.match(e.request, { ignoreSearch: true }))
+        || (e.request.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+    }
+  })());
+});

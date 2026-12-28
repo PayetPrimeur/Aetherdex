@@ -1,0 +1,96 @@
+# AetherDex : document de conception condensé
+
+Web app 100 % solo : RPG d'équipe, récolte passive et gacha. Univers, noms, créatures et décors originaux.
+
+## Boucle de jeu
+
+1. **En ton absence** : l'équipe remplit le coffre de veille (12 h au départ).
+2. **Au retour** : ouvrir le coffre, monter l'équipe, pousser la campagne jusqu'au mur.
+3. **Au mur** : balayer des donjons, améliorer des runes, changer de formation, invoquer.
+4. **Chaque jour** : quêtes, veille accélérée gratuite, 3 raids. **Chaque mois** : nouvelle tour.
+
+Le meilleur des deux genres : le confort de la récolte passive et du balayage, la profondeur des runes, de la vitesse et des altérations.
+
+## Combat (`js/systems/battle.js`)
+
+- 6 contre 6, 3 devant et 3 derrière. La ligne avant protège l'arrière des attaques de mêlée.
+- La **vitesse** remplit une jauge de tour : une créature rapide joue plus souvent.
+- L'**énergie** monte en attaquant et en encaissant. À 100, l'ultime part seul ou quand tu touches le portrait.
+- Toucher un ennemi en fait la cible prioritaire.
+- Limite 90 s ; au-delà de 45 s la fatigue augmente les dégâts. Une défaite ne coûte rien.
+
+| Rôle | Ligne | Action | Ultime |
+|---|---|---|---|
+| Gardien | Avant | Bouclier d'équipe et provocation | Frappe la ligne avant, se protège |
+| Lame | Avant | Deux coups | Coup dévastateur, se soigne |
+| Arcaniste | Arrière | Touche une ligne | Touche tout le monde |
+| Traqueur | Arrière | Critique assuré derrière | Quatre frappes sur les plus faibles |
+| Soutien | Arrière | Soigne le plus blessé | Soigne tous, retire les altérations |
+
+Le rôle vient des stats, l'altération vient du type (brûlure, poison, ralenti, étourdi, armure brisée, affaibli, élan, régénération, ferveur). 5 rôles × 18 types donnent des combinaisons variées sans écrire 493 kits.
+
+## Monnaies
+
+| Ressource | Vient de | Sert à |
+|---|---|---|
+| Or | Coffre, campagne | Niveaux, étoiles, améliorations |
+| Cristaux | Premiers passages, quêtes, tour, raid, coffre | Invocations, veille accélérée |
+| Fragments | Doublons, tour, raid, Donjon d'Éveil | Étoiles, échos |
+| Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
+| Essences | Donjon d'Éveil, coffre (types de l'équipe) | Éveil |
+| Énergie | 1 par minute | Donjons, seulement en cas de victoire |
+
+## Formules (`js/core/formulas.js`)
+
+```
+Stat        = (base + IV + plats) × nature × niveau × étoiles × éveil × chromatique × (1 + runes %)
+  niveau      1,05^(niv-1), maximum = étoiles × 10
+  étoiles     1 / 1,35 / 1,85 / 2,6 / 3,7 / 5,3      éveil 1 + 0,2 par rang      chromatique ×2
+Attaque     = max(Atk, AtkSpé) + 0,35 × min(Atk, AtkSpé)
+Dégâts      = Attaque × puissance × Attaque / (Attaque + 1,5 × Défense) × affinité × critique
+Affinité    = ×1,35 / ×1 / ×0,75
+Puissance   = 3 × √(attaque utile × résistance)
+Ennemis     = 0,9 × 1,068^(palier-1) ; boss : PV ×4, attaque ×1,25
+Coffre      = 450 or/h × 1,065^(palier-1), plus poussière, cristaux, essences, runes
+Résonance   = le 6e plus haut niveau s'applique à toute la collection, limité par les étoiles
+```
+
+La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monter, ce qui les rend précieuses.
+
+## Invocation
+
+- Taux de base : 60 / 25 / 11 / 3,5 / 0,5 %. L'écran affiche toujours les **taux réels du prochain tirage**.
+- Légendaire : chance +3 points par tirage dès le 40ᵉ, garanti au 60ᵉ.
+- Mythique : chance +0,8 point par tirage dès le 220ᵉ, garanti au 280ᵉ.
+- ×10 : au moins une épique.
+- Chromatique : 0,5 % (Standard), 0,8 % (Focus), 1,5 % (Événement), ×2 pendant Double Chromatique.
+- Événement : une chance sur deux d'obtenir la vedette ; ratée, elle est garantie au prochain tirage de même rareté.
+- Chaque bannière a ses propres compteurs.
+
+**Doublon** : +1 écho jusqu'à couvrir l'Éveil 5, puis fragments. Il garde le meilleur IV de chaque stat et transmet le chromatique. Un doublon n'est donc jamais inutile.
+
+## Runes
+
+6 emplacements, 6 sets (Attaque, Rage, Rapidité par 4 ; Énergie, Précision, Vie par 2). Sous-stats : 0 à 4 selon la rareté, puis une gagnée ou renforcée tous les 3 niveaux. Réussite : 100 % jusqu'à +3, 90 %, 75 %, 60 %, puis 45 %. Un échec coûte la poussière, jamais la rune.
+
+## Équipe
+
+- 2 / 4 / 6 du même type : +10 / +28 / +55 % d'attaque pour ce type.
+- 9 combos de deux types (Orage, Forge, Banquise…).
+- Prisme : +20 % avec 8 types différents ou plus.
+- « Meilleure équipe » cherche la puissance, les synergies, un gardien et un soutien, puis place chacun sur sa ligne.
+
+## Modes
+
+| Mode | Ouverture | Coût | Récompense |
+|---|---|---|---|
+| Donjon de Runes (10 étages) | Palier 5 | 5 énergie | Runes, poussière |
+| Donjon d'Éveil (10 étages) | Palier 10 | 4 énergie | Essence au choix, fragments |
+| Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
+| Raid (60 s, record) | Palier 20 | 3 essais par jour | Selon les dégâts |
+
+Un étage de donjon gagné se **balaie** : ×1, ×10, ×25 ou ×50, avec arrêt sur rune légendaire, sac plein ou énergie épuisée.
+
+## Rythme mesuré
+
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 23 après la première session, 58 en fin de premier jour, 116 au 6e jour, 138 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

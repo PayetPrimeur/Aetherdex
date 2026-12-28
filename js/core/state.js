@@ -1,0 +1,197 @@
+// État du joueur + sauvegarde localStorage + export/import JSON.
+// `S` est la seule source de vérité. Les systèmes le modifient puis appellent changed().
+import { emit } from './events.js';
+import { mirror } from '../platform/platform.js';
+import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
+import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
+import { MAX_STARS, MAX_AWAKEN, levelCap } from './formulas.js';
+
+const KEY = 'aetherdex.save';
+const BACKUP = 'aetherdex.save.bak';
+export const SAVE_VERSION = 2;
+
+function fresh() {
+  const now = Date.now();
+  return {
+    v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
+    player: { lvl: 1, xp: 0 },
+    res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, frags: 10, essence: {} },
+    mons: {},                       // { [idCréature]: {...} } une fiche par espèce
+    runes: {},                      // { [uid]: {...} }
+    team: [null, null, null, null, null, null],
+    presets: [
+      { name: 'Farm', team: null }, { name: 'Donjon', team: null }, { name: 'Boss', team: null },
+    ],
+    campaign: { best: 1 },             // prochain palier à battre
+    idle: { at: now, day: '', quick: 0 },                  // coffre de veille
+    upgrades: { train: 0, guard: 0, gold: 0, beacon: 0 },
+    pity: { standard: {}, focus: {}, event: {} },          // { sinceLegendaire, sinceMythique, owedLegendaire, owedMythique }
+    dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
+    tower: { floor: 1, best: 0, season: '' },
+    raid: { best: 0, day: '', tries: 0 },
+    quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
+    ach: {},                                               // {id: nb de paliers réclamés}
+    stats: {},                                             // compteurs à vie
+    settings: { sound: true, shake: true, floats: true, haptics: true, autoUlt: true, chain: false, speed: 1, skipGacha: false, buy: 1 },
+  };
+}
+
+export let S = fresh();
+
+let dirty = false;
+let frozen = false;      // vrai pendant un import : empêche d'écraser la nouvelle sauvegarde
+export const markDirty = () => { dirty = true; };
+
+/** À appeler après toute modification : changed('res', 'mons'). */
+export function changed(...topics) {
+  dirty = true;
+  for (const t of topics) emit(t);
+}
+
+/* ---------- Lecture sûre d'une sauvegarde (fichier importé, cloud ou ancienne version) ---------- */
+const num = (v, def = 0, min = 0, max = Number.MAX_VALUE) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+};
+const int = (v, d, a, b) => Math.floor(num(v, d, a, b));
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const text = (v, d = '') => (typeof v === 'string' ? v.slice(0, 60) : d);
+/** Recopie les nombres/booléens connus d'un gabarit. */
+function like(template, src) {
+  const out = {};
+  for (const [k, d] of Object.entries(template)) {
+    const v = obj(src)[k];
+    out[k] = typeof d === 'number' ? num(v, d) : typeof d === 'boolean' ? (typeof v === 'boolean' ? v : d) : text(v, d);
+  }
+  return out;
+}
+
+export function hydrate(raw) {
+  const r = obj(raw), base = fresh(), now = Date.now();
+  if (!r.v || !r.player || !r.res) throw new Error('Ce fichier n\'est pas une sauvegarde AetherDex.');
+  if (r.v > SAVE_VERSION) throw new Error('Cette sauvegarde vient d\'une version plus récente du jeu.');
+  const s = base;
+  s.createdAt = num(r.createdAt, now); s.savedAt = num(r.savedAt, now);
+  s.lastSeen = Math.min(now, num(r.lastSeen, now));
+  s.player = { lvl: int(r.player.lvl, 1, 1, 999), xp: num(r.player.xp) };
+  s.res = like({ ...base.res, essence: 0 }, r.res);
+  s.res.energyAt = Math.min(now, s.res.energyAt);
+  s.res.essence = {};
+  for (const t of TYPE_KEYS) { const n = int(obj(r.res.essence)[t], 0); if (n) s.res.essence[t] = n; }
+
+  for (const [key, x] of Object.entries(obj(r.runes)).slice(0, RUNE_CAP + 50)) {
+    if (!/^[a-z0-9]{1,24}$/.test(key) || !Object.hasOwn(SETS, x?.set) || !Object.hasOwn(RUNE_STATS, x?.main)) continue;
+    s.runes[key] = {
+      uid: key, set: x.set, main: x.main, slot: int(x.slot, 1, 1, 6), grade: int(x.grade, 1, 1, 6),
+      rarity: RARITIES.includes(x.rarity) ? x.rarity : 'commun', lvl: int(x.lvl, 0, 0, MAX_RUNE_LEVEL),
+      subs: (Array.isArray(x.subs) ? x.subs : []).filter((k) => Object.hasOwn(RUNE_STATS, k?.k)).slice(0, 4).map((k) => ({ k: k.k, v: num(k.v) })),
+      spent: num(x.spent), lock: !!x.lock, on: null, fresh: !!x.fresh,
+    };
+  }
+  for (const [key, m] of Object.entries(obj(r.mons))) {
+    const id = int(key, 0); if (!id) continue;
+    const stars = int(m?.stars, 1, 1, MAX_STARS);
+    const mon = {
+      id, stars, lvl: int(m.lvl, 1, 1, levelCap(stars)), awk: int(m.awk, 0, 0, MAX_AWAKEN), echo: int(m.echo, 0),
+      shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: [null, null, null, null, null, null],
+    };
+    for (const k of STATS) mon.iv[k] = int(obj(m.iv)[k], 0, 0, 20);
+    (Array.isArray(m.runes) ? m.runes : []).slice(0, 6).forEach((u, i) => {
+      const rune = Object.hasOwn(s.runes, u) ? s.runes[u] : null;
+      if (rune && !rune.on && rune.slot === i + 1) { mon.runes[i] = u; rune.on = id; }
+    });
+    s.mons[id] = mon;
+  }
+  const teamOf = (t) => {
+    const seen = new Set();
+    return [0, 1, 2, 3, 4, 5].map((i) => { const id = int(t?.[i], 0); if (!s.mons[id] || seen.has(id)) return null; seen.add(id); return id; });
+  };
+  s.team = teamOf(r.team);
+  s.presets = base.presets.map((p, i) => ({ name: text(r.presets?.[i]?.name, p.name) || p.name, team: r.presets?.[i]?.team ? teamOf(r.presets[i].team) : null }));
+  s.campaign = like(base.campaign, r.campaign);
+  s.campaign.best = int(s.campaign.best, 1, 1, 4000);
+  s.idle = like(base.idle, r.idle); s.idle.at = Math.min(now, r.idle ? s.idle.at : s.lastSeen);
+  s.upgrades = like(base.upgrades, r.upgrades);
+  for (const b of Object.keys(s.pity)) {
+    const p = obj(obj(r.pity)[b]);
+    s.pity[b] = { sinceLegendaire: int(p.sinceLegendaire, 0), sinceMythique: int(p.sinceMythique, 0), owedLegendaire: !!p.owedLegendaire, owedMythique: !!p.owedMythique };
+  }
+  s.dungeons = like(base.dungeons, r.dungeons);
+  s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid);
+  const q = obj(r.quests);
+  const prog = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 40).map(([k, v]) => [k, { n: num(v?.n), done: !!v?.done }]));
+  s.quests = { day: text(q.day), week: text(q.week), daily: prog(q.daily), weekly: prog(q.weekly), dailyBonus: !!q.dailyBonus };
+  const nums = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 80).map(([k, v]) => [k, num(v)]));
+  s.ach = nums(r.ach); s.stats = nums(r.stats);
+  s.settings = like(base.settings, r.settings);
+  if (r.v < 2) fromV1(s, r);
+  return s;
+}
+
+/** Version 1 (clicker) → version 2 (combats d'équipe) : rien n'est perdu, les améliorations de clic sont remboursées. */
+function fromV1(s, r) {
+  const old = { click: [15, 1.14], factor: [250, 1.45], eye: [200, 1.4] };
+  for (const [k, [base, growth]] of Object.entries(old)) {
+    for (let i = 0, n = int(obj(r.upgrades)[k], 0, 0, 200); i < n; i++) s.res.gold += Math.round(base * growth ** i);
+  }
+  s.raid.best = 0;            // l'échelle des dégâts a changé
+  s.tower.floor = 1;
+  s.migrated = true;          // main.js recale la campagne sur la puissance réelle de l'équipe
+}
+
+/* ---------- Stockage de l'appareil ---------- */
+function store() { try { return globalThis.localStorage || null; } catch { return null; } }
+
+/** restored : copie conservée par l'app native, utilisée si le stockage web a été vidé. */
+export function load(restored = '') {
+  const ls = store();
+  try { if (restored && ls && !ls.getItem(KEY)) ls.setItem(KEY, restored); } catch { /* sans gravité */ }
+  for (const key of [KEY, BACKUP]) {
+    try {
+      const raw = ls?.getItem(key);
+      if (raw) { S = hydrate(JSON.parse(raw)); return true; }
+    } catch (err) {
+      console.error('[sauvegarde] illisible :', key, err);
+      // On garde une copie du fichier abîmé au lieu de le perdre.
+      try { ls.setItem(key + '.abime', ls.getItem(key)); } catch { /* stockage plein */ }
+    }
+  }
+  S = fresh();
+  return false;
+}
+
+/** Renvoie false si le navigateur refuse l'écriture. */
+export function save(force = false) {
+  if (frozen || (!dirty && !force)) return true;
+  const now = Date.now();
+  S.savedAt = now; S.lastSeen = now;
+  try {
+    const ls = store();
+    if (!ls) return false;
+    const json = JSON.stringify(S);
+    ls.setItem(KEY, json);
+    mirror(json);
+    dirty = false;
+    return true;
+  } catch (err) { console.warn('[sauvegarde] écriture impossible', err); return false; }
+}
+/** Copie de secours, moins fréquente que la sauvegarde principale. */
+export function backup() { try { const ls = store(); const cur = ls?.getItem(KEY); if (cur) ls.setItem(BACKUP, cur); } catch { /* sans gravité */ } }
+
+export const exportSave = () => { save(true); return JSON.stringify(S); };
+
+/** Remplace la partie puis recharge la page (évite tout état intermédiaire). */
+export function importSave(json) {
+  let parsed;
+  try { parsed = JSON.parse(json); } catch { throw new Error('Texte illisible : vérifie qu\'il est complet.'); }
+  const next = hydrate(parsed);
+  backup();
+  S = next;
+  store()?.setItem(KEY, JSON.stringify(S));
+  mirror(JSON.stringify(S));
+  frozen = true;
+}
+export function resetSave() { frozen = true; mirror(''); const ls = store(); ls?.removeItem(KEY); ls?.removeItem(BACKUP); }
+
+/** Pour les tests et simulations. */
+export function newGame() { S = fresh(); return S; }
