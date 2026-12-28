@@ -27,4 +27,4 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 
 ## Contenu
 - Univers, noms, créatures, classes et visuels 100 % originaux : rien de repris d'un autre jeu.
-- Fantasy sombre aux traits doux. Interface élégante, phrases simples, pas d'étiquettes en capitales.
+- Fantasy peinte et lumineuse, brume sombre, traits doux (voir `docs/DIRECTION.md`). Interface élégante, phrases simples, pas d'étiquettes en capitales.
