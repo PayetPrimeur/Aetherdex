@@ -1,6 +1,7 @@
 // À quoi ressemblent les gens en 3D : le héros, les personnages de l'histoire, les Égarés. Les listes de choix sont dans js/ui3d/people.js (LOOKS).
-const base = { corps: 0, taille: 2, carrure: 1, coiffe: 0, barbe: 0, cheveux: 2, peau: 1, yeux: 1, habit: 0, tenue: 1, cape: 0 };
-export const HERO = (() => { try { return { ...base, ...JSON.parse(localStorage.getItem('aetherdex-heros-3') || '{}') }; } catch { return base; } })();
+/** Le héros tel qu'on le voit dans les images de l'introduction. La personnalisation partira de lui. */
+const base = { corps: 0, taille: 2, carrure: 0, coiffe: 5, barbe: 0, cheveux: 10, peau: 0, yeux: 5, habit: 3, tenue: 8, cape: 1 };
+export const HERO = (() => { try { return { ...base, ...JSON.parse(localStorage.getItem('aetherdex-heros-4') || '{}') }; } catch { return base; } })();
 export const FOLK = {
   ysee: { corps: 1, taille: 2, carrure: 0, coiffe: 1, barbe: 0, cheveux: 7, peau: 1, yeux: 2, habit: 0, tenue: 6, cape: 0 },
   tobin: { corps: 0, taille: 4, carrure: 2, coiffe: 3, barbe: 1, cheveux: 1, peau: 2, yeux: 0, habit: 2, tenue: 2, cape: 1 },

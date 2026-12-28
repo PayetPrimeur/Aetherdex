@@ -8,6 +8,7 @@ import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
 import { $, action, esc } from './dom.js';
 import * as Duel from './duel.js';
+import { sceneOf } from './sprites.js';
 import { coach, hide } from './coach.js';
 
 let P = null;                                            // { t, i, wait, end }
@@ -30,7 +31,7 @@ export function play(end) {
 /** Cartons noirs : une phrase, on touche pour continuer. */
 function cards(list, then) {
   const c = $('#carton'); let i = 0;
-  const show = () => { c.innerHTML = `<p>${esc(list[i])}</p>`; }; c.classList.add('on'); show();
+  const show = () => { const [text, pic] = [].concat(list[i]), src = pic && sceneOf(pic); c.innerHTML = `${src ? `<img class="scene-pic s${pic}" src="${esc(src)}" alt="">` : ''}<p>${esc(text)}</p>`; c.classList.toggle('pic', !!src); }; c.classList.add('on'); show();
   c.onclick = () => { sfx.tap(); if (++i < list.length) return show(); c.onclick = null; c.classList.remove('on'); then(); };
 }
 /** File d'actions espacées dans le temps, avancée par frame(). */

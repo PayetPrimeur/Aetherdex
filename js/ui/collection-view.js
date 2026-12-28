@@ -101,6 +101,8 @@ const lockedCard = (sp) => `<button class="card locked" data-rar="${sp.rarity}" 
 export const leave = () => { root = null; picked = null; moving = false; };
 
 /* ---------- Fiche ---------- */
+import { artOf, fondOf } from './sprites.js';
+import './portrait.js';
 /** Le personnage au centre, quatre pièces de chaque côté, trois runes à ses pieds. Tout tient sur un écran. */
 const cell = (m, i) => { const it = S.gear[m.gear[i]]; return it ? `<button class="cell" data-rar="${tplOf(it).rarity}" data-act="gearOf" data-id="${it.uid}" data-mon="${m.id}" aria-label="${SLOTS[i].label} : ${esc(tplOf(it).name)}, niveau ${it.lvl}"><span class="in">${itemImg(it)}</span><span class="lv">${it.lvl}</span></button>` : `<button class="cell" data-act="pickGear" data-slot="${i}" data-mon="${m.id}" aria-label="${SLOTS[i].label}, vide"><span class="in">${ghost(i)}</span></button>`; };
 const sock = (m, i) => { const r = S.runes[m.runes[i]]; return r ? `<button data-act="rune" data-id="${r.uid}" aria-label="Rune ${FX[r.kind].label}, niveau ${r.lvl}">${runeImg(r.kind, r.rarity)}<small>${r.lvl}</small></button>` : `<button data-act="pickRune" data-slot="${i}" data-mon="${m.id}" aria-label="Emplacement de rune libre"><span class="void" style="display:grid;width:100%;height:100%"></span></button>`; };
@@ -110,7 +112,7 @@ function sheet() {
   const m = S.mons[openId], sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], cap = F.levelCap(m.rank), fu = P.fuseCheck(m), real = P.levelOf(m), inTeam = S.team.includes(m.id), cost = F.levelCost(m.lvl, sp.rarity), full = m.lvl >= cap;
   return `<div class="hero-s" data-rar="${sp.rarity}"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em><p>${rankTxt(m.rank)} ${sp.types.map(typeTag).join(' ')} <small>${cls ? cls.label : role.label}</small>${m.shiny ? '<span class="shiny-mark">✦</span>' : ''}</p></div>
     <div class="ring8"><div class="col">${[0, 1, 2, 3].map((i) => cell(m, i)).join('')}</div>
-      <div class="mid ${fu.max ? 'max' : ''}"><span class="figure" style="position:absolute;top:2px;left:0;right:0;text-align:center;font-size:27px;color:#ffe2a0;text-shadow:0 2px 6px #000">${F.fmt(P.monPower(m))}</span>${img(sp, m.shiny, sp.name)}<button class="nudge l" data-act="monStep" data-d="-1" aria-label="Précédent">‹</button><button class="nudge r" data-act="monStep" data-d="1" aria-label="Suivant">›</button></div>
+      <div class="mid ${fu.max ? 'max' : ''}"><span class="figure" style="position:absolute;top:2px;left:0;right:0;text-align:center;font-size:27px;color:#ffe2a0;text-shadow:0 2px 6px #000">${F.fmt(P.monPower(m))}</span>${artOf(sp) ? `<button class="pose" data-act="folio" data-id="${m.id}" aria-label="Voir la carte de ${esc(sp.name)}">${img(sp, m.shiny)}</button>` : img(sp, m.shiny, sp.name)}<button class="nudge l" data-act="monStep" data-d="-1" aria-label="Précédent">‹</button><button class="nudge r" data-act="monStep" data-d="1" aria-label="Suivant">›</button></div>
       <div class="col">${[4, 5, 6, 7].map((i) => cell(m, i)).join('')}</div></div>
     <div class="low-s" style="display:grid;gap:9px"><div class="sock">${[0, 1, 2].map((i) => sock(m, i)).join('')}</div>
       <div class="lvbar"><div class="lvl"><b>Niv. <span>${m.lvl}</span><small> / ${cap}${real > m.lvl ? ` (${real})` : ''}</small></b>${bar(m.lvl / cap)}</div>
@@ -137,12 +139,12 @@ const fuseSheet = () => { const m = S.mons[openId], sp = byId(openId), fu = P.fu
 action('monSkills', () => openDialog(skills)); action('monStats', () => openDialog(stats)); action('fuseInfo', () => openDialog(fuseSheet));
 action('monBack', () => openMon(openId));
 action('monStep', ({ d }) => { const l = order(), i = l.indexOf(openId); openMon(l[(i + Number(d) + l.length) % l.length]); });
-export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet, backdrop('tente')); }
+export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet, (artOf(byId(openId)) && fondOf(byId(openId))) || backdrop('tente')); }
 
 /* ---------- Actions ---------- */
 const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
-action('unknown', ({ id }) => toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
+action('unknown', ({ id }) => artOf(byId(id)) ? action.run('folio', { id }) : toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
 action('scope', ({ v }) => { f.scope = v; shown = 60; drawList(); action.run('listTools'); });
 action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); refreshDialog(); });
 action('more', () => { shown += 90; drawList(); });

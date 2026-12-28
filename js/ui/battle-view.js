@@ -1,4 +1,5 @@
 // Écran de combat : ce qui se touche (placement, ultimes, vitesse, résultat). Le combat lui-même est joué dans le monde par duel.js.
+import { fondOf, ultOf } from './sprites.js';
 import { S, markDirty } from '../core/state.js';
 import { on, emit } from '../core/events.js';
 import { sfx } from '../core/audio.js';
@@ -116,9 +117,10 @@ on('battle', (events) => {
     if (e.t === 'act' && e.kind === 'ult') {
       const u = unit(e.u);
       el.cut.hidden = false; el.cut.className = `cut ${u.side ? 'right' : ''}`; el.cut.style.setProperty('--t', TYPES[u.sp.types[0]].color);
-      el.cut.innerHTML = `<b>${esc(e.name)}</b><small>${esc(u.sp.name)}</small>`;
+      const art = !u.side && ultOf(u.sp); el.cut.classList.toggle('art', !!art);
+      el.cut.innerHTML = `${art ? `<span class="cut-pic"><img class="far" src="${esc(fondOf(u.sp) || '')}" alt=""><img class="near" src="${esc(art)}" alt=""><i></i></span>` : ''}<b>${esc(e.name)}</b><small>${esc(u.sp.name)}</small>`;
       void el.cut.offsetWidth; el.cut.classList.add('show'); clearTimeout(el.cutT);
-      el.cutT = setTimeout(() => { if (el) el.cut.hidden = true; }, 1000 / Math.min(2, S.settings.speed));
+      el.cutT = setTimeout(() => { if (el) el.cut.hidden = true; }, (el.cut.classList.contains('art') ? 1150 : 1000) / Math.min(2, S.settings.speed));
     }
   }
 });

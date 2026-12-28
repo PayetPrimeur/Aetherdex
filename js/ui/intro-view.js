@@ -8,8 +8,11 @@ import { HEROES, START_CLASS, PROLOGUE, NAME_MAX, bonusText, cleanName } from '.
 import { haptic } from '../platform/platform.js';
 import { $, action, esc, img } from './dom.js';
 import { heroLook } from './world-art.js';
+import { sceneOf } from './sprites.js';
 
 let step = 0, name = '', edit = false, done = null;
+/** Image et cadrage de chaque moment du récit. */
+const PICS = [[4, ''], [5, 'haut'], [5, 'lueur'], [1, 'titan'], [5, 'lanterne'], [5, '']];
 const NAME = PROLOGUE.length, GIFT = NAME + 1;
 
 /** first : récit complet. Sinon, on change seulement le nom. */
@@ -33,7 +36,7 @@ function naming() {
 }
 function gift() {
   const h = HEROES[START_CLASS];
-  return `<div class="tale gift">${img(heroLook(START_CLASS), false)}<h1>${esc(name)}, ${h.job.toLowerCase()}</h1><p>${h.memory}</p>
+  return `<div class="tale gift">${sceneOf(5) ? '' : img(heroLook(START_CLASS), false)}<h1>${esc(name)}, ${h.job.toLowerCase()}</h1><p>${h.memory}</p>
       <div class="note"><b>${CLASSES[START_CLASS].label}</b><br>${bonusText(START_CLASS)}</div>
       <p class="small">Tu ne combats pas : ta classe renforce ton équipe. Elle progresse à chaque victoire. Tu en trouveras d'autres en chemin, et tu en changeras quand tu voudras.</p></div>
     <div class="intro-foot"><button class="btn line" data-act="introBack">Retour</button><button class="btn main grow" data-act="introEnd">Entrer dans le monde</button></div>`;
@@ -42,7 +45,10 @@ function draw() {
   const d = $('#intro');
   d.style.setProperty('--l', step < NAME ? PROLOGUE[step].light : 1);
   let body = d.querySelector('.intro');
-  if (!body) { d.innerHTML = '<div class="sky"><div class="glow"></div></div><div class="intro"></div>'; body = d.querySelector('.intro'); }
+  if (!body) { d.innerHTML = '<div class="sky"><div class="pics"></div><div class="glow"></div></div><div class="intro"></div>'; body = d.querySelector('.intro'); }
+  const pic = PICS[Math.min(step, PICS.length - 1)], src = sceneOf(pic[0]), box = d.querySelector('.pics'), last = box.lastElementChild;   // les images se fondent l'une dans l'autre
+  if (src && last?.dataset.k !== pic.join()) { box.insertAdjacentHTML('beforeend', `<img class="scene-pic s${pic[0]} ${pic[1]}" data-k="${pic.join()}" src="${src}" alt="">`); const now = box.lastElementChild; setTimeout(() => { while (now.previousElementSibling) now.previousElementSibling.remove(); }, 1300); }
+  d.classList.toggle('painted', !!src);
   body.innerHTML = step < NAME ? story() : step === NAME ? naming() : gift();
   body.className = `intro step-${step}`;
 }

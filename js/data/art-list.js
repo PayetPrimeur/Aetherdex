@@ -1,2 +1,27 @@
 // Généré par tools/build.mjs depuis le dossier art/ : ne pas modifier à la main.
-export const ART = {};
+export const ART = {
+ "fonds/air": "art/fonds/air.webp",
+ "fonds/eau": "art/fonds/eau.webp",
+ "fonds/feu": "art/fonds/feu.webp",
+ "fonds/lumiere": "art/fonds/lumiere.webp",
+ "fonds/ombre": "art/fonds/ombre.webp",
+ "fonds/terre": "art/fonds/terre.webp",
+ "intro/scene-1": "art/intro/scene-1.webp",
+ "intro/scene-2": "art/intro/scene-2.webp",
+ "intro/scene-3": "art/intro/scene-3.webp",
+ "intro/scene-4": "art/intro/scene-4.webp",
+ "intro/scene-5": "art/intro/scene-5.webp",
+ "personnages/eolan-buste": "art/personnages/eolan-buste.webp",
+ "personnages/eolan": "art/personnages/eolan.webp",
+ "personnages/liorelle-buste": "art/personnages/liorelle-buste.webp",
+ "personnages/liorelle": "art/personnages/liorelle.webp",
+ "personnages/ondeline-buste": "art/personnages/ondeline-buste.webp",
+ "personnages/ondeline": "art/personnages/ondeline.webp",
+ "personnages/orsalde-buste": "art/personnages/orsalde-buste.webp",
+ "personnages/orsalde": "art/personnages/orsalde.webp",
+ "personnages/sepharin-buste": "art/personnages/sepharin-buste.webp",
+ "personnages/sepharin": "art/personnages/sepharin.webp",
+ "personnages/vaelric-buste": "art/personnages/vaelric-buste.webp",
+ "personnages/vaelric": "art/personnages/vaelric.webp",
+ "ultimes/liorelle": "art/ultimes/liorelle.webp"
+};

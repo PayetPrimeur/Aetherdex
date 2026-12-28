@@ -115,7 +115,7 @@ export const placeArt = (id) => { const [w, h, fn] = PLACE[id]; return bake('b' 
 
 /* ---------- Personnages : le corps d'un côté, le bras armé de l'autre, pour les animer ---------- */
 const PX = 360;
-function raster(src, done) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(im, 0, 0, PX, PX); done(c); }; im.src = src; }
+function raster(src, done) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = PX; const k = PX / Math.max(im.width || PX, im.height || PX), w = (im.width || PX) * k, h = (im.height || PX) * k; c.getContext('2d').drawImage(im, (PX - w) / 2, PX - h, w, h); done(c); }; im.src = src; }
 const inline = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', `<svg width="${PX}" height="${PX}" `));
 export function actor(sp, shiny = false) {
   const key = `a${sp.key}${shiny}`;

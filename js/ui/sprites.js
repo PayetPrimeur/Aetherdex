@@ -5,6 +5,11 @@ import { figureSvg } from './figures.js';
 
 /** Image fournie : art/personnages/<nom>, art/ennemis/<métier>, art/boss/<nom>, art/heros/<classe>, art/pnj/<nom>. « -dore » pour la tenue dorée. */
 export const artOf = (sp, shiny = false) => (shiny && ART[`${sp.art}-dore`]) || ART[sp.art] || null;
+/** Fond peint de l'élément, visage recadré : présents seulement quand les images existent. */
+export const fondOf = (sp) => ART[`fonds/${sp.types[0]}`] || null;
+export const ultOf = (sp) => ART[`ultimes/${sp.key}`] || ART[sp.art] || null;
+export const sceneOf = (n) => ART[`intro/scene-${n}`] || null;
+export const faceOf = (sp) => ART[`${sp.art}-buste`] || null;
 const cache = new Map();
 /** URL utilisable dans <img src>. */
 export function spriteUrl(sp, shiny = false) {
