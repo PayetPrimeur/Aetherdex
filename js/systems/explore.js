@@ -4,12 +4,10 @@ import { emit } from '../core/events.js';
 import { pick, seeded } from '../core/rng.js';
 import * as W from '../data/world-config.js';
 import * as X from '../data/explore-config.js';
-import { DETOURS, EXTRAS } from '../data/zones-config.js';
-import { NPCS, QUESTS } from '../data/story-config.js';
+import { EXTRAS } from '../data/zones-config.js';
 import { STATS, armorRarity } from '../data/gear-config.js';
 import * as World from './world.js';
 import * as Zones from './zones.js';
-import { npcPos, spotsOf } from './story.js';
 import { winGold } from '../core/formulas.js';
 import { grant, track } from './progression.js';
 import { createGear } from './gear.js';
@@ -20,45 +18,18 @@ const { SEEN, OPENABLE, DONE } = X, C = X.CELL;
 /* ---------- Emplacements, toujours les mêmes ---------- */
 let made = null;
 function build() {
-  const rng = seeded(4409), nodes = World.map().nodes;
-  // Tout ce qui occupe déjà la carte, avec la distance à garder.
-  const busy = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map(npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)])].map((p) => ({ x: p.x, y: p.y, r: 100 })).concat(World.landmarks.map((l) => ({ x: l.x, y: l.y - 50, r: 130 })));
-  const free = (x, y, r) => busy.every((b) => Math.hypot(b.x - x, b.y - y) > b.r + r);
-  /** Point libre d'une zone : à l'écart du sentier et des lieux déjà placés. Plus on cherche, moins on est exigeant. */
-  const spot = (zone, r, off, y0 = 90) => {
-    const top = World.zoneTop(zone);
-    for (let t = 0; t < 900; t++) {
-      const ease = 1 - t / 1400, y = top + y0 + rng() * (W.ZONE_H - y0 - 90), x = 100 + rng() * (W.WIDTH - 200);
-      if (Math.abs(x - World.pathX(y)) < off * ease || x < 60 + r || x > W.WIDTH - 60 - r || !free(x, y, r * ease)) continue;
-      return { x: Math.round(x), y: Math.round(y) };
-    }
-    throw new Error(`aucune place en zone ${zone}`);
-  };
-  const sites = {}, glows = [], carve = [];
+  const sites = {};
   for (const s of X.SITES) {
-    const big = X.KINDS[s.kind].room, at = spot(s.zone, big, big + 60, big + 50), o = { ...s, ...at };
-    busy.push({ ...at, r: big }); carve.push({ ...at, r: s.kind === 'course' ? 75 : big });
-    if (s.kind === 'echo') o.stones = [[-1, -0.55], [1, -0.55], [-1, 0.65], [1, 0.65]].map(([a, b]) => ({ x: at.x + a * 98, y: at.y + b * 98 }));
+    const at = World.slot(s.id), o = { ...s, x: at.x, y: at.y };
+    if (s.kind === 'echo') o.stones = [[-1, -0.75], [1, -0.6], [-0.9, 0.7], [1.05, 0.8]].map(([a, b]) => ({ x: at.x + a * 98, y: at.y + b * 98 }));
     if (s.kind === 'course') {
-      const { n } = X.LEVEL.course(s.zone), top = World.zoneTop(s.zone); let p = at, a = rng() * 6.28; o.fires = [];
-      for (let i = 0; i < n; i++) {
-        // Chaque feu est à portée du précédent, sans quitter la zone.
-        for (let t = 0; t < 40; t++) { const b = a + (rng() - 0.5) * (1.6 + t * 0.15), d = 150 + rng() * 70, q = { x: Math.round(p.x + Math.cos(b) * d), y: Math.round(p.y + Math.sin(b) * d * 0.8) }; if (q.x > 90 && q.x < W.WIDTH - 90 && q.y > top + 70 && q.y < top + W.ZONE_H - 60 && o.fires.every((f) => Math.hypot(f.x - q.x, f.y - q.y) > 110)) { o.fires.push(q); p = q; a = b; break; } }
-      }
+      o.fires = at.fires;
       let len = 0, from = at; for (const f of o.fires) { len += Math.hypot(f.x - from.x, f.y - from.y); from = f; }
-      o.time = Math.round(len / W.SPEED * X.LEVEL.course(s.zone).slack + 2);
+      o.time = Math.round(len / W.SPEED * X.LEVEL.course(s.zone).slack + 3);
     }
-    for (const q of [...(o.stones || []), ...(o.fires || [])]) carve.push({ ...q, r: 48 });
     sites[s.id] = o;
   }
-  W.ZONES.forEach((z, zone) => { for (let i = 0; i < X.GLOWS; i++) { const p = spot(zone, 30, 130); glows.push({ id: `${z.id}-l${i}`, zone, ...p }); busy.push({ ...p, r: 70 }); carve.push({ ...p, r: 30 }); } });
-  // Une ressource posée sur un lieu se décale, sans changer d'identifiant.
-  for (const n of nodes) for (const s of Object.values(sites)) {
-    const need = s.kind === 'course' ? 80 : X.KINDS[s.kind].room + 20, d = Math.hypot(n.x - s.x, n.y - s.y) || 1;
-    if (d < need) { n.x = Math.round(Math.min(W.WIDTH - 80, Math.max(80, s.x + (n.x - s.x) / d * need))); n.y = Math.round(s.y + (n.y - s.y) / d * need); }
-  }
-  World.carve(carve);
-  return { sites, glows };
+  return { sites, glows: World.map().glows };
 }
 const all = () => (made ||= build());
 export const sites = () => Object.values(all().sites);

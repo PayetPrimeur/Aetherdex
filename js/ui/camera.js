@@ -1,18 +1,17 @@
-// Caméra du monde : relevée, derrière le héros, en vraie perspective. Aucune image ici, seulement des calculs.
+// Caméra du monde : haute, derrière le héros, en vraie perspective. Aucune image ici, seulement des calculs.
 // Le sol est un plan ; tout ce qui a une hauteur se dresse dessus, face à la caméra, et grandit en approchant.
-export const PITCH = 0.62;                      // inclinaison vers le sol, en radians (environ 35°)
-export const FAR = 2100;                        // au-delà, tout s'est fondu dans la brume
-const SIN = Math.sin(PITCH), COS = Math.cos(PITCH), TAN = Math.tan(PITCH), NEAR = 0.26;
+export const PITCH = 0.92;                      // inclinaison vers le sol, en radians (environ 53°)
+export const FAR = 1750;                        // au-delà, tout s'est fondu dans la brume
+const SIN = Math.sin(PITCH), COS = Math.cos(PITCH), NEAR = 0.26;
 
-/** x, y : point du sol visé. yaw : cap de la caméra. horizon : hauteur du ciel à l'écran. F : focale. D : recul. */
-export const cam = { x: 0, y: 0, yaw: 0, cos: 1, sin: 0, w: 0, h: 0, cy: 0, horizon: 0, F: 1, D: 1, zoom: 1 };
+/** x, y : point du sol visé. yaw : cap de la caméra. F : focale. D : recul. */
+export const cam = { x: 0, y: 0, yaw: 0, cos: 1, sin: 0, w: 0, h: 0, cy: 0, F: 1, D: 1, zoom: 1 };
 
 export function lens(w, h) {
   const tall = h > w;
-  cam.w = w; cam.h = h; cam.cy = h * (tall ? 0.66 : 0.72); cam.horizon = h * (tall ? 0.19 : 0.13);
-  cam.zoom = Math.min(1.45, Math.max(0.8, Math.min(w, h) / (tall ? 372 : 500)));
-  cam.F = (cam.cy - cam.horizon) / TAN; cam.D = Math.max(330, cam.F / cam.zoom); cam.F = cam.D * cam.zoom;
-  cam.horizon = cam.cy - cam.F * TAN;           // sort de l'écran sur un téléphone couché : la vue plonge davantage
+  cam.w = w; cam.h = h; cam.cy = h * (tall ? 0.57 : 0.6);
+  cam.zoom = Math.min(1.05, Math.max(0.56, Math.min(w, h) / (tall ? 540 : 700)));
+  cam.D = 1180; cam.F = cam.D * cam.zoom;
 }
 export const turn = (yaw) => { cam.yaw = yaw; cam.cos = Math.cos(yaw); cam.sin = Math.sin(yaw); };
 

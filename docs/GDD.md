@@ -6,11 +6,12 @@ Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au déb
 
 La brume a tout avalé, sauf une lumière. Le joueur vient de notre monde. Un soir de panne, il suit la seule lumière de sa rue et se réveille au pied de la Lanterne. Le dernier Veilleur l'a appelé, puis s'est éteint. Les autres joueurs sont les autres Appelés. Neuf gardiens soufflent la brume, un par terre. Celui de la première terre est le Mangeur d'aubes.
 
-Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et repousse la brume vers le nord.
+Le joueur se déplace dans une grande forêt vue de haut, appelle des compagnons et repousse la brume zone après zone.
 
 - **Un lieu, pas des pages** : le monde occupe tout l'écran. Chaque fonction est un endroit du campement.
 - **Déplacement simple** : un rond pour marcher, ou toucher une destination. Des petites interactions à toucher sur la carte. Pas d'action en temps réel dans le monde.
-- **Carte par paliers** : 6 zones qui partagent le décor du biome, tiré de son world boss ; chacune a son monument repère, ouvertes aux paliers 1, 6, 11, 21, 36 et 51. Le prochain combat attend sur le sentier et recule à chaque victoire.
+- **Carte à explorer** : les zones entourent le campement, avec un sentier principal sinueux, des petits chemins, des boucles, des raccourcis et des clairières cachées. Elle se dessine en marchant ; un monument trouvé permet d'y voyager. Seul le héros s'y promène.
+- **Paliers** : 6 zones qui partagent le décor du biome, tiré de son world boss ; chacune a son monument repère, ouvertes aux paliers 1, 6, 11, 21, 36 et 51. Le prochain combat attend sur le sentier et recule à chaque victoire.
 - **Peu de texte** : icônes et chiffres. Les explications sont derrière « Détails ».
 - **Ressources** : or, poussière, essences et fragments repoussent après 6 à 12 h ; les coffres sont uniques.
 - **Combat** : automatique, sur un écran à part.
@@ -52,7 +53,7 @@ Résoudre fait apparaître un coffre sur la carte. La difficulté monte de zone 
 
 ## Chapitre 1 : la terre pâle (`js/data/story-config.js`)
 
-7 personnages, un au campement et un par contrée, et 14 quêtes qui s'enchaînent : parler, faire, revenir. La boussole montre toujours l'étape suivante. L'histoire ne bloque jamais la campagne ; seul le gardien demande d'avoir suivi les quêtes et franchi le palier 60.
+7 personnages, un au campement et un par zone, et 14 quêtes qui s'enchaînent : parler, faire, revenir. La boussole montre toujours l'étape suivante. L'histoire ne bloque jamais la campagne ; seul le gardien demande d'avoir suivi les quêtes et franchi le palier 60.
 
 Le Mangeur d'aubes se bat aujourd'hui en solo. Le combat commun à tous les joueurs viendra avec le multijoueur.
 

@@ -13,7 +13,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 ## Direction
 - Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
-- **Caméra relevée derrière le héros, en perspective** (décision de Romain : ni vue 2D à plat, ni troisième personne complète) : `js/ui/camera.js` (calculs), `js/ui/horizon.js` (ciel, sol, brume). Les objets se dressent face à la caméra ; ce qui est au sol passe par `floors`. Pas de moteur externe.
+- **Caméra haute, en perspective** (décision de Romain : ni vue 2D à plat, ni caméra basse, pas d'horizon) : `js/ui/camera.js` (calculs), `js/ui/horizon.js` (sol, sentiers, brume). **Seul le héros se promène** : l'équipe n'apparaît que dans ses menus et ses combats. Les objets se dressent face à la caméra ; ce qui est au sol passe par `floors`. Pas de moteur externe.
 - Déplacement simple (rond et toucher). Le héros ne combat pas : équipe de 5 personnages (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les personnages viennent des Sphères.
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
@@ -24,6 +24,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.
+- **La carte s'explore** (décision de Romain) : grande, en largeur, sentiers qui bifurquent, boucles et raccourcis, forêt dense, clairières cachées. `js/systems/terrain.js` construit tout depuis le centre de chaque zone. Rien ne se voit d'un coup d'œil : un puzzle est de la vieille pierre moussue loin du sentier, ses repères ne s'éveillent qu'en approchant. La carte (`S.world.seen`) se dessine en marchant ; un monument trouvé sert de point de voyage. Carte redessinée = `MAP_VERSION` + 1.
 - Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, détours (`js/data/explore-config.js`).
 - **Puzzles dans le monde uniquement** : le personnage pousse, porte, tourne, marche. Pas de mini-jeu en fenêtre (réservés à de futurs événements).
 - **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, cadres et boutons de `css/game.css`, ressources en icônes (`resIco`).

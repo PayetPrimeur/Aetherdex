@@ -50,19 +50,14 @@ export function finish() {
 /** Position d'un personnage : au bord du sentier, à l'entrée de sa contrée. */
 export function npcPos(id) {
   const c = NPCS[id];
-  if (c.zone < 0) return { x: W.CAMP.x + c.dx, y: W.CAMP.y + c.dy };
-  const y = World.zoneTop(c.zone) + W.ZONE_H - c.dy;
-  return { x: World.pathX(y) + c.dx, y };
+  return c.zone < 0 ? { x: W.CAMP.x + c.dx * 1.4, y: W.CAMP.y + c.dy * 1.2 } : World.slot(`npc-${id}`);
 }
 /** Lieux de recherche de la quête en cours, encore à trouver. */
 export function spots(q = current()) {
   if (q?.kind !== 'find' || stateOf(q) !== 'cours') return [];
   return spotsOf(q).filter((s) => !S.story.found.includes(s.i));
 }
-export const spotsOf = (q) => q.spots.map((text, i) => {
-  const y = World.zoneTop(zoneOf(q)) + W.ZONE_H * (0.7 - i * 0.24);
-  return { i, id: `lieu${i}`, text, x: World.pathX(y) + (i % 2 ? -1 : 1) * 185, y };
-});
+export const spotsOf = (q) => q.spots.map((text, i) => ({ i, id: `lieu${i}`, text, ...World.slot(`find-${q.id}-${i}`) }));
 export function find(i) {
   const s = spots().find((k) => k.i === i);
   if (!s) return null;
@@ -74,8 +69,8 @@ export function find(i) {
 export function guardian() {
   const c = CHAPTERS.find((k) => !beaten(k.id));
   if (!c || S.campaign.best < c.from) return null;
-  const y = World.zoneTop(W.ZONES.length - 1) + 270;   // devant la brume, bien visible
-  return { chapter: c, x: World.pathX(y), y, ready: S.story.on === QUESTS.find((q) => q.kind === 'boss' && q.goal === c.id).id };
+  const { x, y } = World.slot('gardien');   // au bout du dernier sentier
+  return { chapter: c, x, y, ready: S.story.on === QUESTS.find((q) => q.kind === 'boss' && q.goal === c.id).id };
 }
 
 /** Ce que la boussole indique : l'étape suivante de l'histoire, puis la campagne. */

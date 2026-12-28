@@ -56,6 +56,11 @@ Un seul décor pour les six zones.
 |---|---|
 | monde/decor-sapin0.webp à decor-sapin2.webp | sapin sombre |
 | monde/decor-arbre0.webp à decor-arbre2.webp | arbre nu |
+| monde/decor-chene0.webp à decor-chene2.webp | grand chêne rond et moussu, le plus courant |
+| monde/decor-bouleau0.webp à decor-bouleau2.webp | bouleau |
+| monde/decor-herbe0.webp à decor-herbe2.webp | touffe d'herbes hautes |
+| monde/decor-tronc0.webp à decor-tronc2.webp | tronc couché couvert de mousse |
+| monde/decor-mare0.webp | mare vue de haut, nénuphars et roseaux |
 | monde/decor-souche0.webp à decor-souche2.webp | souche |
 | monde/decor-rocher0.webp à decor-rocher2.webp | rocher |
 | monde/decor-cairn0.webp à decor-cairn2.webp | tas de pierres |

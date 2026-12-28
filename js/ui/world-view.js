@@ -1,4 +1,4 @@
-// Le monde à l'écran : caméra, commandes tactiles et clavier, brume, lumière, interactions.
+// Le monde à l'écran : caméra, commandes tactiles et clavier, brume, lumière, interactions. Seul le héros s'y promène : l'équipe reste dans ses menus et ses combats.
 import { S, markDirty } from '../core/state.js';
 import { on } from '../core/events.js';
 import { sfx } from '../core/audio.js';
@@ -7,7 +7,7 @@ import { TYPES } from '../data/types.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
 import * as Story from '../systems/story.js';
-import { NPCS, QUESTS } from '../data/story-config.js';
+import { NPCS } from '../data/story-config.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
 import { readyCount } from '../systems/quests.js';
@@ -20,7 +20,7 @@ import { $, action, icon, resName, more, openDialog, closeDialog, esc } from './
 import { prepare } from './battle-view.js';
 import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
-import { EXTRAS, DETOURS } from '../data/zones-config.js';
+import { EXTRAS } from '../data/zones-config.js';
 import { openExpedition } from './expedition-view.js';
 import { talk, look } from './talk-view.js';
 import * as Explore from './explore-view.js';
@@ -29,8 +29,9 @@ import { toast } from './toasts.js';
 let cv, g, dark, dg, VW = 0, VH = 0, dpr = 1;
 const { cam } = C;
 const me = { dir: 1, step: 0, moving: false };
-let trail = [], goal = null, goalAct = null, stick = null, stuck = 0, near = null, clock = 0;
-let bits = [], lastZone = null, fogNow = null, saveT = 0;
+let goal = null, goalAct = null, stick = null, stuck = 0, near = null, clock = 0;
+let bits = [], lastZone = null, saveT = 0;
+const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]');
@@ -39,7 +40,7 @@ const blocked = () => document.body.classList.contains('panel') || !!document.qu
 function things() {
   const list = W.PLACES.map((p) => ({ ...p, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
   const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
-  if (World.isOpen(World.zoneAt(at.y))) list.push({
+  if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
     verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
@@ -61,8 +62,6 @@ function things() {
     list.push({ id: 'lamp-' + z, lamp: true, lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
   }
   list.push(...Explore.things());
-  // Les compagnons qui ne suivent pas le Veilleur se reposent au campement.
-  teamStats().members.slice(3).forEach((m, i) => list.push({ id: 'm' + m.id, x: W.CAMP.x + [-105, -40, 78][i], y: W.CAMP.y + [98, 142, 104][i], reach: 62, mon: m, name: m.sp.name, verb: 'Parler', run: () => action.run('mon', { id: m.id }) }));
   return list;
 }
 
@@ -115,10 +114,12 @@ function update(dt) {
     const side = dx * cam.cos + dy * cam.sin;               // gauche ou droite à l'écran
     if (Math.abs(side) > 0.15) me.dir = side > 0 ? 1 : -1;
     me.step += got / 26;
-    if (got > want * 0.2) { if (!trail.length || Math.hypot(trail[0].x - p.x, trail[0].y - p.y) > 7) { trail.unshift({ x: p.x, y: p.y, d: me.dir }); trail.length = Math.min(trail.length, 40); } stuck = 0; }
+    if (got > want * 0.2) stuck = 0;
     else if (goal && (stuck += dt) > 0.5) goal = null;
     if ((saveT += dt) > 2) { saveT = 0; markDirty(); }
+    World.discover();
   }
+  for (const l of World.landmarks) if (!World.found(l.id) && Math.hypot(l.x - p.x, l.y - p.y) < 210 && World.meet(l)) { banner(l.name, 'Point de voyage'); sfx.reveal(2); haptic(); }
   for (const n of World.map().nodes) {
     if (Math.abs(n.y - p.y) > W.PICK || Math.hypot(n.x - p.x, n.y - p.y) > W.PICK || !World.isReady(n)) continue;
     const r = World.pickNode(n);
@@ -129,7 +130,7 @@ function update(dt) {
   near = things().map((t) => [t, Math.hypot(t.x - p.x, t.y - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
-  const z = World.zoneAt(p.y);
+  const z = World.zoneAt(p.x, p.y);
   if (z !== lastZone) { lastZone = z; $('#quick-nav').hidden = z < 0; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
 function reward(n, r) {
@@ -183,17 +184,10 @@ function sprite(a, x, y, size, dir = 1, lift = 0) {
 }
 function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 8) * s, a.w * s, a.h * s); }
 
-/** Un décor posé sur un personnage ou un lieu de quête n'est pas dessiné. */
-let spotsKept = null;
-const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)]), ...Explore.reserved()]);
-let trails = null;
-const sides = () => (trails ||= [...DETOURS.filter((d) => !d.hidden).map(Zones.detourPos), ...Object.keys(EXTRAS).map(Zones.expedPos)]);
-const hides = (q) => kept().some((k) => Math.abs(k.x - q.x) < 62 && k.y - q.y < 26 && q.y - k.y < 95);
-
 /** Teinte de la nuit : celle de la zone, fondue d'une zone à l'autre. */
 let night = null;
 function nightOf() {
-  const want = World.zoneAt(cam.y) < 0 ? [10, 16, 34, 0.55] : W.ZONES[World.zoneAt(cam.y)].night;
+  const want = lastZone < 0 ? [10, 16, 34, 0.5] : W.ZONES[lastZone]?.night || [10, 16, 34, 0.5];
   // Même décor, donc même teinte de ciel partout : seule la nuit s'épaissit vers le world boss.
   night = night ? night.map((v, i) => v + (want[i] - v) * 0.03) : [...want];
   return `${night[0] | 0},${night[1] | 0},${night[2] | 0},${night[3].toFixed(3)}`;
@@ -201,7 +195,7 @@ function nightOf() {
 /** Ce qui flotte dans l'air de la zone. Calculé depuis l'horloge : rien à stocker. */
 const AIR = { aube: ['#ffc4d6', 26, 12, -9], lucioles: ['#e6ffb0', 16, 6, -5], feuilles: ['#ffb45c', 20, -26, 34], pluie: ['#bfe9ff', 60, -60, 620], poussiere: ['#e6dcff', 22, 24, -4], braises: ['#ff9a4c', 34, 14, -62], neige: ['#ffffff', 54, -22, 62] };
 function air() {
-  const z = World.zoneAt(S.world.y), k = z < 0 ? 'lucioles' : W.ZONES[z].air, [color, n, vx, vy] = AIR[k];
+  const z = lastZone, k = z == null || z < 0 ? 'lucioles' : W.ZONES[z].air, [color, n, vx, vy] = AIR[k];
   if (calm.matches) return;
   g.fillStyle = g.strokeStyle = color; g.lineWidth = 1.4;
   for (let i = 0; i < n; i++) {
@@ -214,38 +208,35 @@ function air() {
   g.globalAlpha = 1;
 }
 
-/** Forêt au-delà des bords : purement décorative, pour que le monde ne s'arrête jamais net. */
-const EDGE = 128;
-function border(items) {
-  for (let r = Math.floor((cam.y - C.FAR) / EDGE); r <= Math.floor((cam.y + 420) / EDGE); r++) for (let k = 0; k < 5; k++) for (const s of [-1, 1]) {
-    const h = Math.imul(r * 73856093 ^ (k * 2 + (s > 0 ? 1 : 0)) * 83492791, 1274126177) >>> 0, x = (s < 0 ? -20 : W.WIDTH + 20) + s * (k * 118 + h % 90), y = r * EDGE + (h >> 8) % EDGE;
-    if (y > fogNow) items.push([y, () => baked(Art.prop(h % 7 ? 'sapin' : 'arbre', h % 3), x, y, 1.05 + (h >> 4) % 50 / 100), x, 'decor']);
-  }
-}
+const FLAT = new Set(['mare', 'morsure']);              // couchés sur le sol : dessinés avant tout le reste
 function draw() {
-  const p = S.world, items = [], floors = [], overs = [], lights = [];
-  Land.use(g, dpr); Land.sky(clock); Land.land(); Land.paths(sides());
-  if (cam.y > W.HEIGHT - W.CAMP_H - 900) Land.disc(W.CAMP.x, W.CAMP.y + 45, 350, '#5b6a55', 0.5);
+  const p = S.world, items = [], floors = [], overs = [], lights = [], flats = [];
+  Land.use(g, dpr); Land.land(); Land.paths();
+  Land.disc(W.CAMP.x, W.CAMP.y + 20, W.CAMP.r * 0.8, '#5b6a55', 0.35);
   /** À l'écran, avec une marge en unités du monde. */
   const inside = (x, y, m = 130) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -40 && q.y < VH + 260 * q.s; };
 
   // Tout ce qui a une hauteur est trié du fond vers l'avant
-  for (const q of World.map().props) if (q.y > fogNow && inside(q.x, q.y) && !hides(q)) items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s), q.x, 'decor']);
-  border(items);
+  const wide = VW / cam.zoom * 1.05 + 160;
+  World.propsIn(cam.x - wide, cam.y - C.FAR, cam.x + wide, cam.y + 900, (q) => {
+    if (!inside(q.x, q.y) || !World.isOpen(World.zoneAt(q.x, q.y))) return;
+    if (FLAT.has(q.kind)) { flats.push(q); return; }
+    items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s), q.x, 'decor', q]);
+  });
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
   Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
-  for (const l of World.landmarks) if (l.y > fogNow - 30 && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.25), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
+  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.05), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
   const full = chest().full, quests = readyCount();
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const face = (C.local(t.x, t.y)[0] > 0 ? -1 : 1);
     if (t.view) {
-      items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, 1.12); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 290 : 134)); }, t.x, 'haut']);
-      if (t.id === 'lanterne') lights.push([t.x + 44, t.y, 430 + Math.min(200, S.campaign.best * 3) + Math.sin(clock * 3) * 7, 1, 150]); else lights.push([t.x, t.y, 130, 0.7, 40]);
+      items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
+      if (t.id === 'lanterne') lights.push([t.x + 36, t.y, 560 + Math.sin(clock * 3) * 7, 1, 120]); else lights.push([t.x, t.y, 130, 0.7, 40]);
     } else if (t.gate) {
-      items.push([t.y, () => { baked(Art.placeArt('arche'), t.x, t.y, 0.95); if (t.verb === 'Reprendre') mark(t.x, t.y - 156); }, t.x, 'haut']); lights.push([t.x, t.y, 150, 0.75, 40]);
+      items.push([t.y, () => { baked(Art.placeArt('arche'), t.x, t.y, 0.72); if (t.verb === 'Reprendre') mark(t.x, t.y - 122); }, t.x, 'haut']); lights.push([t.x, t.y, 150, 0.75, 40]);
     } else if (t.lamp) {
-      items.push([t.y, () => { baked(Art.placeArt('lanterne'), t.x, t.y, 0.66); if (t.ready) mark(t.x, t.y - 180); if (!t.lit) { g.globalAlpha = 0.55; g.fillStyle = '#10161c'; g.fillRect(t.x + 18, t.y - 126, 22, 34); g.globalAlpha = 1; } }, t.x]);
+      items.push([t.y, () => { baked(Art.placeArt('lanterne'), t.x, t.y, 0.6); if (t.ready) mark(t.x, t.y - 168); if (!t.lit) { g.globalAlpha = 0.55; g.fillStyle = '#10161c'; g.fillRect(t.x + 16, t.y - 115, 21, 31); g.globalAlpha = 1; } }, t.x]);
       lights.push(t.lit ? [t.x + 29, t.y, 360, 1, 100] : [t.x, t.y, 80, 0.5, 40]);
     } else if (t.npc) {
       items.push([t.y, () => { sprite(Art.actor(Art.npcLook(t.npc)), t.x, t.y, 90, face, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.5 + t.x)) * 2); if (t.sign) mark(t.x, t.y - 98, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }, t.x]);
@@ -253,50 +244,57 @@ function draw() {
     } else if (t.spot) {
       items.push([t.y, () => { const k = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.globalAlpha = k; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.ellipse(t.x, t.y, 25, 14, 0, 0, 7); g.stroke(); g.globalAlpha = 1; mark(t.x, t.y - 26, '#ffe7ac'); }, t.x]);
       lights.push([t.x, t.y, 105, 0.85, 10]);
-    } else if (t.mon) items.push([t.y, () => sprite(Art.actor(t.mon.sp, t.mon.shiny), t.x, t.y, 82, t.x < W.CAMP.x ? 1 : -1, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.7 + t.x)) * 2), t.x]);
-    else if (t.foe) {
+    } else if (t.foe) {
       const us = t.foe.units, lead = us.find((u) => u.boss) || us[0], rest = us.filter((u) => u !== lead).slice(0, 2);
       rest.forEach((u, i) => { const x = t.x + (i ? 62 : -62), y = t.y - 22; items.push([y, () => sprite(Art.actor(u.sp), x, y, 82, 1, Math.abs(Math.sin(clock * 2 + i * 2)) * 3), x]); });
-      items.push([t.y, () => { sprite(Art.actor(lead.sp), t.x, t.y, lead.boss ? 176 : 96, 1, Math.abs(Math.sin(clock * 2 + 1)) * 3); mark(t.x, t.y - (lead.boss ? 180 : 102), '#ff9a85'); }, t.x]);
+      items.push([t.y, () => { sprite(Art.actor(lead.sp), t.x, t.y, lead.boss ? 176 : 96, 1, Math.abs(Math.sin(clock * 2 + 1)) * 3); if (Math.hypot(t.x - p.x, t.y - p.y) < 420) mark(t.x, t.y - (lead.boss ? 180 : 102), '#ff9a85'); }, t.x]);
       lights.push([t.x, t.y, 170, 0.8, 40]);
     }
   }
-  // Les compagnons marchent en éventail : ils ne cachent jamais le héros.
-  teamStats().members.slice(0, 3).forEach((m, i) => { const t = trail[5 + i * 3], o = [-54, 54, -104][i]; if (!t) return; const x = t.x + o * cam.cos, y = t.y + o * cam.sin; items.push([y - 0.5, () => sprite(Art.actor(m.sp, m.shiny), x, y, 82, t.d, hop(me.step + i * 0.4, me.moving)), x]); });
-  items.push([p.y, () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 96, me.dir, hop(me.step, me.moving)); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); }, p.x]);
-  lights.push([p.x, p.y, 220, 0.95, 30]);
+  const hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 96, me.dir, hop(me.step, me.moving)); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
+  items.push([p.y, hero, p.x]);
+  lights.push([p.x, p.y, 420, 1, 20]);
 
   // À plat sur le sol
   if (goal) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const q of flats) { const o = C.project(q.x, q.y); if (o) { C.stand(g, dpr, q.x, q.y, o); baked(Art.prop(q.kind, q.v), q.x, q.y + 85 * q.s, q.s); } }
   for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
-  Land.haze();
   // Debout, du plus loin au plus proche, avec un voile de brume tous les quelques pas
-  const mine = C.depth(p.x, p.y), nx = W.ZONES[World.openCount()], quiet = !$('#banner').classList.contains('show');
+  const mine = C.depth(p.x, p.y); me.sx = C.project(p.x, p.y)?.x ?? VW / 2;
   const line = (y, fn, x, kind) => { const q = C.project(x, y); return q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s ? { v: q.v, q, y, x, fn, kind } : null; };
-  const row = items.map(([y, fn, x, kind]) => line(y, fn, x, kind)).filter(Boolean);
-  for (const [v, a] of [[1500, 0.5], [1050, 0.34], [680, 0.2]]) row.push({ v, veil: a });
-  const fv = C.depth(World.pathX(fogNow), fogNow);
-  if (fv < C.FAR && fv > -500) row.push({ v: fv, fog: true });
+  const row = items.map(([y, fn, x, kind, prop]) => { const o = line(y, fn, x, kind); if (o && prop) o.prop = prop; return o; }).filter(Boolean);
+  for (const [v, a] of [[1250, 0.55], [900, 0.4], [600, 0.26]]) row.push({ v, veil: a });
+  // La brume recouvre les zones fermées, bouffée par bouffée
+  const B = 170;
+  for (let j = Math.floor((cam.y - C.FAR) / B); j <= (cam.y + 800) / B; j++) for (let i = Math.floor((cam.x - wide) / B); i <= (cam.x + wide) / B; i++) {
+    const x = (i + (j & 1) / 2) * B, y = j * B, z = World.zoneAt(x, y), a = x < -100 || y < -100 || x > W.WIDTH + 100 || y > W.HEIGHT + 100 ? 1 : z < 0 ? 0 : fogs[z];
+    if (a < 0.02) continue;
+    const q = C.project(x, y); if (q && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s) row.push({ v: q.v, puff: a, q, i: i * 7 + j * 13 });
+  }
   row.sort((a, b) => b.v - a.v);
+  let veiled = false;
   for (const o of row) {
     if (o.veil) { Land.veil(o.v, o.veil); continue; }
-    if (o.fog) { Land.wall(fogNow, clock, nx && quiet ? [nx.name, S.campaign.best >= nx.from || EXTRAS[W.ZONES[World.openCount() - 1].id]?.lamp ? 'Rallume la lanterne' : `Palier ${nx.from}`] : null); continue; }
+    if (o.puff) { g.setTransform(dpr, 0, 0, dpr, 0, 0); Land.puff(o.q, o.i, clock, Math.min(0.96, o.puff)); continue; }
     C.stand(g, dpr, o.x, o.y, o.q);
     if (o.kind) {
-      // Un arbre ou un bâtiment entre la caméra et le héros devient transparent ; au loin, il se fond dans la brume.
-      const near = o.v < mine - 14 && o.v > mine - 330 && Math.abs(o.q.x - VW / 2) < (o.kind === 'haut' ? 165 : 105) * o.q.s, a = near ? 0.26 : o.kind === 'haut' ? 1 : Math.min(1, (C.FAR - o.v) / 500) * Math.min(1, (o.q.s / cam.zoom < 1.9 ? 1 : 2.9 - o.q.s / cam.zoom));
-      if (a <= 0.03) continue;
+      // Un arbre ou un bâtiment entre la caméra et le héros devient transparent .
+      const im = o.prop && Art.prop(o.prop.kind, o.prop.v), w = im ? im.w * o.prop.s / 2 : 130, h = im ? im.h * o.prop.s : 210;
+      const near = h > 90 && o.v < mine - 10 && o.v > mine - h * 1.25 && Math.abs(o.q.x - me.sx) < (w + 16) * o.q.s, a = near ? 0.2 : o.kind === 'decor' && h > 90 && Explore.covers(o.x, o.y, w, h) ? 0.16 : 1;
+      if (near) veiled = true;
       g.globalAlpha = a; o.fn(); g.globalAlpha = 1;
     } else o.fn();
   }
+  // Derrière un feuillage, le héros reste net : on le redessine par-dessus.
+  if (veiled) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); hero(); } }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const fn of overs) fn();
 
-  // Nuit percée par les lumières (calculée au quart de la taille) ; le ciel garde sa propre lueur
+  // Nuit percée par les lumières (calculée au quart de la taille)
   const q = 0.25;
   dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dark.width, dark.height); dg.fillStyle = `rgba(${nightOf()})`; dg.fillRect(0, 0, dark.width, dark.height);
   dg.globalCompositeOperation = 'destination-out';
-  if (cam.horizon > -60) { const e = (cam.horizon + VH * 0.16) * q, sk = dg.createLinearGradient(0, 0, 0, e); sk.addColorStop(0, 'rgba(0,0,0,.92)'); sk.addColorStop(0.6, 'rgba(0,0,0,.8)'); sk.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = sk; dg.fillRect(0, 0, dark.width, e); }
   for (const [x, y, r, a, h = 0] of lights) {
     const o = C.project(x, y, h); if (!o) continue;
     const sr = r * o.s * q, sx = o.x * q, sy = o.y * q, gr = dg.createRadialGradient(sx, sy, 0, sx, sy, sr);
@@ -304,7 +302,7 @@ function draw() {
   }
   g.drawImage(dark, 0, 0, VW, VH);
   // Halo chaud de la Lanterne
-  const L = C.project(W.CAMP.x + 44, W.CAMP.y, 190);
+  const L = C.project(W.CAMP.x + 36, W.CAMP.y, 135);
   if (L && L.v < 1500) { const r = 240 * L.s, gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, r); gr.addColorStop(0, 'rgba(255,214,130,.42)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(L.x - r, L.y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
   air();
   // Butin ramassé, par-dessus la nuit
@@ -330,18 +328,16 @@ function ease(ms) {
   if (slow > 0.75 && dpr > 1) { dpr = Math.max(1, dpr - 0.35); slow = 0; size(true); }
 }
 export function frame(now) {
-  const ms = now - prev, dt = Math.min(0.05, ms / 1000); prev = now;
+  const ms = now - prev, dt = Math.min(0.08, ms / 1000); prev = now;
   if (!cv || document.querySelector('#battle[open]')) return;
   clock += dt;
   if (!blocked()) update(dt); else { stick = null; me.moving = false; }
   bits = bits.filter((b) => (b.t -= dt) > 0);
   for (const b of bits) { b.h += (b.vh ?? 26) * dt; if (b.vx) { b.x += b.vx * dt; b.vh -= 260 * dt; } }
-  const f = World.fogY(); fogNow = fogNow == null || calm.matches ? f : fogNow + (f - fogNow) * Math.min(1, dt * 0.9);
-  // La caméra suit le héros et regarde le long du sentier : le monde tourne doucement avec le chemin.
-  const k = Math.min(1, dt * 6), far = Math.hypot(S.world.x - cam.x, S.world.y - cam.y) > 1200;
+  W.ZONES.forEach((_, i) => { const want = World.isOpen(i) ? 0 : 1; fogs[i] = fogs[i] == null || calm.matches ? want : fogs[i] + Math.max(-dt * 0.45, Math.min(dt, want - fogs[i])); });
+  // La caméra suit le héros et devance un peu ses pas.
+  const k = Math.min(1, dt * 5), far = Math.hypot(S.world.x - cam.x, S.world.y - cam.y) > 1200;
   cam.x += (S.world.x - cam.x) * (far ? 1 : k); cam.y += (S.world.y - cam.y) * (far ? 1 : k);
-  const ahead = World.pathX(cam.y - 520) - World.pathX(cam.y + 120), want = calm.matches || S.world.y > W.HEIGHT - W.CAMP_H + 120 ? 0 : Math.max(-0.42, Math.min(0.42, Math.atan2(ahead, 640) * 0.8 - (S.world.x - World.pathX(S.world.y)) / 2600));
-  C.turn(far ? want : cam.yaw + (want - cam.yaw) * Math.min(1, dt * 1.1));
   draw(); compass(); if (ms < 200) ease(ms);
 }
 function size(keep) {
@@ -349,11 +345,25 @@ function size(keep) {
   cv.width = VW * dpr; cv.height = VH * dpr; dark.width = Math.ceil(VW / 4); dark.height = Math.ceil(VH / 4);
 }
 
-/* ---------- Carte ---------- */
+/* ---------- Carte : elle se dessine au fur et à mesure de la marche ---------- */
+function mapUrl() {
+  const n = World.FOG_N, k = 12, c = document.createElement('canvas'), t = c.getContext('2d'), u = n * k / W.WIDTH; c.width = c.height = n * k;
+  t.fillStyle = '#8f8aa8'; t.fillRect(0, 0, c.width, c.height);
+  for (let j = 0; j < n * 3; j++) for (let i = 0; i < n * 3; i++) { const x = (i + 0.5) * World.FOG_CELL / 3, y = (j + 0.5) * World.FOG_CELL / 3, z = World.zoneAt(x, y), o = World.openness(x, y); t.fillStyle = z >= 0 && !World.isOpen(z) ? '#8f8aa8' : o > -20 ? '#8fa878' : o > -90 ? '#4f7560' : '#2f5148'; t.fillRect(i * k / 3, j * k / 3, k / 3 + 0.5, k / 3 + 0.5); }
+  t.lineCap = t.lineJoin = 'round';
+  for (const r of World.map().trails) { if (!World.isOpen(r.zone)) continue; t.strokeStyle = r.main ? '#e9d6a6' : '#b9ad86'; t.lineWidth = r.main ? 4 : 2; t.beginPath(); r.pts.forEach((p, i) => t[i ? 'lineTo' : 'moveTo'](p.x * u, p.y * u)); t.stroke(); }
+  // Ce qui n'a pas été vu reste sous le parchemin.
+  const m = document.createElement('canvas'); m.width = m.height = n; const q = m.getContext('2d'); q.fillStyle = '#3a3654';
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!World.seen(i, j)) q.fillRect(i, j, 1, 1);
+  t.imageSmoothingEnabled = true; t.drawImage(m, 0, 0, c.width, c.height);
+  return c.toDataURL();
+}
 function mapHtml() {
-  const y = (v) => (v / W.HEIGHT * 100).toFixed(2), f = World.stagePos(S.campaign.best), dot = (o, c) => `<i class="${c}" style="left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${y(o.y)}%"></i>`;
-  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<button class="mz ${open ? '' : 'off'}" data-act="zoneInfo" data-i="${i}" ${open ? '' : 'disabled'} style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? Explore.zoneLine(i) : 'Sous la brume'}</small></button>`; }).join('');
-  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${dot(f, 'f')}${dot(S.world, 'me')}</div><button class="btn main full" data-act="goHome">Rentrer au campement</button>${more('map', `<p><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir</p>`, 'Légende')}`;
+  World.discover();
+  const pos = (o) => `left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${(o.y / W.HEIGHT * 100).toFixed(1)}%`, dot = (o, c) => `<i class="${c}" style="${pos(o)}"></i>`, f = World.stagePos(S.campaign.best);
+  const names = W.ZONES.map((z, i) => (World.isOpen(i) ? `<button class="mz " data-act="zoneInfo" data-i="${i}" style="${pos({ x: z.at[0], y: z.at[1] })}">${z.name}<small>${Explore.zoneLine(i)}</small></button>` : `<span class="mz off" style="${pos({ x: z.at[0], y: z.at[1] })}">?</span>`)).join('');
+  const marks = World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => `<button class="gate-m" data-act="travel" data-id="${l.id}" style="${pos(l)}" aria-label="Voyager vers ${esc(l.name)}">◆</button>`).join('');
+  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap"><img src="${mapUrl()}" alt="">${names}${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? dot(f, 'f') : ''}${marks}${dot(S.world, 'me')}</div><button class="btn main full" data-act="goHome">Rentrer au campement</button>${more('map', '<p><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir, ◆ monument trouvé : touche-le pour y voyager</p>', 'Légende')}`;
 }
 
 export function init() {
@@ -361,7 +371,7 @@ export function init() {
   World.place(); size(); quickNav();
   setInterval(() => { if (document.hidden) return; if (lastZone >= 0) pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
-  trail = Array.from({ length: 24 }, (_, i) => ({ x: S.world.x, y: S.world.y + i * 6, d: 1 }));
+  World.discover();
   addEventListener('resize', () => size());
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', drag);
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, up);
@@ -383,4 +393,5 @@ export function init() {
 }
 action('interact', () => near?.run());
 action('map', () => openDialog(mapHtml));
-action('goHome', () => { World.home(); trail = []; goal = goalAct = null; closeDialog(); sfx.skill(); });
+action('goHome', () => { World.home(); goal = goalAct = null; closeDialog(); sfx.skill(); });
+action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

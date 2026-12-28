@@ -6,16 +6,16 @@ export const CHAPTERS = [
   { id: 1, name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', art: 'mangeur', type: 'ombre', from: 61, level: 103, time: 120, reward: { crystals: 300, cles: 10, aube: 3, larmes: 1, frags: 120, dust: 400 } },
 ];
 
-// zone : -1 = campement, sinon rang de la zone. dx, dy : décalage depuis la Lanterne ou depuis l'entrée de la zone.
+// zone : -1 = campement, sinon rang de la zone. dx, dy : au campement seulement, décalage depuis la Lanterne.
 // cls, el, look : portrait provisoire (tenue de classe, élément, apparence comme dans characters.js).
 export const NPCS = {
   ysee:   { name: 'Ysée',     job: 'Allumeuse',             zone: -1, dx: -112, dy: 212, cls: 'lanternier', el: 'feu', look: 'f 3 carre roux bandeau', idle: 'La flamme tient. Tant qu\'elle tient, nous aussi.' },
-  tobin:  { name: 'Tobin',    job: 'Bûcheron sans forêt',   zone: 0, dx: 118, dy: 150, cls: 'ferrelune', el: 'terre', look: 'm 1 court brun barbe', idle: 'J\'ai compté les arbres ce matin. Il en manque encore un.' },
-  nerine: { name: 'Nérine',   job: 'Accordeuse de souches', zone: 1, dx: -120, dy: 150, cls: 'chanteracine', el: 'terre', look: 'f 2 vagues vert oreilles', idle: 'Chut. Celle-ci dort en ré mineur.' },
-  aldo:   { name: 'Aldo',     job: 'Passeur',               zone: 2, dx: 120, dy: 150, cls: 'corvarcher', el: 'eau', look: 'm 3 crane gris barbe chapeau', idle: 'Personne n\'a jamais touché le fond. Moi, j\'ai arrêté de chercher.' },
-  corvane:{ name: 'Corvane',  job: 'Empileuse de pierres',  zone: 3, dx: -120, dy: 150, cls: 'ossuaire', el: 'terre', look: 'f 4 chignon gris', idle: 'Une pierre par nom. Il me reste beaucoup de noms.' },
-  jorn:   { name: 'Jorn',     job: 'Gardien de verger',     zone: 4, dx: 120, dy: 150, cls: 'scribevoile', el: 'feu', look: 'm 1 long blanc paille', idle: 'La cendre, c\'est de la terre qui a oublié.' },
-  eteint: { name: 'L\'Éteint', job: 'Ancien Appelé',        zone: 5, dx: -120, dy: 150, cls: 'passebrume', el: 'ombre', look: 'm 6 long gris capuche', idle: 'Je viens d\'une rue, moi aussi. Je ne sais plus laquelle.' },
+  tobin:  { name: 'Tobin',    job: 'Bûcheron sans forêt',   zone: 0, cls: 'ferrelune', el: 'terre', look: 'm 1 court brun barbe', idle: 'J\'ai compté les arbres ce matin. Il en manque encore un.' },
+  nerine: { name: 'Nérine',   job: 'Accordeuse de souches', zone: 1, cls: 'chanteracine', el: 'terre', look: 'f 2 vagues vert oreilles', idle: 'Chut. Celle-ci dort en ré mineur.' },
+  aldo:   { name: 'Aldo',     job: 'Passeur',               zone: 2, cls: 'corvarcher', el: 'eau', look: 'm 3 crane gris barbe chapeau', idle: 'Personne n\'a jamais touché le fond. Moi, j\'ai arrêté de chercher.' },
+  corvane:{ name: 'Corvane',  job: 'Empileuse de pierres',  zone: 3, cls: 'ossuaire', el: 'terre', look: 'f 4 chignon gris', idle: 'Une pierre par nom. Il me reste beaucoup de noms.' },
+  jorn:   { name: 'Jorn',     job: 'Gardien de verger',     zone: 4, cls: 'scribevoile', el: 'feu', look: 'm 1 long blanc paille', idle: 'La cendre, c\'est de la terre qui a oublié.' },
+  eteint: { name: 'L\'Éteint', job: 'Ancien Appelé',        zone: 5, cls: 'passebrume', el: 'ombre', look: 'm 6 long gris capuche', idle: 'Je viens d\'une rue, moi aussi. Je ne sais plus laquelle.' },
 };
 
 // kind : mons (posséder n personnages), stage (atteindre le palier n), pick (ramasser n ressources dans la contrée),

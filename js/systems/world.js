@@ -1,8 +1,9 @@
-// Règles du monde : contrées, brume, chemin, collisions, ressources. Sans affichage.
+// Règles du monde : zones ouvertes, collisions, découverte, ressources. La carte elle-même est construite dans terrain.js. Sans affichage.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
-import { seeded, randInt } from '../core/rng.js';
+import { randInt } from '../core/rng.js';
 import * as W from '../data/world-config.js';
+import * as T from './terrain.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { idleRates } from '../core/formulas.js';
 import { TYPE_KEYS } from '../data/types.js';
@@ -10,101 +11,90 @@ import { byId } from '../data/characters.js';
 import { eventMult } from '../data/events-config.js';
 import { grant, track } from './progression.js';
 
-const CAMP_TOP = W.HEIGHT - W.CAMP_H;
-export const zoneTop = (i) => CAMP_TOP - (i + 1) * W.ZONE_H;
-/** Zone d'une ordonnée : -1 = campement. */
-export const zoneAt = (y) => (y >= CAMP_TOP ? -1 : Math.min(W.ZONES.length - 1, Math.floor((CAMP_TOP - y) / W.ZONE_H)));
+export const zoneAt = T.zoneAt;
 /** Une zone s'ouvre quand son palier est atteint et, si la précédente a une lanterne, quand elle est rallumée. */
 export const isOpen = (i) => i < 0 || (S.campaign.best >= W.ZONES[i].from && (i === 0 || !EXTRAS[W.ZONES[i - 1].id]?.lamp || S.zones.lit.includes(W.ZONES[i - 1].id)) && isOpen(i - 1));
 export const openCount = () => W.ZONES.filter((_, i) => isOpen(i)).length;
-/** Limite nord accessible : au-delà, la brume. */
-export const fogY = () => zoneTop(openCount() - 1);
+export const map = T.land;
+export const slot = T.slot;
+export const openness = T.openness;
+/** Point du sentier principal d'une zone, de son entrée (0) à sa sortie (1). */
+export const along = (zone, t) => T.land().along(zone, t);
 
-/** Le sentier serpente du campement vers le nord. */
-export function pathX(y) {
-  const k = Math.min(1, Math.max(0, (CAMP_TOP + 160 - y) / 500));
-  return W.WIDTH / 2 + k * (Math.sin(y / 390) * 270 + Math.sin(y / 163) * 55);
-}
-
-/** Position du groupe ennemi d'un palier : chaque victoire le fait reculer vers le nord. */
+/** Position du groupe ennemi d'un palier : chaque victoire le fait reculer le long du sentier. */
 export function stagePos(stage) {
   const i = W.ZONES.findLastIndex((z) => stage >= z.from), z = W.ZONES[i], next = W.ZONES[i + 1];
   const n = next ? next.from - z.from : 25, k = next ? stage - z.from : (stage - z.from) % n;
-  const y = zoneTop(i) + W.ZONE_H * (1 - (k + 0.6) / (n + 0.4));
-  return { x: pathX(y), y };
+  return along(i, 0.17 + 0.66 * (n > 1 ? k / (n - 1) : 1));
 }
+/** Monument de chaque zone, caché dans sa clairière. L'avoir trouvé permet d'y revenir depuis la carte. */
+export const landmarks = W.ZONES.map((z, zone) => { const p = slot(`mark-${z.id}`); return { zone, id: z.id, name: z.landmark.name, x: p.x, y: p.y - 30, r: 66 }; });
 
-/** Monument repère de chaque zone : { zone, name, x, y, r }. */
-export const landmarks = W.ZONES.map((z, zone) => { const y = zoneTop(zone) + W.ZONE_H * z.landmark.f + 40; return { zone, id: z.id, name: z.landmark.name, x: Math.round(Math.min(W.WIDTH - 190, Math.max(190, pathX(y) + z.landmark.side * 430))), y: Math.round(y), r: 74 }; });
-
-/* ---------- Décor et ressources, toujours identiques (graine fixe) ---------- */
-function build() {
-  const rng = seeded(2027), props = [], nodes = [];
-  const clear = (x, y, r) => landmarks.every((l) => Math.hypot(l.x - x, (l.y - 40 - y) * 1.2) > 120 + r) && props.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (r + W.PROP_R[p.kind]) ** 2) && nodes.every((n) => (n.x - x) ** 2 + (n.y - y) ** 2 > 90 ** 2);
-  W.ZONES.forEach((z, i) => {
-    const top = zoneTop(i);
-    for (const [kind, n] of Object.entries(W.NODES_PER_ZONE)) for (let k = 0; k < n; k++) {
-      for (let t = 0; t < 60; t++) {
-        const y = top + 60 + rng() * (W.ZONE_H - 120), side = rng() < 0.5 ? -1 : 1;
-        const x = pathX(y) + side * (kind === 'coffre' ? 260 + rng() * 260 : 70 + rng() * 380);
-        if (x < 90 || x > W.WIDTH - 90 || !clear(x, y, 60)) continue;
-        nodes.push({ id: `${z.id}-${kind}-${k}`, kind, zone: i, x: Math.round(x), y: Math.round(y) });
-        break;
-      }
-    }
-    const bag = Object.entries(z.props).flatMap(([k, n]) => Array(n).fill(k));
-    for (let k = 0; k < 130; k++) {
-      const y = top + rng() * W.ZONE_H, x = 30 + rng() * (W.WIDTH - 60), kind = bag[Math.floor(rng() * bag.length)];
-      if (Math.abs(x - pathX(y)) > 95 && clear(x, y, 46)) props.push({ kind, x: Math.round(x), y: Math.round(y), s: 0.8 + rng() * 0.5, v: Math.floor(rng() * 3) });
-    }
-  });
-  // Lisière d'arbres autour du campement, ouverte sur le sentier.
-  for (let k = 0; k < 90; k++) {
-    const x = 30 + rng() * (W.WIDTH - 60), y = CAMP_TOP + rng() * W.CAMP_H, d = Math.hypot((x - W.CAMP.x) / 1.05, y - W.CAMP.y);
-    if (d > 410 && Math.abs(x - pathX(y)) > 100 && clear(x, y, 40)) props.push({ kind: rng() < 0.75 ? 'sapin' : 'buisson', x: Math.round(x), y: Math.round(y), s: 0.9 + rng() * 0.5, v: Math.floor(rng() * 3) });
-  }
-  // Un lieu de zone chasse les ressources posées dessus : elles se décalent sur le côté, sans changer d'identifiant.
-  W.ZONES.forEach((z, i) => {
-    const e = EXTRAS[z.id]; if (!e) return;
-    for (const o of [...e.detours, e.expedition]) {
-      const y = zoneTop(i) + W.ZONE_H * o.f, x = Math.min(W.WIDTH - 110, Math.max(110, pathX(y) + o.side * (o === e.expedition ? 300 : 320)));
-      for (const n of nodes) if (Math.hypot(n.x - x, n.y - y) < 125) { n.x = Math.round(x + (x > W.WIDTH / 2 ? -150 : 150)); n.y = Math.round(n.y + 40); }
-    }
-  });
-  return { props, nodes };
+/* ---------- Rangement par cases : on ne regarde que ce qui est autour ---------- */
+const BIN = 256, binOf = (x, y) => Math.floor(y / BIN) * 64 + Math.floor(x / BIN);
+let bins = null;
+function shelves() {
+  if (bins) return bins;
+  bins = new Map();
+  for (const p of map().props) { const k = binOf(p.x, p.y); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(p); }
+  return bins;
 }
-let made = null;
-export const map = () => (made ||= build());
-
-/** Retire les décors posés sur des lieux d'exploration. Appelé une seule fois, par explore.js. */
-export function carve(points) {
-  const m = map();
-  // Un décor haut se dresse vers le nord : on dégage aussi plus au sud.
-  m.props = m.props.filter((p) => !points.some((q) => Math.abs(q.x - p.x) < q.r + W.PROP_R[p.kind] + 12 && p.y - q.y < q.r + (W.PROP_R[p.kind] ? (q.r > 60 ? 95 : 30) : 8) && q.y - p.y < q.r + W.PROP_R[p.kind]));
-  m.solids = null;
+/** Décors dans un rectangle du monde. */
+export function propsIn(x0, y0, x1, y1, fn) {
+  const b = shelves();
+  for (let j = Math.floor(Math.max(0, y0) / BIN); j <= Math.floor(y1 / BIN); j++) for (let i = Math.floor(Math.max(0, x0) / BIN); i <= Math.floor(x1 / BIN); i++) { const l = b.get(j * 64 + i); if (l) for (const p of l) fn(p); }
 }
 
 /* ---------- Déplacement ---------- */
-const solids = () => (map().solids ||= [...map().props.filter((p) => W.PROP_R[p.kind]).map((p) => ({ x: p.x, y: p.y, r: W.PROP_R[p.kind] * p.s })), ...W.PLACES.filter((p) => p.r), ...landmarks]);
+const fixed = [...W.PLACES.filter((p) => p.r), ...landmarks];
 /** Obstacles qui bougent : statues à pousser, piliers des épreuves. Remplis par l'écran d'exploration. */
 export const moving = [];
-/** Déplace un point en glissant contre les obstacles. Renvoie la distance réellement parcourue. */
+const allowed = (x, y) => x > 130 && y > 130 && x < W.WIDTH - 130 && y < W.HEIGHT - 130 && isOpen(zoneAt(x, y));
+/** Déplace un point en glissant contre les obstacles, les fourrés et la brume. Renvoie la distance réellement parcourue. */
 export function move(p, dx, dy) {
   const ox = p.x, oy = p.y;
   let x = p.x + dx, y = p.y + dy;
-  for (const o of moving.length ? [...solids(), ...moving] : solids()) {
-    const ex = x - o.x, ey = (y - o.y) * 1.35, need = o.r + 13, d = Math.hypot(ex, ey);
-    if (d >= need) continue;
-    if (d < 0.01) { x += need; continue; }
-    x = o.x + ex / d * need; y = o.y + ey / d * need / 1.35;
+  const push = (o, r) => {
+    const ex = x - o.x, ey = (y - o.y) * 1.25, need = r + 12, d = Math.hypot(ex, ey);
+    if (d >= need) return;
+    if (d < 0.01) { x += need; return; }
+    x = o.x + ex / d * need; y = o.y + ey / d * need / 1.25;
+  };
+  propsIn(x - 60, y - 60, x + 60, y + 60, (o) => { if (W.PROP_R[o.kind]) push(o, W.PROP_R[o.kind] * o.s); });
+  for (const o of fixed) push(o, o.r);
+  for (const o of moving) push(o, o.r);
+  // Les fourrés repoussent vers la lisière : on glisse le long au lieu de s'arrêter net.
+  for (let k = 0; k < 3; k++) {
+    const o = openness(x, y); if (o >= T.THICK) break;
+    const gx = openness(x + 12, y) - openness(x - 12, y), gy = openness(x, y + 12) - openness(x, y - 12), n = Math.hypot(gx, gy);
+    if (n < 0.5) { x = ox; y = oy; break; }
+    x += gx / n * Math.min(14, T.THICK - o + 0.5); y += gy / n * Math.min(14, T.THICK - o + 0.5);
   }
-  p.x = Math.min(W.WIDTH - 40, Math.max(40, x));
-  p.y = Math.min(W.HEIGHT - 60, Math.max(fogY() + 46, y));
+  if (!allowed(x, y)) { if (allowed(x, oy)) y = oy; else if (allowed(ox, y)) x = ox; else { x = ox; y = oy; } }
+  p.x = x; p.y = y;
   return Math.hypot(p.x - ox, p.y - oy);
 }
+/** Vrai si on peut se tenir là. */
+export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && move(p, 0, 0) < 0.6; };
 export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed(); }
 /** Position de départ valide, même après une mise à jour de la carte. */
-export function place() { if (!S.world.x || S.world.y < fogY() + 40) home(); move(S.world, 0, 0); }
+export function place() { if (!S.world.x || !allowed(S.world.x, S.world.y) || openness(S.world.x, S.world.y) < T.THICK - 5) home(); move(S.world, 0, 0); }
+
+/* ---------- Découverte : la carte se dessine en marchant ---------- */
+export const FOG_CELL = 200, FOG_N = W.WIDTH / FOG_CELL;
+export const seen = (i, j) => S.world.seen.charCodeAt(j * FOG_N + i) === 49;
+/** Éclaire les alentours du héros. Renvoie vrai si quelque chose de nouveau apparaît. */
+export function discover() {
+  const ci = S.world.x / FOG_CELL, cj = S.world.y / FOG_CELL, fresh = [];
+  for (let j = Math.max(0, Math.floor(cj) - 2); j <= Math.min(FOG_N - 1, cj + 2); j++) for (let i = Math.max(0, Math.floor(ci) - 2); i <= Math.min(FOG_N - 1, ci + 2); i++) if (Math.hypot(i + 0.5 - ci, j + 0.5 - cj) < 2.1 && !seen(i, j)) fresh.push(j * FOG_N + i);
+  if (!fresh.length) return false;
+  const t = [...S.world.seen]; for (const k of fresh) t[k] = '1'; S.world.seen = t.join('');
+  return true;
+}
+/** Monuments trouvés : on peut y voyager. */
+export const found = (id) => S.world.marks.includes(id);
+export function meet(l) { if (found(l.id)) return false; S.world.marks.push(l.id); changed('world'); emit('key'); return true; }
+export function travel(id) { const l = landmarks.find((k) => k.id === id); if (!l || !found(id) || !isOpen(l.zone)) return false; S.world.x = l.x; S.world.y = l.y + 120; move(S.world, 0, 0); changed(); return true; }
 
 /* ---------- Ramassage ---------- */
 export function readyIn(node, now = Date.now()) {

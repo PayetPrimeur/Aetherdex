@@ -3,7 +3,7 @@
 import { emit } from './events.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
-import { ZONES } from '../data/world-config.js';
+import { MAP_VERSION, WIDTH, ZONES } from '../data/world-config.js';
 import { GLOWS, PRIZES, SITES } from '../data/explore-config.js';
 import { byId } from '../data/characters.js';
 import { LEGACY, OLD_TYPE, heir, legacyRarity, oldStat } from '../data/legacy.js';
@@ -16,6 +16,7 @@ import { MAX_RANK, fuseCost, levelCap, levelCost, emptyTeam, FRONT, TEAM_SIZE } 
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
+const SEEN_N = (WIDTH / 200) ** 2;                         // une case de découverte tous les 200 pas
 export const SAVE_VERSION = 6;
 
 function fresh() {
@@ -42,7 +43,7 @@ function fresh() {
     tries: { day: '', forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
     exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
-    world: { x: 0, y: 0, nodes: {}, sites: {}, glows: [], prizes: {} },   // position, ressources prises {id: date}, lieux d'exploration {id: état}, lucioles, paliers de complétion réclamés
+    world: { map: MAP_VERSION, x: 0, y: 0, nodes: {}, sites: {}, glows: [], prizes: {}, seen: '0'.repeat(SEEN_N), marks: [] },   // seen : cases de carte découvertes ; marks : monuments trouvés ; position, ressources prises {id: date}, lieux d'exploration {id: état}, lucioles, paliers de complétion réclamés
     story: { done: [], on: null, found: [], bosses: [] },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre)
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
@@ -164,7 +165,9 @@ export function hydrate(raw) {
   for (const k of Object.keys(EXTRAS)) { const n = int(obj(obj(r.exped).best)[k], 0, 0, 999); if (n) s.exped.best[k] = n; }
   s.exped.run = expedRun(obj(r.exped).run, s);
   const w = obj(r.world);
-  s.world = { x: num(w.x), y: num(w.y), nodes: {}, sites: {}, glows: [], prizes: {} };
+  // Carte redessinée : la position n'a plus de sens, mais tout ce qui est trouvé, résolu ou ouvert le reste.
+  const same = w.map === MAP_VERSION;
+  s.world = { map: MAP_VERSION, x: same ? num(w.x) : 0, y: same ? num(w.y) : 0, nodes: {}, sites: {}, glows: [], prizes: {}, seen: same && typeof w.seen === 'string' && w.seen.length === SEEN_N && /^[01]+$/.test(w.seen) ? w.seen : base.world.seen, marks: ZONES.map((z) => z.id).filter((k, i) => (same ? Array.isArray(w.marks) && w.marks.includes(k) : s.campaign.best >= (ZONES[i + 1]?.from ?? Infinity))) };
   for (const k of SITES) if (Object.hasOwn(obj(w.sites), k.id)) s.world.sites[k.id] = int(w.sites[k.id], 0, 0, 2);
   s.world.glows = [...new Set((Array.isArray(w.glows) ? w.glows : []).filter((k) => typeof k === 'string' && ZONES.some((z) => k.startsWith(z.id + '-l')) && /-l[0-9]$/.test(k) && Number(k.at(-1)) < GLOWS))];
   for (const z of ZONES) { const n = int(obj(w.prizes)[z.id], 0, 0, PRIZES.length); if (n) s.world.prizes[z.id] = n; }
