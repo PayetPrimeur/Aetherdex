@@ -9,11 +9,13 @@ export const artOf = (sp, shiny = false) => (shiny && ART[`${sp.art}-dore`]) || 
 export const fondOf = (sp) => ART[`fonds/${sp.types[0]}`] || null;
 export const ultOf = (sp) => ART[`ultimes/${sp.key}`] || ART[sp.art] || null;
 export const sceneOf = (n) => ART[`intro/scene-${n}`] || null;
-export const faceOf = (sp) => ART[`${sp.art}-buste`] || null;
+/** Portrait photographié depuis le modèle 3D (tools/rendus.py), pour qui n'a pas encore d'illustration. */
+const shotOf = (sp) => (sp.id === 900 ? ART['rendus/pnj-heros'] : sp.boss ? ART[sp.sun ? 'rendus/titan-soleil' : `rendus/titan-${sp.types?.[0]}`] : sp.lost ? ART[`rendus/egare-${sp.types[0]}`] : ART[`rendus/${sp.key}`]) || null;
+export const faceOf = (sp) => ART[`${sp.art}-buste`] || (sp.lost ? ART[`rendus/egare-${sp.types[0]}-buste`] : ART[`rendus/${sp.key}-buste`]) || null;
 const cache = new Map();
 /** URL utilisable dans <img src>. */
 export function spriteUrl(sp, shiny = false) {
-  const own = artOf(sp, shiny); if (own) return own;
+  const own = artOf(sp, shiny) || shotOf(sp); if (own) return own;
   const key = sp.key + (shiny ? '*' : '');
   if (!cache.has(key)) cache.set(key, 'data:image/svg+xml,' + encodeURIComponent(figureSvg(sp, shiny)));
   return cache.get(key);

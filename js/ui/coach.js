@@ -18,7 +18,7 @@ const rectOf = (at) => { const r = typeof at === 'function' ? at() : at && top()
 export function coach({ text, at = null, press = null, name = '', then = null, low = false }) {
   hide();
   const box = document.createElement('div'); box.className = `coach ${name ? 'voice-of' : ''} ${press ? 'must' : ''}`; box.setAttribute('role', 'status');
-  box.innerHTML = `${name ? '' : '<i class="spot-l"></i>'}${press ? '<svg class="hand" viewBox="0 0 48 56" aria-hidden="true"><path d="M18 30V8a5 5 0 0 1 10 0v16l12 3a6 6 0 0 1 4 7l-3 14a7 7 0 0 1-7 6H22a8 8 0 0 1-6-3L5 38a4.500 4.500 0 0 1 6-6Z" fill="#fff6e0" stroke="#5c3513" stroke-width="3" stroke-linejoin="round"/></svg>' : ''}<div class="tip">${name ? `<b class="who">${esc(name)}</b>` : ''}<p>${esc(text)}</p>${press ? '' : '<small aria-hidden="true">▾</small>'}</div>`;
+  box.innerHTML = `${name ? '' : '<i class="spot-l"></i>'}${press ? '<svg class="hand" viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="hg" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c9c4ff"/></linearGradient></defs><g class="o" fill="none" stroke="#fff"><circle cx="20" cy="14" r="13" stroke-width="2.5"/><circle cx="20" cy="14" r="8" stroke-width="1.5" stroke-opacity=".7"/></g><g class="h"><path d="M14.400 15.700C14.400 12.500 16.700 10 20 10s5.600 2.500 5.600 5.700v16.100c.6-2.200 2.500-3.700 4.900-3.700 2.600 0 4.600 1.700 5.100 4.100.9-1.500 2.400-2.400 4.300-2.400 2.700 0 4.700 1.900 5 4.400.8-1 2.100-1.600 3.600-1.600 3.100 0 5.100 2.300 5.100 5.300v11.300C53.600 60.500 46.300 68 35.800 68c-7.700 0-12.300-3.400-16-9.200L7.800 46.300c-1.700-2.700-1-5.600 1.300-7 2-1.200 4-.7 5.300.7Z" fill="url(#hg)" stroke="#4a45a8" stroke-width="2" stroke-linejoin="round"/><path d="M25.600 32v9M35.600 33v8.500M44.900 35.500v7" fill="none" stroke="#8f89d8" stroke-width="1.800" stroke-linecap="round"/><path d="M17.800 17.500c-.1-2.200.6-3.700 2.200-4.300" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>' : ''}<div class="tip">${name ? `<b class="who">${esc(name)}</b>` : ''}<p>${esc(text)}</p>${press ? '' : '<small aria-hidden="true">▾</small>'}</div>`;
   top().append(box); now = { box, at, press, then, low, born: performance.now() };
   box.addEventListener('click', (e) => {
     e.stopPropagation(); if (performance.now() - now.born < 260) return;
@@ -37,7 +37,7 @@ export function frame() {
   if (ring) { ring.hidden = !r; now.box.classList.toggle('dim', !r); if (r) Object.assign(ring.style, { left: `${r.left - 8}px`, top: `${r.top - 8}px`, width: `${r.width + 16}px`, height: `${r.height + 16}px` }); }
   const cx = r ? r.left + r.width / 2 : VW / 2, above = r ? r.top - h - 26 > 64 : true, y = !r ? VH * 0.4 : above ? r.top - h - 26 : Math.min(VH - h - 12, r.top + r.height + 26), x = Math.max(10, Math.min(VW - w - 10, cx - w / 2));
   tip.style.transform = `translate(${x}px, ${y}px)`; tip.style.setProperty('--tail', `${Math.max(24, Math.min(w - 24, cx - x))}px`); tip.classList.toggle('under', !!r && !above); tip.classList.toggle('free', !r);
-  if (hand && r) hand.style.transform = `translate(${cx - 6}px, ${r.top + r.height * 0.55}px)`;
+  if (hand && r) hand.style.transform = `translate(${cx - 19}px, ${r.top + r.height * 0.5 - 14}px)`;
 }
 
 /* ---------- Conseils au fil de la découverte : chacun une seule fois ---------- */

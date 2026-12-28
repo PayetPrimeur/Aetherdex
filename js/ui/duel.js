@@ -10,20 +10,28 @@ import { haptic } from '../platform/platform.js';
 import * as World from '../systems/world.js';
 import * as C from './camera.js';
 import * as Art from './world-art.js';
+import { MOVES, fighter } from './folk.js';
 
 const { cam } = C;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let A = null;                                            // combat affiché : { x, y, units, live, … }
-let g = null, dpr = 1;
+let g = null, dpr = 1, solid3d = false;
 
 /* ---------- Lieu du combat ---------- */
-const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'], prologue: ['gardien', '255,120,70'] };
+const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'], prologue: ['gardien', '104,112,235'] };
 function where(key, floor, type) {
   if (key === 'campaign') return World.stagePos(floor);
   if (key === 'detour') return World.slot(`det-${type}`);
   if (key === 'gardien') return World.slot('gardien');
   if (key === 'exped') return World.slot('exp-lisiere');
   const p = World.slot(HALL[key]?.[0] || 'gardien'); return { x: p.x, y: p.y + (key === 'raid' || key === 'prologue' ? 60 : 330) };
+}
+/** Place assez dégagée pour deux équipes : on cherche autour du lieu prévu, loin de l'eau et des fourrés. */
+const arenas = new Map();
+function arena(p) {
+  const id = `${p.x},${p.y},${cam.w > cam.h}`; if (arenas.has(id)) return arenas.get(id); const pts = []; for (let a = -1; a <= 1; a++) for (let b = -2; b <= 2; b++) pts.push([a * 125, b * 120]);
+  let best = p, top = -1e9; for (let r = 0; r <= 560; r += 70) for (let k = 0; k < (r ? 14 : 1); k++) { const x = p.x + Math.cos(k / 14 * 6.283) * r, y = p.y + Math.sin(k / 14 * 6.283) * r; let low = 60, sum = 0; for (const [dx, dy] of pts) { const o = Math.min(World.openness(x + dx, y + dy), 40), w = World.water(x + dx, y + dy); const q = Math.min(o, w > -45 ? -320 : 60); low = Math.min(low, q); sum += Math.max(-120, q); } const v = low * 0.6 + sum / pts.length - r * 0.07; if (v > top) { top = v; best = { x, y }; } }
+  arenas.set(id, best); return best;
 }
 /** Place à l'écran d'un emplacement, même vide. */
 export const slotOn = (side, slot, h = 0) => { const p = A && spot({ side, slot }); return p && C.project(p.x, p.y, h); };
@@ -35,17 +43,21 @@ function spot(u) {
 }
 /** list : unités { uid, side, slot, sp, boss, shiny }. live : le vrai combat (sinon, la préparation). */
 export function stage(key, floor, type, list, live = false) {
-  const p = where(key, floor, type), same = A && A.key === key && A.floor === floor && A.type === type;
+  const p = arena(where(key, floor, type)), same = A && A.key === key && A.floor === floor && A.type === type;
   const old = same ? A.units : new Map();
   A = { key, floor, type, x: p.x, y: p.y, live, units: new Map(), tint: HALL[key]?.[1] || null, clock: same ? A.clock : 0, fx: [], bits: [], decals: [], text: [], shake: 0, stop: 0, slow: 0, dim: 0, zoom: same ? A.zoom : 0.9, fx0: null, won: null, look: null };
   for (const u of list) {
     const h = spot(u), was = old.get(u.uid);
-    A.units.set(u.uid, { u, el: u.sp.types[0], color: TYPES[u.sp.types[0]].color, home: h, x: h.x, y: h.y, phase: (u.slot * 1.7 + u.side) % 6.28, dir: u.side ? -1 : 1, size: u.boss ? 225 : 126, m: null, kb: 0, kx: 0, ky: 0, flash: 0, dead: 0, joy: 0, in: was && (live || was.u.sp === u.sp) ? was.in : 0, hpShown: 1, gone: false });
+    A.units.set(u.uid, { u, el: u.sp.types[0], color: TYPES[u.sp.types[0]].color, home: h, x: h.x, y: h.y, phase: (u.slot * 1.7 + u.side) % 6.28, dir: u.side ? -1 : 1, size: u.boss ? 250 : 144, m: null, kb: 0, kx: 0, ky: 0, flash: 0, dead: 0, joy: 0, in: was && (live || was.u.sp === u.sp) ? was.in : 0, hpShown: 1, gone: false });
   }
 }
 export const active = () => !!A;
 export const leave = () => { A = null; C.lean(1); };
 const at = (uid) => A?.units.get(uid);
+/** Vrai tant qu'on place l'équipe : la caméra remonte le terrain au-dessus des portraits. */
+let placing = false; export const setPlacing = (on) => { placing = on; };
+/** Tutoriel : fait entrer ou sortir un combattant du terrain. */
+export const show = (uid, on) => { const n = at(uid); if (n) { n.gone = !on; n.in = 0; } };
 export const screenOf = (uid, h = 0) => { const n = at(uid); return n && C.project(n.home.x, n.home.y, h); };
 /** Place occupée à l'écran par un combattant : pieds en (x, y). */
 export const boxOf = (uid) => { const n = at(uid), p = n && !n.gone && C.project(n.home.x, n.home.y); return p && { x: p.x, y: p.y, w: n.size * 0.6 * p.s, h: n.size * 0.94 * p.s }; };
@@ -59,8 +71,8 @@ function glow(color) {
   if (!glows[color]) { const c = glows[color] = document.createElement('canvas'); c.width = c.height = 64; const t = c.getContext('2d'), r = t.createRadialGradient(32, 32, 0, 32, 32, 32); const v = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(); r.addColorStop(0, color === '#ffffff' ? '#ffffffcc' : `rgba(${v},.85)`); r.addColorStop(0.3, `rgba(${v},.45)`); r.addColorStop(0.65, `rgba(${v},.12)`); r.addColorStop(1, `rgba(${v},0)`); t.fillStyle = r; t.fillRect(0, 0, 64, 64); }
   return glows[color];
 }
-function light(x, y, h, r, color, a = 1) { const p = C.project(x, y, h); if (!p || a <= 0) return; const s = r * p.s; g.globalAlpha = Math.min(1, a); g.drawImage(glow(color), p.x - s, p.y - s, s * 2, s * 2); }
-const bit = (o) => { if (A.bits.length < 420) A.bits.push({ vx: 0, vy: 0, vh: 0, grav: 0, r: 7, d: 0.5, t: 0, drag: 0, ...o }); };
+function light(x, y, h, r, color, a = 1) { const p = C.project(x, y, h); if (!p || a <= 0) return; if (solid3d) { a *= 0.75; r *= 0.8; } const s = r * p.s; g.globalAlpha = Math.min(1, a); g.drawImage(glow(color), p.x - s, p.y - s, s * 2, s * 2); }
+const bit = (o) => { if (!solid3d && A.bits.length < 420) A.bits.push({ vx: 0, vy: 0, vh: 0, grav: 0, r: 7, d: 0.5, t: 0, drag: 0, ...o }); };
 const fx = (d, draw, o = {}) => { A.fx.push({ t: -(o.wait || 0), d, draw, ...o }); };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ease = { out: (k) => 1 - (1 - k) ** 3, in: (k) => k * k * k, back: (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, io: (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) };
@@ -69,10 +81,12 @@ const stop = (s) => { A.stop = Math.max(A.stop, s / Math.max(1, speed() * 0.8));
 
 /** Cercle au sol qui s'élargit. */
 function ring(x, y, r, color, d = 0.4, w = 9) {
+  if (solid3d) return;
   fx(d, (k) => { const p = C.project(x, y); if (!p) return; g.globalAlpha = 1 - k; g.strokeStyle = color; g.lineWidth = w * p.s * (1 - k) + 0.5; g.beginPath(); g.ellipse(p.x, p.y, r * ease.out(k) * p.s, r * ease.out(k) * p.s * 0.62, 0, 0, 7); g.stroke(); });
 }
 /** Croissant d'arme : l'œil suit la lame. */
 function slash(x, y, h, size, color, angle, d = 0.2, wait = 0) {
+  if (solid3d) return;
   fx(d, (k) => {
     const p = C.project(x, y, h); if (!p) return; const s = size * p.s, a = -2 + ease.out(k) * 3.4;
     g.save(); g.translate(p.x, p.y); g.rotate(angle); g.scale(1, 0.66); 
@@ -83,6 +97,7 @@ function slash(x, y, h, size, color, angle, d = 0.2, wait = 0) {
 function dust(x, y, n = 6, power = 1) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28); bit({ x, y, h: 5, vx: Math.cos(a) * 60 * power, vy: Math.sin(a) * 38 * power, vh: rnd(15, 60) * power, r: rnd(9, 20), color: '#b7ad92', d: rnd(0.3, 0.6), soft: true, drag: 3 }); } }
 /** L'éclat d'un coup, propre à chaque élément. */
 function impact(n, x, y, h, power) {
+  if (solid3d) return;                                                // en 3D, tout est peint par ui3d/spells.js
   const crowd = n.m?.kind === 'ult' ? 0.55 : 1;                      // un ultime touche souvent toute la ligne : chaque éclat reste lisible
   const c = n.color, el = n.el;
   fx(0.14, (k) => light(x, y, h, (38 + 24 * power) * (1 + k), '#ffffff', (1 - k) * crowd));
@@ -102,6 +117,7 @@ function impact(n, x, y, h, power) {
 }
 /** Projectile : il part de la main et arrive pile au moment du coup. */
 function shot(n, to, d, kind) {
+  if (solid3d) { spell({ kind: 'tir', el: n.el, x: to.x, y: to.y, h: to.size * 0.42, d, from: { x: n.x, y: n.y, h: n.size * 0.5 } }); return; }
   const a = { x: n.x + n.dir * 30, y: n.y - 4, h: n.size * 0.45 }, b = { x: to.x, y: to.y, h: to.size * 0.42 }, c = n.color; let last = 0;
   fx(d, (k) => {
     const e = kind === 'fleche' ? k : ease.in(k) * 0.5 + k * 0.5, arc = kind === 'fleche' ? 16 : 46, x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e, h = a.h + (b.h - a.h) * e + Math.sin(e * 3.14) * arc;
@@ -136,16 +152,16 @@ export function on(e) {
     n.m = { kind: e.kind, style: e.kind === 'ult' ? 'ult' : style, t: 0, hit, rec: TEMPO.recover, to: aim, role };
     if (e.kind === 'ult') {
       A.look = { n, t: hit * 0.5 }; sfx.charge(); haptic('medium');
-      fx(hit, (k) => { light(n.x, n.y, 60, 150 * (0.6 + k * 0.6), n.color, 0.55 + k * 0.3); for (let i = 0; i < 2; i++) { const a = rnd(0, 6.28); bit({ x: n.x + Math.cos(a) * 90, y: n.y + Math.sin(a) * 56, h: rnd(0, 20), vx: -Math.cos(a) * 130, vy: -Math.sin(a) * 80, vh: rnd(90, 230), r: rnd(7, 14), color: n.color, d: 0.5 }); } });
+      if (solid3d) spell({ kind: 'charge', el: n.el, x: n.x, y: n.y }); else fx(hit, (k) => { light(n.x, n.y, 60, 150 * (0.6 + k * 0.6), n.color, 0.55 + k * 0.3); for (let i = 0; i < 2; i++) { const a = rnd(0, 6.28); bit({ x: n.x + Math.cos(a) * 90, y: n.y + Math.sin(a) * 56, h: rnd(0, 20), vx: -Math.cos(a) * 130, vy: -Math.sin(a) * 80, vh: rnd(90, 230), r: rnd(7, 14), color: n.color, d: 0.5 }); } });
       ring(n.x, n.y, 150, n.color, 0.5, 14);
       const list = role === 'soutien' ? mates : role === 'lame' ? [aim].filter(Boolean) : role === 'gardien' && foes.some((k) => k.u.slot < 2) ? foes.filter((k) => k.u.slot < 2) : foes;
-      if (role === 'soutien') for (const t of list) fx(0.8, (k) => { for (let i = 0; i < 5; i++) light(t.x, t.y, i * 40, 52 * Math.sin(k * 3.14), i % 2 ? '#9dffb0' : n.color, 0.7); if (Math.random() < 0.7) bit({ x: t.x + rnd(-34, 34), y: t.y + rnd(-16, 16), h: 0, vh: rnd(110, 230), r: 9, color: '#b9ffc4', d: 0.7, star: true }); }, { wait: hit * 0.75 });
-      else if (list.length) ULT[n.el](list, hit);
+      if (role === 'soutien' && solid3d) for (const t of list) spell({ kind: 'soin', el: 'soin', x: t.x, y: t.y, wait: hit * 0.75 }); else if (role === 'soutien') for (const t of list) fx(0.8, (k) => { for (let i = 0; i < 5; i++) light(t.x, t.y, i * 40, 52 * Math.sin(k * 3.14), i % 2 ? '#9dffb0' : n.color, 0.7); if (Math.random() < 0.7) bit({ x: t.x + rnd(-34, 34), y: t.y + rnd(-16, 16), h: 0, vh: rnd(110, 230), r: 9, color: '#b9ffc4', d: 0.7, star: true }); }, { wait: hit * 0.75 });
+      else if (list.length) { for (const t of list) spell({ kind: 'ultime', el: n.el, x: t.home.x, y: t.home.y, h: 40, power: 1.2, wait: hit, big: t.u.boss ? 1.5 : list.length > 3 ? 0.9 : 1.15 }); if (!solid3d) ULT[n.el](list, hit); }
     } else if (style === 'sort' || style === 'tir') {
-      if (role === 'soutien' && e.kind === 'active') { const weak = [...mates].sort((a, b) => a.u.hp / a.u.max - b.u.hp / b.u.max)[0]; fx(0.6, (k) => { for (let i = 0; i < 4; i++) light(weak.x, weak.y, i * 36, 44 * Math.sin(k * 3.14), '#9dffb0', 0.75); }, { wait: hit * 0.7 }); }
-      else if (aim) { const lead = hit * (style === 'tir' ? 0.5 : 0.42); fx(lead, (k) => light(n.x + n.dir * 34, n.y, n.size * 0.5, 20 + 34 * k, n.color, k)); const go = () => shot(n, aim, hit - lead, style === 'tir' ? 'fleche' : 'boule'); fx(0.01, () => {}, { wait: lead, end: go }); }
+      if (role === 'soutien' && e.kind === 'active') { const weak = [...mates].sort((a, b) => a.u.hp / a.u.max - b.u.hp / b.u.max)[0]; if (solid3d) spell({ kind: 'soin', el: 'soin', x: weak.x, y: weak.y, wait: hit * 0.7 }); else fx(0.6, (k) => { for (let i = 0; i < 4; i++) light(weak.x, weak.y, i * 36, 44 * Math.sin(k * 3.14), '#9dffb0', 0.75); }, { wait: hit * 0.7 }); }
+      else if (aim) { const lead = hit * (style === 'tir' ? 0.5 : 0.42); if (!solid3d) fx(lead, (k) => light(n.x + n.dir * 34, n.y, n.size * 0.5, 20 + 34 * k, n.color, k)); const go = () => shot(n, aim, hit - lead, style === 'tir' ? 'fleche' : 'boule'); fx(0.01, () => {}, { wait: lead, end: go }); }
     }
-    if (role === 'gardien' && e.kind === 'active') for (const t of mates) fx(0.7, (k) => { const p = C.project(t.x, t.y, t.size * 0.42); if (!p) return; const r = t.size * 0.5 * p.s * ease.back(Math.min(1, k * 4)); g.globalAlpha = (1 - k) * 0.16; g.fillStyle = '#5f9cff'; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill(); g.globalAlpha = (1 - k) * 0.45; g.strokeStyle = '#a9cfff'; g.lineWidth = 2.5; g.stroke(); }, { wait: hit * 0.8 });
+    if (role === 'gardien' && e.kind === 'active' && !solid3d) for (const t of mates) fx(0.7, (k) => { const p = C.project(t.x, t.y, t.size * 0.42); if (!p) return; const r = t.size * 0.5 * p.s * ease.back(Math.min(1, k * 4)); g.globalAlpha = (1 - k) * 0.16; g.fillStyle = '#5f9cff'; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill(); g.globalAlpha = (1 - k) * 0.45; g.strokeStyle = '#a9cfff'; g.lineWidth = 2.5; g.stroke(); }, { wait: hit * 0.8 });
     return;
   }
   if (e.t === 'hit') {
@@ -153,7 +169,7 @@ export function on(e) {
     if (e.dot || !by) { word(n, fmt(e.v), '#d9a0ff', 15); n.flash = Math.max(n.flash, 0.35); return; }
     const big = by.m?.kind === 'ult' || e.crit, dx = n.x - by.x, dy = n.y - by.y, d = Math.hypot(dx, dy) || 1, power = by.m?.kind === 'ult' ? 1.5 : e.crit ? 1.1 : by.m?.kind === 'active' ? 0.75 : 0.45;
     n.flash = 1; n.kb = n.u.boss ? 0.35 : 1; n.kx = dx / d * (14 + 26 * power); n.ky = dy / d * (14 + 26 * power);
-    impact(by, n.x, n.y, h, power);
+    impact(by, n.x, n.y, h, power); if (by.m?.kind !== 'ult') spell({ kind: 'coup', el: by.el, x: n.x, y: n.y, h, power, melee: ['choc', 'lame', 'ombre'].includes(STYLE[by.u.sp.cls]), turn: rnd(-0.8, 0.8) + (by.u.side ? 2.6 : -0.4) });
     if (['choc', 'lame', 'ombre'].includes(STYLE[by.u.sp.cls])) slash(n.x, n.y, h, 62 + 30 * power, by.color, rnd(-0.9, 0.9) + (by.u.side ? 3.14 : 0), 0.2);
     word(n, fmt(e.v), e.crit ? '#ffd257' : e.aff > 1 ? '#ffb38f' : e.aff < 1 ? '#a9bcc0' : '#ffffff', e.crit ? 33 : big ? 27 : 21, e.crit);
     stop(big ? 0.09 : 0.035); shake(big ? 8 : 2.6); sfx.blow(by.el, power);
@@ -231,7 +247,7 @@ export function update(real) {
   // Caméra : plan large sur les deux équipes, et gros plan sur celui qui déchaîne son ultime
   if (A.look && (A.look.t -= dt) <= 0) A.look = null;
   A.dim += ((ulti ? 1 : 0) - A.dim) * Math.min(1, real * 9);
-  const L = !calm.matches && A.look?.n, fit = wide ? Math.min(cam.w / 760, cam.h / 540) : Math.min(cam.w / 480, (cam.h - (A.live ? 90 : 290)) / (A.live ? 700 : 560)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 18 : 26) + (A.live ? 0 : wide ? 40 : 115 / cam.zoom) };
+  const L = !calm.matches && A.look?.n, foot = A.live && !placing ? 0 : (document.querySelector('.prep-foot')?.offsetHeight || 230), fit = wide ? Math.min(cam.w / 760, (cam.h - foot * 0.6) / 540) : Math.min(cam.w / 470, (cam.h - (foot ? foot + 90 : 110)) / (foot ? 640 : 620)), want = (fit / cam.base) * (L ? 1.42 : A.won ? 1.12 : 1), k = Math.min(1, real * (L ? 9 : 5)), aim = L ? { x: L.home.x * 0.72 + A.x * 0.28, y: L.home.y * 0.72 + A.y * 0.28 - 20 } : { x: A.x, y: A.y + (wide ? 8 : -14) + (foot ? (foot - (wide ? 90 : 40)) / 2 / (cam.zoom * 0.78) : 0) };
   A.zoom += (want - A.zoom) * k; C.lean(A.zoom);
   const jump = Math.hypot(aim.x - cam.x, aim.y - cam.y) > 1500, z = jump ? 1 : k; cam.x += (aim.x - cam.x) * z; cam.y += (aim.y - cam.y) * z;
   A.shake *= Math.exp(-real * 9);
@@ -241,6 +257,21 @@ export const quake = () => (A && A.shake > 0.3 ? [rnd(-1, 1) * A.shake, rnd(-1, 
 /** Terrain dégagé pour le combat. */
 export const inArena = (x, y) => { const wide = cam.w > cam.h; return Math.abs(x - A.x) < (wide ? 460 : 320) && y > A.y - (wide ? 250 : 340) && y < A.y + 470; };
 export const center = () => A;
+/** Sorts à montrer en volume, vidés à chaque image par world-view.js. */
+const spells = []; export const takeSpells = () => spells.splice(0); const spell = (o) => { if (spells.length < 24) spells.push(o); };
+export const elements = () => [...new Set([...A.units.values()].map((n) => n.el))];
+/** Les combattants pour le décor 3D : place, regard, geste en cours. */
+export function cast() {
+  const v = speed() * 1, mid = (side) => { const l = [...A.units.values()].filter((n) => n.u.side === side && !n.gone); return l.length ? { x: l.reduce((a, n) => a + n.home.x, 0) / l.length, y: l.reduce((a, n) => a + n.home.y, 0) / l.length } : A; }, c = [mid(0), mid(1)];
+  return [...A.units.values()].filter((n) => !n.gone && n.o).map((n) => {
+    const f = fighter(n.u), to = n.m?.to && !n.m.to.gone ? n.m.to : c[1 - n.u.side], o = n.o, moves = MOVES[n.u.sp.cls] || MOVES.rougeserment, back = o.dir !== n.dir ? Math.PI : 0;
+    let shot = null; if (n.dead) shot = { id: 'mort' + n.u.uid, clip: 'Death01', last: 0.7 / v, stay: true }; else if (n.m) shot = { id: n.m, clip: moves[{ basic: 0, active: 1, ult: 2 }[n.m.kind] ?? 0], last: (n.m.hit + n.m.rec * 0.8) / v }; else if (n.kb > 0.75) shot = { id: `coup${n.hits = n.kb > (n.kb0 || 0) ? (n.hits || 0) + 1 : n.hits || 0}`, clip: 'Hit_Chest', last: 0.42 / v }; else if (n.joy) shot = { id: 'joie', clip: 'Yes', last: 1.6 };
+    n.kb0 = n.kb; const run = n.in < 1 ? 0.9 : 0;
+    return { id: 'duel' + n.u.uid, key: `${n.u.sp.id}${!!n.u.boss}`, look: f.look, arme: f.arme, idle: 'Sword_Idle', x: o.x, y: o.y, h: o.lift, face: Math.atan2(to.x - o.x, to.y - o.y) + back, pace: run, tall: n.u.boss ? 2.05 : 1.3, shot, hide: o.a < 0.3 && !n.dead };
+  });
+}
+/** En 3D, les corps ne sont plus dessinés ici : seuls restent les effets, les jauges et les nombres. */
+export const solid = (on) => { solid3d = on; };
 export function layers(ctx, ratio) {
   g = ctx; dpr = ratio;
   return {
@@ -252,11 +283,11 @@ export function layers(ctx, ratio) {
 /** Après la nuit : lueurs, explosions, jauges et nombres. */
 export function over() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (A.tint) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(${A.tint},.55)`; g.fillRect(0, 0, cam.w, cam.h); g.globalCompositeOperation = 'source-over'; }
+  if (A.tint) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(${A.tint},.32)`; g.fillRect(0, 0, cam.w, cam.h); g.globalCompositeOperation = 'source-over'; }
   const solid = A.fx.filter((f) => f.solid && f.t > 0);
   if (A.dim > 0.02) {
-    g.fillStyle = `rgba(6,5,18,${(A.dim * 0.66).toFixed(3)})`; g.fillRect(0, 0, cam.w, cam.h);
-    for (const n of [...A.units.values()].filter((k) => !k.gone && k.o).sort((a, b) => a.o.y - b.o.y)) { const p = C.project(n.o.x, n.o.y); if (p) { C.stand(g, dpr, n.o.x, n.o.y, p); paint(n); } }
+    const star = [...A.units.values()].find((n) => n.m?.kind === 'ult'), q = solid3d && star && C.project(star.x, star.y, 60); if (q) { const R = Math.max(cam.w, cam.h) * 0.75, gr = g.createRadialGradient(q.x, q.y, 60, q.x, q.y, R); gr.addColorStop(0, 'rgba(6,5,18,0)'); gr.addColorStop(0.5, `rgba(6,5,18,${(A.dim * 0.5).toFixed(3)})`); gr.addColorStop(1, `rgba(6,5,18,${(A.dim * 0.82).toFixed(3)})`); g.fillStyle = gr; } else g.fillStyle = `rgba(6,5,18,${(A.dim * (solid3d ? 0.3 : 0.66)).toFixed(3)})`; g.fillRect(0, 0, cam.w, cam.h);
+    if (!solid3d) for (const n of [...A.units.values()].filter((k) => !k.gone && k.o).sort((a, b) => a.o.y - b.o.y)) { const p = C.project(n.o.x, n.o.y); if (p) { C.stand(g, dpr, n.o.x, n.o.y, p); paint(n); } }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   for (const f of solid) f.draw(f.t / f.d);
@@ -265,9 +296,9 @@ export function over() {
   for (const f of A.fx) if (!f.solid && f.t > 0) f.draw(f.t / f.d);
   for (const b of A.bits) if (!b.shard && !b.soft && !b.dark) { const k = 1 - b.t / b.d; light(b.x, b.y, b.h, b.r * (0.6 + k) * 1.6, b.color, Math.min(1, k * 1.6)); if (b.star) light(b.x, b.y, b.h, b.r * 0.6, '#ffffff', k); }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-  if (A.live && A.won == null) for (const n of A.units.values()) if (!n.dead) gauge(n);
+  if (A.live && A.won == null) for (const n of A.units.values()) if (!n.dead && !n.gone && !placing) gauge(n);
   g.textAlign = 'center'; g.lineJoin = 'round';
-  for (const t of A.text) { const p = C.project(t.x, t.y, t.h); if (!p) continue; const k = t.t / t.d, z = t.t < 0.1 ? 0.5 + t.t * 9 : t.t < 0.2 ? 1.4 - (t.t - 0.1) * 4 : 1, px = Math.round(t.px * z * Math.max(0.85, Math.min(1.25, cam.zoom))); g.globalAlpha = Math.min(1, (1 - k) * 3); g.font = `${/^[+\d]/.test(t.text) ? `400 ${px}px 'Share Tech Mono', monospace` : `700 ${px}px 'Chakra Petch', sans-serif`}`; g.lineWidth = t.big ? 7 : 4.5; g.strokeStyle = t.big ? '#5a1f08' : '#0b0f1d'; g.strokeText(t.text, p.x, p.y); g.fillStyle = t.color; g.fillText(t.text, p.x, p.y); }
+  for (const t of A.text) { const p = C.project(t.x, t.y, t.h); if (!p) continue; const k = t.t / t.d, z = t.t < 0.1 ? 0.5 + t.t * 9 : t.t < 0.2 ? 1.4 - (t.t - 0.1) * 4 : 1, px = Math.round(t.px * z * Math.max(0.85, Math.min(1.25, cam.zoom))); g.globalAlpha = Math.min(1, (1 - k) * 3); g.font = `${/^[+\d]/.test(t.text) ? `400 ${px}px Forum, serif` : `700 ${px}px Forum, serif`}`; g.lineWidth = t.big ? 7 : 4.5; g.strokeStyle = t.big ? '#5a1f08' : '#0b0f1d'; g.strokeText(t.text, p.x, p.y); g.fillStyle = t.color; g.fillText(t.text, p.x, p.y); }
   g.globalAlpha = 1;
 }
 function gauge(n) {

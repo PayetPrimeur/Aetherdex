@@ -22,10 +22,13 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par personnage).
-- **Menus = lieux, boutons = objets du lieu** (décision de Romain : jamais un design de site). Bois taillé, corde, tissu, parchemin, lanternes : `css/atelier.css`, chargé en dernier. Donjons : falaise à cinq portes ; forge : étagères ; équipe : feu de camp et bannières ; quêtes : affiches épinglées. Pas de rectangle arrondi recoloré.
-- **Interactions dans le monde** : une bulle collée à l'objet ou au personnage (`#prompt`), une bulle de parole au-dessus de celui qui parle (`#speech`, `js/ui/talk-view.js`). Rien en bas de l'écran. Pas de récompense dans les dialogues : elle se lit dans les Quêtes. Un nom n'apparaît qu'en approchant.
+- **Menus = grandes images peintes, verre de nuit, violet lumineux** (décision de Romain : plus de bois, corde ni parchemin, rien qui fasse vieux jeu). Décors = ses illustrations (`PAINTED`, `js/ui/stage-art.js`), un seul filet clair, bouton principal violet, or réservé aux récompenses : fin de `css/atelier.css`. Portraits, monstres et objets des menus = photos des modèles 3D (`tools/rendus.py`, `art/rendus/`).
+- **Interactions dans le monde** : toutes les bulles sont des **nuages** (idée de Romain, `--cloud`) : `#prompt`, `#speech` (`js/ui/talk-view.js`), guide. Rien en bas de l'écran. Pas de récompense dans les dialogues : elle se lit dans les Quêtes. Un nom n'apparaît qu'en approchant.
 - **Menu de gauche déroulant** (`#fold`) : rangé par défaut, l'écran reste libre, surtout en portrait.
-- **Combat au même endroit et avec la même caméra que l'exploration** : `js/ui/duel.js` (gestes, projectiles, ultimes par élément, caméra). Les règles restent dans `battle.js`.
+- **Combat dans le monde, en 3D** : `js/ui/duel.js` (gestes, caméra, clairière choisie par `arena()`), corps dans `js/ui3d/wardrobe.js` (légendes, Égarés, titans, tenues de métier), effets peints dans `js/ui3d/spells.js` (**jamais de forme géométrique**, décision de Romain). Les règles restent dans `battle.js`.
+- **Dessin projeté sur le modèle** (idée de Romain) : `painting()` dans `people.js` (`art3d/peinte-*.webp`), écorces et roches de ses décors dans `models.js`. Aucun contour : les gens sont peints comme la carte.
+- **Menu du monde** : toutes les activités du hameau s'ouvrent de partout ; aucun bouton ne téléporte au camp (décision de Romain).
+- **Safari** : pas d'`await` au niveau d'un module ; tout passe par `js/ui3d/load.js`. Contrôle avec le moteur de Safari (WebKitGTK).
 - **Premier biome = monde normal** : essences naturelles et couleurs vraies (`GROVES`, `js/ui/flora.js`). Les arbres fantastiques attendent un autre biome.
 - **Prologue jouable** (idée de Romain) : cinq légendes surpuissantes apprennent les bases au joueur, puis tombent face au Mangeur d'aubes ; ce sont leurs échos que l'on appelle dans les Sphères (`js/ui/prologue.js`, `js/data/prologue.js`).
 - **Guide** : un conseil par découverte, une seule fois, une phrase courte (`js/data/tutorial.js`, `js/ui/coach.js`). Toute nouvelle activité ajoute sa ligne.
@@ -40,13 +43,13 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **La carte s'explore** (décision de Romain) : grande, en largeur, sentiers qui bifurquent, boucles et raccourcis, forêt dense, clairières cachées, rivières, ponts, passerelles et gués (`RIVERS`), une merveille par zone (`WONDERS`). `js/systems/terrain.js` construit tout depuis le centre de chaque zone. Rien ne se voit d'un coup d'œil : un puzzle est de la vieille pierre moussue loin du sentier, ses repères ne s'éveillent qu'en approchant. La carte (`S.world.seen`) se dessine en marchant ; un monument trouvé sert de point de voyage. Carte redessinée = `MAP_VERSION` + 1.
 - Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, détours (`js/data/explore-config.js`).
 - **Puzzles dans le monde uniquement** : le personnage pousse, porte, tourne, marche. Pas de mini-jeu en fenêtre (réservés à de futurs événements).
-- **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, matières de `css/atelier.css`, ressources en icônes (`resIco`).
+- **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, styles de `css/atelier.css`, ressources en icônes (`resIco`).
 - Images : une autre IA les fournit, dossier `art/`, règles dans `docs/ART.md`. `node tools/build.mjs` met la liste à jour.
 
 - **Hameau** (décision de Romain) : lieu de vie naturel, pas un rond de bâtiments. Place sous l'arbre-lanterne, clairières au bout de sentiers (`GLADES`, `HAMLET` dans `world-config.js`), habitants qui se promènent (`js/ui/villagers.js`), maisons décoratives bienvenues.
 - **Rien de plat dans le monde** : tout objet a son modèle dans `js/ui3d/decor.js` (une fabrique par clé). Matières peintes (`brush`, `bark`), jamais lisses.
 - **Invocation** : on entre dans un sanctuaire immense (`js/ui/hall.js`). Légendaires et mythiques entrent un par un, en grand.
-- **Finesse automatique** : cinq paliers dans `world3d.js` ; contrôle des écrans avec `hold(0)`.
+- **Finesse automatique** : cinq paliers dans `world3d.js`, qui descendent et remontent ; jamais sous 1,55 point par point d'écran sur téléphone (pas de pixels visibles) ; ombres du décor recalculées seulement tous les 5 m ; contrôle des écrans avec `hold(0)`.
 - **Remise à zéro générale** : seulement si Romain la demande, `SEASON` + 1 dans `state.js`.
 
 ## Architecture
@@ -56,9 +59,8 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Tout texte venu du catalogue ou d'une sauvegarde passe par `esc()`.
 
 ## Typographie (choix de Romain)
-- `--display` Chakra Petch : titres, bannières, boutons d'invocation.
-- `--font` Plus Jakarta Sans : menus et descriptions.
-- `--mono` Share Tech Mono : chiffres, puissance, coûts, pity, runes (rôles dans `css/type.css`).
+- `--titre` Cinzel Decorative : grands titres, bannières, gros boutons.
+- `--display`, `--font`, `--mono` Forum : tout le reste, chiffres compris.
 
 ## Contenu
 - Univers, noms, personnages, classes et visuels 100 % originaux : rien de repris d'un autre jeu.

@@ -11,7 +11,7 @@ const page = () => { const sp = byId(id); return `<div class="scene model3d" dat
 action('model3d', async (d) => { id = Number(d.id); openDialog(page); await build(); });
 action('modelMove', ({ k }) => { if (!stage) return; if (k === 'idle' || k === 'walk' || k === 'run') stage.want = { idle: 0, walk: 0.42, run: 1 }[k]; else { stage.want = 0; stage.who.act(k); } });
 async function build() {
-  const box = document.querySelector('#dialog .model3d'), canvas = box.querySelector('canvas'); let T, P, W, M; try { [T, P, W, M] = await Promise.all([import('../vendor/three.module.min.js'), import('../ui3d/people.js'), import('../ui3d/painter.js'), import('../ui3d/models.js')]); } catch { return; }
+  const box = document.querySelector('#dialog .model3d'), canvas = box.querySelector('canvas'); let T, P, W, M; try { await (await import('../ui3d/load.js')).load(); [T, P, W, M] = await Promise.all([import('../vendor/three.module.min.js'), import('../ui3d/people.js'), import('../ui3d/painter.js'), import('../ui3d/models.js')]); } catch { return; }
   if (!canvas.isConnected) return;
   const r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.outputColorSpace = T.LinearSRGBColorSpace; r.shadowMap.enabled = false;
   const s = new T.Scene(), f = fondOf(byId(id)), cam = new T.PerspectiveCamera(26, 1, 0.3, 160), who = P.alive(MODELS[id]); who.root.traverse((q) => { if (q.name === 'lame') q.visible = true; }); s.add(who.root); s.background = new T.Color('#2b3138');

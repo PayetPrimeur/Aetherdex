@@ -265,7 +265,7 @@ function fromV1(s, r) {
 function store() { try { return globalThis.localStorage || null; } catch { return null; } }
 
 /** Remise à zéro générale demandée par Romain : augmenter SEASON fait repartir tout le monde du début, une seule fois. L'ancienne partie reste archivée sur l'appareil. */
-export const SEASON = 2;
+export const SEASON = 3;
 export function newSeason() {
   const ls = store(); try { if (!ls || Number(ls.getItem('aetherdex-saison') || 0) >= SEASON) return false; const old = ls.getItem(KEY); if (old) ls.setItem('aetherdex-archive', old); for (const k of [KEY, BACKUP]) ls.removeItem(k); ls.setItem('aetherdex-saison', String(SEASON)); return true; } catch { return false; }
 }

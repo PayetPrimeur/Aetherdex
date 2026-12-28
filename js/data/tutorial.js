@@ -13,6 +13,7 @@ export const TIPS = [
   { id: 'fiche', when: (c) => c.dialog && c.sees('.hero-s .hold'), at: '.hero-s .hold', text: 'L\'or le fait monter de niveau. C\'est le plus simple pour devenir plus fort.' },
   { id: 'pieces', when: (c) => c.dialog && c.sees('.ring8'), at: '.ring8 .col', text: 'Huit pièces donnent la force.' },
   { id: 'fente', when: (c) => c.dialog && c.sees('.sock'), at: '.sock', text: 'Trois runes donnent des effets en combat.' },
+  { id: 'but', when: (c) => c.sees('#posts') && c.sees('.prep-foot'), at: null, text: 'Bats toute l\'équipe d\'en face avant la fin du temps. Solides devant, fragiles derrière.' },
   { id: 'placer', when: (c) => c.sees('#posts') && c.sees('.prep-foot'), at: '#bench', text: 'Touche un héros pour le prendre ou le retirer. Touche deux places pour les échanger.' },
   { id: 'elements', when: (c) => c.sees('.prep-foot') && c.S.campaign.best >= 2, at: '#bench', text: '▲ son élément domine l\'ennemi. ▼ il est dominé.' },
   { id: 'defaite', when: (c) => c.sees('.bt-end.lost'), at: '.bt-end.lost .row', text: 'Perdu ? Monte tes héros de niveau, équipe-les, puis reviens.' },
