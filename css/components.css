@@ -55,7 +55,7 @@ label.field { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); fle
 .card.shiny { background: radial-gradient(circle at 50% 38%, #6b5b2c, var(--surface) 70%); }
 .shiny-mark { color: #ffe58a; font-weight: 700; }
 
-.team { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.team { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .team .card b { display: none; }
 .team .slot { border: 2px dashed var(--line); background: none; border-radius: var(--r-m); min-height: 74px; color: var(--ink-2); font-size: 24px; }
 .team .card { padding: 3px 2px 5px; }

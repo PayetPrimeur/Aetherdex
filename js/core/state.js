@@ -4,11 +4,11 @@ import { emit } from './events.js';
 import { mirror } from '../platform/platform.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
-import { MAX_STARS, MAX_AWAKEN, levelCap } from './formulas.js';
+import { MAX_STARS, MAX_AWAKEN, levelCap, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 function fresh() {
   const now = Date.now();
@@ -18,7 +18,7 @@ function fresh() {
     res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, frags: 10, essence: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
     runes: {},                      // { [uid]: {...} }
-    team: [null, null, null, null, null, null],
+    team: emptyTeam(),              // 0-1 devant, 2-4 derrière
     presets: [
       { name: 'Farm', team: null }, { name: 'Donjon', team: null }, { name: 'Boss', team: null },
     ],
@@ -105,7 +105,8 @@ export function hydrate(raw) {
   }
   const teamOf = (t) => {
     const seen = new Set();
-    return [0, 1, 2, 3, 4, 5].map((i) => { const id = int(t?.[i], 0); if (!s.mons[id] || seen.has(id)) return null; seen.add(id); return id; });
+    if (r.v < 3) t = fromSix(t, s.mons);
+    return emptyTeam().map((_, i) => i).map((i) => { const id = int(t?.[i], 0); if (!s.mons[id] || seen.has(id)) return null; seen.add(id); return id; });
   };
   s.team = teamOf(r.team);
   s.presets = base.presets.map((p, i) => ({ name: text(r.presets?.[i]?.name, p.name) || p.name, team: r.presets?.[i]?.team ? teamOf(r.presets[i].team) : null }));
@@ -130,6 +131,20 @@ export function hydrate(raw) {
   s.settings = like(base.settings, r.settings);
   if (r.v < 2) fromV1(s, r);
   return s;
+}
+
+/** Versions 1 et 2 (3 devant, 3 derrière) → 5 créatures (2 devant, 3 derrière). La moins avancée des six retourne dans la collection. */
+function fromSix(t, mons) {
+  const old = [0, 1, 2, 3, 4, 5].map((i) => ({ id: int(t?.[i], 0), i })).filter((x) => mons[x.id]);
+  const worth = (x) => mons[x.id].stars * 100 + mons[x.id].lvl;
+  if (old.length > TEAM_SIZE) old.splice(old.indexOf(old.reduce((a, b) => (worth(b) < worth(a) ? b : a))), 1);
+  const team = emptyTeam(), left = [];
+  for (const x of old) {
+    const at = team.findIndex((v, k) => v == null && (k < FRONT) === (x.i < 3));
+    if (at >= 0) team[at] = x.id; else left.push(x.id);
+  }
+  for (const id of left) team[team.indexOf(null)] = id;
+  return team;
 }
 
 /** Version 1 (clicker) → version 2 (combats d'équipe) : rien n'est perdu, les améliorations de clic sont remboursées. */

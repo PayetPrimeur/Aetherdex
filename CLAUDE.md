@@ -1,6 +1,6 @@
 # AetherDex : règles de travail
 
-Jeu solo en français, web app statique, sans étape de build ni dépendance. Romain valide ; Claude code.
+Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape de build ni dépendance. Romain valide ; Claude code.
 
 ## Fonctionnement
 - `main` est la version jouable en ligne. Ne jamais y pousser directement : une branche par version, puis une pull request que Romain accepte.
@@ -11,7 +11,7 @@ Jeu solo en français, web app statique, sans étape de build ni dépendance. Ro
 ## Direction
 - Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
-- Déplacement simple sur une carte 2D (rond et toucher). Combat au tour par tour.
+- Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 créatures (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les créatures viennent des Sphères.
 - Pas de travail visuel poussé sans demande.
 
 ## Architecture

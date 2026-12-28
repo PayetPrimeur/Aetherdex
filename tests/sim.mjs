@@ -57,7 +57,7 @@ for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
   if (K.isUnlocked('raid')) while (K.triesLeft() > 0) fight('raid', 1);
   if (K.isUnlocked('tour')) while (fight('tour', S.tower.floor));
   for (const key of ['runes', 'eveil']) if (K.isUnlocked(key)) {
-    const type = byId(S.team.filter(Boolean)[s % 6])?.types[0];
+    const type = byId(S.team.filter(Boolean)[s % 5])?.types[0];
     while (S.dungeons[key] <= 10 && fight(key, S.dungeons[key], type));
     K.sweep(key, Math.min(10, S.dungeons[key] - 1), key === 'runes' ? 6 : 50, { type });
   }

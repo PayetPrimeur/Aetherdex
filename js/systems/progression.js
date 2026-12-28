@@ -1,7 +1,7 @@
 // Progression : collection, niveaux, étoiles, éveil, équipe, améliorations de compte, énergie.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
-import { randInt, pick, chance } from '../core/rng.js';
+import { randInt, pick } from '../core/rng.js';
 import * as F from '../core/formulas.js';
 import { RARITY, STATS, NATURES } from '../data/types.js';
 import { byId } from '../data/catalog-provider.js';
@@ -114,10 +114,10 @@ export function buyEcho(id) {
 export function toggleFav(id) { S.mons[id].fav = !S.mons[id].fav; changed('mons'); }
 
 /* ---------- Équipe ----------
-   Formation : emplacements 0-2 à l'avant, 3-5 à l'arrière. */
+   Formation : emplacements 0-1 à l'avant, 2-4 à l'arrière. */
 /** Place libre, de préférence sur la ligne du rôle. */
 function freeSlot(sp) {
-  const order = ROLES[roleOf(sp)].row === 'front' ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
+  const order = ROLES[roleOf(sp)].row === 'front' ? [0, 1, 3, 2, 4] : [3, 2, 4, 0, 1];
   return order.find((i) => S.team[i] == null) ?? -1;
 }
 export function setSlot(slot, id) {
@@ -126,6 +126,7 @@ export function setSlot(slot, id) {
   S.team[slot] = id;
   changed('team');
 }
+export function swapSlots(a, b) { [S.team[a], S.team[b]] = [S.team[b], S.team[a]]; changed('team'); }
 export function toggleTeam(id) {
   const i = S.team.indexOf(id);
   if (i >= 0) {
@@ -148,7 +149,7 @@ export function autoTeam() {
     const roles = ids.map((id) => roleOf(byId(id)));
     return teamStatsOf(ids).power * (roles.includes('gardien') ? 1.12 : 1) * (roles.includes('soutien') ? 1.12 : 1);
   };
-  let team = best.slice(0, 6), top = score(team);
+  let team = best.slice(0, F.TEAM_SIZE), top = score(team);
   for (let pass = 0, better = true; better && pass < 4; pass++) {
     better = false;
     for (let i = 0; i < team.length; i++) for (const id of best) {
@@ -158,11 +159,11 @@ export function autoTeam() {
       if (v > top * 1.001) { team = next; top = v; better = true; }
     }
   }
-  S.team = [null, null, null, null, null, null];
+  S.team = F.emptyTeam();
   const tough = (id) => { const b = monStats(S.mons[id]).battle; return b.hp + b.def * 7; };
   const rank = { gardien: 0, lame: 1, soutien: 2, traqueur: 3, arcaniste: 4 };
   team.sort((a, b) => rank[roleOf(byId(a))] - rank[roleOf(byId(b))] || tough(b) - tough(a));
-  team.forEach((id, i) => { S.team[[1, 0, 2, 4, 3, 5][i]] = id; });
+  team.forEach((id, i) => { S.team[[0, 1, 3, 2, 4][i]] = id; });
   changed('team');
 }
 export function savePreset(i) { S.presets[i].team = [...S.team]; changed('team'); emit('key'); }
@@ -256,10 +257,4 @@ export function regenEnergy(now = Date.now()) {
   S.res.energy = Math.min(max, S.res.energy + n);
   S.res.energyAt += n * F.ENERGY_SECONDS * 1000;
   changed('res');
-}
-
-/** Petite chance de capturer un ennemi vaincu ; un chromatique est toujours capturé. */
-export function tryCapture(sp, shiny) {
-  const p = shiny ? 1 : { commun: 0.02, rare: 0.008, epique: 0.002 }[sp.rarity] || 0;
-  return chance(p) ? obtain(sp.id, shiny) : null;
 }

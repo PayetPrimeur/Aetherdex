@@ -38,14 +38,14 @@ function formation() {
     if (!m || !byId(m.id)) return `<button class="slot ${on}" data-act="place" data-i="${i}">Libre</button>`;
     return monCard(m, { act: 'place', extra: `data-i="${i}"`, tag: ROLES[roleOf(byId(m.id))].label }).replace('class="card', `class="card ${on}`);
   };
-  return `<div class="formation"><p class="small">Ligne avant, protège l'arrière</p><div class="line">${[0, 1, 2].map(cell).join('')}</div><p class="small">Ligne arrière</p><div class="line">${[3, 4, 5].map(cell).join('')}</div>
+  return `<div class="formation"><p class="small">Ligne avant, protège l'arrière</p><div class="line">${[0, 1].map(cell).join('')}</div><p class="small">Ligne arrière</p><div class="line back">${[2, 3, 4].map(cell).join('')}</div>
     <p class="small">${picked == null ? 'Touche deux places pour les échanger.' : 'Touche une autre place, ou la même pour ouvrir la fiche.'}</p></div>`;
 }
 action('place', ({ i }) => {
   i = Number(i);
   if (picked == null) picked = i;
   else if (picked === i) { picked = null; if (S.team[i]) openMon(S.team[i]); }
-  else { const a = S.team[picked]; S.team[picked] = S.team[i]; S.team[i] = a; picked = null; changed('team'); }
+  else { P.swapSlots(picked, i); picked = null; }
   render(root);
 });
 
@@ -75,7 +75,7 @@ export function render(view) {
     <div class="row between"><h1>Équipe</h1><span><b>${F.fmt(t.power)}</b> <small>puissance</small></span></div>
     ${formation()}
     <div class="row"><button class="btn main grow" data-act="autoTeam">Meilleure équipe</button></div>
-    ${P.resonanceLevel() > 1 ? `<div class="note"><b>Résonance niveau ${P.resonanceLevel()}.</b> Tes six plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leurs étoiles.</div>` : ''}
+    ${P.resonanceLevel() > 1 ? `<div class="note"><b>Résonance niveau ${P.resonanceLevel()}.</b> Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leurs étoiles.</div>` : ''}
     <details class="panel" ${wasOpen ? 'open' : ''}><summary><b>Synergies et presets</b></summary><div class="stack" style="margin-top:12px">${synBlock()}${presetBlock()}</div></details>
     <div class="row between"><h2>Collection</h2><small>${n} sur ${all().length} espèces</small></div>
     <div class="seg" style="justify-self:start"><button data-act="scope" data-v="owned" aria-pressed="${f.scope === 'owned'}">Possédées</button><button data-act="scope" data-v="all" aria-pressed="${f.scope === 'all'}">Toutes</button></div>
@@ -125,7 +125,7 @@ function sheet() {
       <p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>
       <p><small>Éveil 1 : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Éveil 3 : compétences +50 %. Éveil 5 : aura doublée.</small></p></div>
     <div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
-      <div><span>Critique</span><b>${F.pct(c.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.cdmg)}</b></div>
+      <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>
       <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`;
 }
 export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet); }

@@ -1,22 +1,19 @@
-// Moteur de bataille 6 contre 6. Pur : ni sauvegarde, ni DOM. Il produit des événements dans B.out.
+// Moteur de bataille 5 contre 5. Pur : ni sauvegarde, ni DOM. Il produit des événements dans B.out.
 //
-// - Jauge de tour remplie par la vitesse : le plus rapide joue plus souvent.
+// - Tout le monde agit en même temps. La vitesse remplit la jauge : le plus rapide agit plus souvent.
 // - Énergie : à 100, l'ultime part (auto) ou attend un appui (manuel).
-// - Emplacements 0-2 = ligne avant, 3-5 = ligne arrière. L'avant protège l'arrière des attaques de mêlée.
+// - Emplacements 0-1 = ligne avant, 2-4 = ligne arrière. L'avant protège l'arrière des attaques de mêlée.
 import { rand } from '../core/rng.js';
-import { affinity } from '../core/formulas.js';
+import { affinity, isFront, TEMPO, RAID_RAGE } from '../core/formulas.js';
 import { ROLES, STATUS, TYPE_KIT } from '../data/skills.js';
 
-const WINDUP = { basic: 0.16, active: 0.24, ult: 0.75 };   // avant l'impact
-const RECOVER = 0.2;                                       // après l'impact
-const FILL = 3.4;                                          // remplissage de la jauge
 export const ALLY = 0, FOE = 1;
 
 /** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss } */
 export function createBattle({ allies, foes, time = 90, endless = false, rng = rand }) {
   const make = (s, side) => ({
     ...s, uid: `${side}-${s.slot}`, side, max: s.hp, energy: side === ALLY ? 30 : 10, gauge: rng() * 50, cd: 1,
-    st: [], shield: 0, alive: true, dealt: 0, healed: 0,
+    st: [], act: null, shield: 0, alive: true, dealt: 0, healed: 0,
   });
   return {
     units: [...allies.map((s) => make(s, ALLY)), ...foes.map((s) => make(s, FOE))],
@@ -27,7 +24,7 @@ export function createBattle({ allies, foes, time = 90, endless = false, rng = r
 const alive = (B, side) => B.units.filter((u) => u.side === side && u.alive);
 const has = (u, k) => u.st.some((s) => s.k === k);
 const sum = (u, prop) => u.st.reduce((v, s) => v + (STATUS[s.k][prop] || 0), 0);
-const front = (u) => u.slot < 3;
+const front = (u) => isFront(u.slot);
 const say = (B, t, data) => B.out.push({ t, ...data });
 
 /* ---------- Choix des cibles ---------- */
@@ -73,7 +70,7 @@ function damage(B, f, dmg, { from = null, crit = false, aff = 1, dot = false } =
   if (!dot) f.energy = Math.min(100, f.energy + (f.side === ALLY ? 6 : 3));
   say(B, 'hit', { u: f.uid, by: from?.uid, v: dmg, crit, aff, dot });
   if (f.hp <= 0) {
-    f.hp = 0; f.alive = false; f.st = []; f.shield = 0; f.energy = 0;
+    f.hp = 0; f.alive = false; f.act = null; f.st = []; f.shield = 0; f.energy = 0;
     if (B.focus === f.uid) B.focus = null;
     if (from) from.energy = Math.min(100, from.energy + 12);
     say(B, 'dead', { u: f.uid });
@@ -124,11 +121,14 @@ const ACT = {
 const canHeal = (B, u) => alive(B, u.side).some((a) => a.hp / a.max < 0.8);
 
 function begin(B, u, kind) {
-  B.cur = { u, kind, left: WINDUP[kind], hit: false };
+  const act = { u, kind, left: TEMPO[kind], hit: false };
+  if (kind === 'ult') B.cur = act; else u.act = act;
   const name = kind === 'ult' ? TYPE_KIT[u.sp.types[0]].ult : kind === 'active' ? ROLES[u.role].active.name : '';
   if (kind === 'ult') { u.energy = 0; } else { u.energy = Math.min(100, u.energy + (u.side === ALLY ? 22 : 16)); }
   if (kind === 'active') u.cd = ROLES[u.role].active.cd;
-  say(B, 'act', { u: u.uid, kind, name });
+  // Pour l'affichage : une créature de mêlée court jusqu'à sa cible.
+  const to = kind !== 'ult' && !ROLES[u.role].reach ? single(B, u)?.uid : null;
+  say(B, 'act', { u: u.uid, kind, name, to });
 }
 
 /** Début de tour : altérations, puis choix de l'action. */
@@ -174,28 +174,37 @@ function check(B) {
 export function step(B, dt) {
   if (B.over) return;
   B.t += dt;
-  if (B.cur) {
+  if (B.cur) {                                    // un ultime suspend tout le monde le temps de son effet
     const c = B.cur;
     c.left -= dt;
-    if (c.left <= 0 && !c.hit) { c.hit = true; c.left += RECOVER; if (c.u.alive) ACT[c.kind](B, c.u); check(B); }
+    if (c.left <= 0 && !c.hit) { c.hit = true; c.left += TEMPO.recover; if (c.u.alive) ACT.ult(B, c.u); }
     else if (c.left <= 0) B.cur = null;
-    if (B.t >= B.time) check(B);
-    return;
+    return check(B);
   }
   while (B.queue.length) {
     const uid = B.queue.shift(), u = B.units.find((x) => x.uid === uid);
-    if (u?.alive && u.energy >= 100) { begin(B, u, 'ult'); return; }
+    if (u?.alive && u.energy >= 100) { u.act = null; begin(B, u, 'ult'); return; }
   }
-  let ready = null;
+  // Tout le monde agit en même temps : chacun finit son geste ou remplit sa jauge.
+  const ready = [];
   for (const u of B.units) {
     if (!u.alive) continue;
-    u.gauge += u.spd * Math.max(0.3, 1 + sum(u, 'spd')) * dt * FILL;
-    if (u.gauge >= 100 && (!ready || u.gauge > ready.gauge)) ready = u;
+    if (u.act) {
+      const c = u.act;
+      c.left -= dt;
+      if (c.left <= 0 && !c.hit) { c.hit = true; c.left += TEMPO.recover; ACT[c.kind](B, u); check(B); if (B.over) return; }
+      else if (c.left <= 0) u.act = null;
+      continue;
+    }
+    u.gauge += u.spd * Math.max(0.3, 1 + sum(u, 'spd')) * dt * TEMPO.fill;
+    if (u.gauge >= 100) ready.push(u);
   }
-  if (ready) {
-    turn(B, ready);
+  for (const u of ready.sort((a, b) => b.gauge - a.gauge)) {
+    if (!u.alive) continue;
+    turn(B, u);
     // Raid : le colosse frappe de plus en plus fort, le score reste une question d'endurance.
-    if (B.endless && ready.side === FOE) ready.atk *= 1.1;
+    if (B.endless && u.side === FOE) u.atk *= RAID_RAGE;
+    if (B.cur) break;
   }
   check(B);
 }

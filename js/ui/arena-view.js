@@ -8,7 +8,7 @@ import { SETS } from '../data/runes-config.js';
 import * as I from '../systems/idle.js';
 import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, icon, img, openDialog, refreshNeeds } from './dom.js';
+import { $, action, esc, icon, openDialog, refreshNeeds } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null;
@@ -61,11 +61,10 @@ export function lootHtml(l) {
   const ess = Object.entries(l.essence || {}).map(([t, n]) => `<li><span class="sw" style="background:${TYPES[t].color}"></span><b>+${n}</b><small>${TYPES[t].label}</small></li>`).join('');
   const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.grade - a.grade);
   return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${ess}</ul>
-    ${(l.mons || []).map((m) => `<p class="row" data-rar="${m.sp.rarity}"><span class="mini">${img(m.sp, m.shiny)}</span><span><b class="rar">${esc(m.sp.name)}</b> ${m.shiny ? '<span class="shiny-mark">✦ chromatique</span>' : ''}<br><small>${m.isNew ? 'Rejoint ta collection' : m.echo ? '+1 écho' : `+${m.frags} fragments`}</small></span></p>`).join('')}
     ${runes.length ? `<div class="gems">${runes.slice(0, 12).map((r) => `<button class="gem-btn" data-rar="${r.rarity}" data-act="rune" data-id="${esc(r.uid)}" ${S.runes[r.uid] ? '' : 'disabled'} aria-label="Rune ${SETS[r.set].label}, ${RARITY[r.rarity].label}"><span class="gem">${r.slot}</span><small>${SETS[r.set].label}</small></button>`).join('')}${runes.length > 12 ? `<small>et ${runes.length - 12} autres</small>` : ''}</div>` : ''}`;
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }
-function drawLog() { if (root) $('#log').innerHTML = log.join('') || '<li><small>Tes victoires et captures s\'inscrivent ici.</small></li>'; }
+function drawLog() { if (root) $('#log').innerHTML = log.join('') || '<li><small>Tes victoires s\'inscrivent ici.</small></li>'; }
 
 function showChest(l, title) {
   if (!l) return toast('Le coffre est presque vide : reviens dans une minute.');
@@ -78,7 +77,6 @@ on('upgrades', drawUps);
 on('battleEnd', (r) => {
   const where = r.key === 'campaign' ? `Palier ${r.floor}` : r.key === 'raid' ? 'Raid' : r.key === 'tour' ? `Tour ${r.floor}` : `Donjon, étage ${r.floor}`;
   addLog(`${where} : ${r.key === 'raid' ? `${F.fmt(r.score)} dégâts` : r.win ? 'victoire' : 'défaite'}`, r.win ? 'legendaire' : '');
-  for (const m of r.loot.mons) addLog(`${esc(m.sp.name)} capturé${m.shiny ? ' (chromatique)' : ''}`, m.sp.rarity);
 });
 setInterval(() => { if (root && !document.hidden) drawChest(); }, 1000);
 setInterval(() => { if (root && S.settings.buy === 0 && !document.hidden) drawUps(); }, 1500);

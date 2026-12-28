@@ -137,7 +137,7 @@ await test('bataille : l\'issue suit la puissance', () => {
 });
 await test('bataille : ultime manuel seulement à 100 d\'énergie, cible prioritaire respectée', () => {
   let b;
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 5; n++) {
     b = B.createBattle({ allies: P.teamStats().members, foes: K.encounter('campaign', 12).units, rng: seeded(3) });
     b.auto = false; const u = b.units.filter((x) => x.side === 0)[n];
     assert(!B.castUlt(b, u.uid)); u.energy = 100; assert(B.castUlt(b, u.uid)); assert(!B.castUlt(b, u.uid));
@@ -178,8 +178,8 @@ await test('veille accélérée : première gratuite, puis payante, limitée par
   S.idle.day = ''; S.res.crystals = 1000; assert(I.useQuick()); assert.equal(S.idle.quick, 1); const c = S.res.crystals;
   assert(I.useQuick()); assert(S.res.crystals < c); for (let i = 0; i < 3; i++) I.useQuick(); assert.equal(I.useQuick(), null);
 });
-await test('résonance : le 6e niveau tire la collection, dans la limite des étoiles', () => {
-  assert.equal(F.resonance([30, 28, 25, 24, 22, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, stars: 1 }, 21), 10); assert.equal(F.effectiveLevel({ lvl: 40, stars: 4 }, 21), 40);
+await test('résonance : le 5e niveau tire la collection, dans la limite des étoiles', () => {
+  assert.equal(F.resonance([30, 28, 25, 24, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, stars: 1 }, 21), 10); assert.equal(F.effectiveLevel({ lvl: 40, stars: 4 }, 21), 40);
 });
 await test('ancienne partie : créatures et runes conservées, clics remboursés', () => {
   const old = JSON.parse(JSON.stringify(S)); old.v = 1; old.res.gold = 0; delete old.idle; old.lastSeen = Date.now() - 7200e3;
@@ -236,5 +236,33 @@ await test('hors connexion : tous les fichiers du jeu sont dans sw.js', () => {
   const walk = (d) => readdirSync(new URL('../' + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
   for (const f of [...walk('js'), ...walk('css')]) if (/\.(js|css)$/.test(f)) assert(sw.includes(`"${f}"`), `${f} manque : lance npm run build`);
 });
-assert(State.SAVE_VERSION === 2);
+await test('équipe : 5 places, 2 devant et 3 derrière, équipe automatique complète et bien rangée', () => {
+  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam();
+  assert.equal(S.team.length, 5); assert.equal(S.team.filter(Boolean).length, 5); assert.equal(P.toggleTeam(P.ownedList().find((m) => !S.team.includes(m.id)).id), 'full');
+  const [a, b] = S.team; P.swapSlots(0, 1); assert.deepEqual(S.team.slice(0, 2), [b, a]);
+  for (let f = 1; f <= 60; f++) for (const k of ['campaign', 'tour', 'runes', 'raid']) { const u = K.encounter(k, f).units; assert(u.length <= 5 && new Set(u.map((x) => x.slot)).size === u.length && u.every((x) => x.slot < 5)); }
+});
+await test('bataille : tous agissent en même temps, l\'avant protège l\'arrière de la mêlée', () => {
+  let together = 0;
+  for (let i = 0; i < 20; i++) {
+    const b = B.createBattle({ allies: P.teamStats().members, foes: K.encounter('campaign', 14).units, rng: seeded(i) });
+    while (!b.over) {
+      B.step(b, 0.05); together = Math.max(together, b.units.filter((u) => u.act).length);
+      for (const e of b.out) if (e.t === 'act' && e.to) { const u = b.units.find((x) => x.uid === e.u), f = b.units.find((x) => x.uid === e.to); assert(F.isFront(f.slot) || !b.units.some((x) => x.side === f.side && x.alive && F.isFront(x.slot))|| f.st.some((s) => s.k === 'provoque') || b.out.some((x) => x.t === 'dead'), `${u.sp.name}`); }
+      b.out = [];
+    }
+  }
+  assert(together >= 3, `${together}`);
+});
+await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucune créature perdue', () => {
+  const old = JSON.parse(JSON.stringify(S)); old.v = 2; const ids = Object.keys(old.mons).map(Number).slice(0, 6);
+  ids.forEach((id) => { old.mons[id].stars = 3; old.mons[id].lvl = 20; }); old.mons[ids[1]].lvl = 5; old.team = ids; old.presets[0].team = [null, null, null, ...ids.slice(3)];
+  const h = hydrate(old); assert.deepEqual(h.team, [ids[0], ids[2], ids[3], ids[4], ids[5]]); assert.deepEqual(h.presets[0].team, [null, null, ...ids.slice(3)]);
+  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 3);
+  old.team = [null, null, null, ids[0], ids[1], ids[2]]; old.mons[ids[1]].lvl = 20; assert.equal(hydrate(old).team.filter(Boolean).length, 3);
+});
+await test('aucune capture : seules les Sphères donnent des créatures', () => {
+  const before = Object.keys(S.mons).length; strong(); for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
+});
+assert(State.SAVE_VERSION === 3);
 console.log(`${n} tests réussis`);

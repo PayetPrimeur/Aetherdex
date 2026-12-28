@@ -1,6 +1,6 @@
 # AetherDex
 
-Web app solo : équipe de six, combats tactiques, coffre qui se remplit en ton absence, gacha, runes et donjons. 493 créatures originales. Site statique, sans dépendance, installable et jouable hors connexion.
+Web app : équipe de cinq à placer avant chaque combat, coffre qui se remplit en ton absence, gacha, runes et donjons. 493 créatures originales. Site statique, sans dépendance, installable et jouable hors connexion.
 
 ## Mettre en ligne sur GitHub Pages
 

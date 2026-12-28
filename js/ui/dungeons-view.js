@@ -10,6 +10,7 @@ import { teamStats } from '../systems/progression.js';
 import { action, img, openDialog, rewardTxt } from './dom.js';
 import { lootHtml } from './arena-view.js';
 import { sceneUrl } from './sprites.js';
+import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
@@ -57,7 +58,7 @@ action('floor', ({ k, value }) => { o.floor[k] = Number(value); render(root); })
 action('dtype', ({ value }) => { o.type = value; render(root); });
 action('enter', ({ k, f }) => {
   const floor = Number(f);
-  if (!K.startBattle(k, floor, typeOf(k))) return toast(K.blocker(k, floor) || 'Un combat est déjà en cours.');
+  if (!prepare(k, floor, typeOf(k))) return toast(K.blocker(k, floor) || 'Un combat est déjà en cours.');
   if (k in o.floor) o.floor[k] = 0;                          // après une victoire, on vise l'étage suivant
 });
 action('sweep', ({ k, f }) => {

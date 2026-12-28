@@ -71,6 +71,15 @@ export function battleStats(st, crit = 0.08, cdmg = 0.5) {
 export const powerOf = (b) =>
   Math.sqrt(b.atk * (1 + b.crit * b.cdmg) * (0.5 + b.spd / 120) * (b.hp / 7 + b.def * 1.2)) * 3;
 
+/* ---------- Équipe et rythme du combat ---------- */
+export const TEAM_SIZE = 5;
+export const FRONT = 2;                                        // emplacements 0-1 devant, 2-4 derrière
+export const isFront = (slot) => slot < FRONT;
+export const emptyTeam = () => Array(TEAM_SIZE).fill(null);
+/** Secondes : élan avant l'impact, retour après. fill : remplissage de la jauge d'action par point de vitesse. */
+export const TEMPO = { basic: 0.3, active: 0.4, ult: 0.75, recover: 0.3, fill: 0.48 };
+export const RAID_RAGE = 1.1;                                  // attaque du colosse à chacune de ses actions
+
 /* ---------- Affinités et synergies ---------- */
 export const ADVANTAGE = 1.35;
 export const DISADVANTAGE = 0.75;
@@ -90,7 +99,7 @@ export function affinity(attTypes, defTypes) {
   return best || 1;
 }
 
-export const TYPE_TIERS = [[6, 0.55], [4, 0.28], [2, 0.10]];
+export const TYPE_TIERS = [[5, 0.55], [3, 0.22], [2, 0.10]];
 
 /** membersTypes : tableau de tableaux de types (un par créature active). */
 export function synergies(membersTypes) {
@@ -111,9 +120,9 @@ export function synergies(membersTypes) {
     }
     out.list.push({ label: c.label, effect: effects.join(', '), type: c.types[0] });
   }
-  if (membersTypes.length === 6 && Object.keys(count).length >= 8) {
+  if (membersTypes.length === TEAM_SIZE && Object.keys(count).length >= 7) {
     out.dps += 0.2;
-    out.list.push({ label: 'Prisme', effect: '+20 % attaque (8 types différents)', type: 'fee' });
+    out.list.push({ label: 'Prisme', effect: '+20 % attaque (7 types différents)', type: 'fee' });
   }
   return out;
 }
@@ -123,8 +132,8 @@ export const passiveAura = (awk) => (awk >= 5 ? 0.16 : awk >= 1 ? 0.08 : 0);
 export const skillPower = (awk) => (awk >= 3 ? 1.5 : 1) * (1 + 0.05 * awk);
 
 /* ---------- Résonance ---------- */
-/** Les six plus hauts niveaux tirent les autres : une créature neuve est jouable tout de suite. */
-export const resonance = (levels) => (levels.length < 6 ? 1 : [...levels].sort((a, b) => b - a)[5]);
+/** Les cinq plus hauts niveaux tirent les autres : une créature neuve est jouable tout de suite. */
+export const resonance = (levels) => (levels.length < TEAM_SIZE ? 1 : [...levels].sort((a, b) => b - a)[TEAM_SIZE - 1]);
 export const effectiveLevel = (mon, res) => Math.max(mon.lvl, Math.min(res, levelCap(mon.stars)));
 
 /* ---------- Campagne ---------- */

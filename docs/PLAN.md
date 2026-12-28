@@ -2,7 +2,7 @@
 
 Une étape à la fois, validée par Romain avant de passer à la suivante.
 
-1. **Base du jeu** (en cours) : monde, campement, carte, ressources. Reste : combat au tour par tour avec choix de la compétence et de la cible, personnages et quêtes sur la carte.
+1. **Base du jeu** (en cours) : monde, campement, carte, ressources, combat automatique 5 contre 5 avec préparation. Reste : arrivée dans le monde (récit et choix de la classe), personnages et quêtes sur la carte, boss mondial, multijoueur en différé.
 2. **Classes** : pouvoirs uniques, puis leur design.
 3. **Objets et équilibrage** : un premier système (Veines, 60 objets) attend sur la branche `version-0.4`.
 

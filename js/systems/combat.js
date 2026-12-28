@@ -9,11 +9,9 @@ import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
 import { all, regionList } from '../data/catalog-provider.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
-import { teamStats, playerXp, grant, track, tryCapture } from './progression.js';
+import { teamStats, playerXp, grant, track } from './progression.js';
 import { createRune, bagFull } from './runes.js';
 import * as B from './battle.js';
-
-const WILD_SHINY = 0.008;            // par combat, un des ennemis est chromatique
 
 /** Combat en cours (jamais sauvegardé). */
 export const C = { battle: null, ctx: null, wait: 0 };
@@ -46,13 +44,14 @@ export function encounter(key, floor, type = null) {
     return pick(placed.length ? placed : ok.length ? ok : all(), rng);
   };
   let units;
-  if (key === 'raid') units = [foe(choose([4, 3], 'front'), 1, mult, true)];
+  const row = (s) => (F.isFront(s) ? 'front' : 'back');
+  if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];
   else if (boss) {
-    const adds = d || floor >= 20 ? [0, 2, 3, 5] : floor >= 10 ? [3, 5] : [4];
-    units = [foe(choose([2, 3], 'front'), 1, mult, true), ...adds.map((s) => foe(choose([0, 1], s < 3 ? 'front' : 'back'), s, mult * 0.75))];
+    const adds = d || floor >= 20 ? [1, 2, 3, 4] : floor >= 10 ? [2, 4] : [3];
+    units = [foe(choose([2, 3], 'front'), 0, mult, true), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75))];
   } else {
-    const n = d ? 6 : Math.min(6, floor === 1 ? 2 : 2 + Math.ceil(floor / 3));
-    units = [1, 4, 0, 5, 2, 3].slice(0, n).map((s) => foe(choose(floor > 30 ? [1, 2] : [0, 1], s < 3 ? 'front' : 'back'), s, mult));
+    const n = d ? F.TEAM_SIZE : Math.min(F.TEAM_SIZE, floor === 1 ? 2 : 2 + Math.ceil(floor / 3));
+    units = [0, 3, 1, 4, 2].slice(0, n).map((s) => foe(choose(floor > 30 ? [1, 2] : [0, 1], row(s)), s, mult));
   }
   const out = { units, boss, region, power: Math.round(units.reduce((s, u) => s + u.power, 0)) };
   if (cache.size > 300) cache.clear();
@@ -94,8 +93,6 @@ export function startBattle(key = 'campaign', floor = S.campaign.best, type = nu
   if (blocker(key, floor)) return false;
   const d = D.DUNGEONS[key], enc = encounter(key, floor, type);
   const foes = enc.units.map((u) => ({ ...u }));
-  const wild = foes.filter((u) => !u.boss);
-  if (wild.length && chance(WILD_SHINY * eventMult('shiny'))) pick(wild).shiny = true;
   if (key === 'raid') { S.raid.tries++; changed('dungeons'); }
   C.ctx = { key, floor, type, region: enc.region, boss: enc.boss, power: enc.power };
   C.battle = B.createBattle({ allies: teamStats().members, foes, time: d?.time || 90, endless: !!d?.endless });
@@ -126,14 +123,10 @@ export function leaveBattle() { C.battle = null; C.ctx = null; }
 function finish() {
   const b = C.battle, x = C.ctx;
   const win = b.over === 'win' || x.key === 'raid';
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [] };
   if (win) {
     track('battle');
     if (x.boss && x.key !== 'raid') track('boss');
-    for (const u of b.units.filter((v) => v.side === B.FOE && !v.boss)) {
-      const got = tryCapture(u.sp, u.shiny);
-      if (got) loot.mons.push({ sp: u.sp, ...got });
-    }
     if (x.key === 'campaign') winCampaign(x.floor, loot); else rewards(x.key, x.floor, x.type, loot, b.score);
   }
   const mvp = b.units.filter((u) => u.side === B.ALLY).sort((p, q) => q.dealt + q.healed - p.dealt - p.healed);
@@ -206,7 +199,7 @@ function rewards(key, floor, type, loot, score = 0) {
 /** Balayage : rejoue instantanément un étage déjà gagné. S'arrête selon les mêmes conditions qu'une série. */
 export function sweep(key, floor, runs, { type = null, stopRare = false } = {}) {
   if (!isCleared(key, floor)) return null;
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [] };
   let done = 0, reason = 'Série terminée';
   while (done < runs) {
     const why = blocker(key, floor);

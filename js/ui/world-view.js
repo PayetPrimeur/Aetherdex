@@ -13,6 +13,7 @@ import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
+import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
 let cv, g, dark, dg, VW = 0, VH = 0, zoom = 1, dpr = 1;
@@ -31,7 +32,7 @@ function things() {
   list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.boss ? `Gardien du palier ${s}` : `Palier ${s}`,
     verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `Puissance ${fmt(enc.power)}, la tienne ${fmt(teamStats().power)}`,
-    run: () => { if (!K.startBattle()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
+    run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
   // Les compagnons qui ne suivent pas le Veilleur se reposent au campement.
   teamStats().members.slice(3).forEach((m, i) => list.push({ id: 'm' + m.id, x: W.CAMP.x + [-105, -40, 78][i], y: W.CAMP.y + [98, 142, 104][i], reach: 62, mon: m, name: m.sp.name, verb: 'Parler', run: () => action.run('mon', { id: m.id }) }));

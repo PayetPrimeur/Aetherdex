@@ -1,6 +1,6 @@
 # AetherDex : document de conception condensé
 
-Web app 100 % solo : RPG d'équipe, récolte passive et gacha. Univers, noms, créatures et décors originaux.
+Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au début), récolte passive et gacha. Univers, noms, créatures et décors originaux.
 
 ## Concept : la Dernière Lanterne
 
@@ -32,8 +32,11 @@ Le meilleur des deux genres : le confort de la récolte passive et du balayage, 
 
 ## Combat (`js/systems/battle.js`)
 
-- 6 contre 6, 3 devant et 3 derrière. La ligne avant protège l'arrière des attaques de mêlée.
-- La **vitesse** remplit une jauge de tour : une créature rapide joue plus souvent.
+- Le héros ne combat pas : il compose une équipe de 5 créatures, obtenues uniquement avec les Sphères. Aucune capture.
+- 5 contre 5, 2 devant et 3 derrière. La ligne avant protège l'arrière des attaques de mêlée.
+- **Préparation** avant chaque combat : l'équipe adverse est visible, on place ses créatures en conséquence.
+- Le combat se joue seul et toutes les créatures agissent en même temps. Un ultime suspend l'action le temps de son effet.
+- La **vitesse** remplit une jauge d'action : une créature rapide agit plus souvent.
 - L'**énergie** monte en attaquant et en encaissant. À 100, l'ultime part seul ou quand tu touches le portrait.
 - Toucher un ennemi en fait la cible prioritaire.
 - Limite 90 s ; au-delà de 45 s la fatigue augmente les dégâts. Une défaite ne coûte rien.
@@ -83,7 +86,7 @@ Affinité    = ×1,35 / ×1 / ×0,75
 Puissance   = 3 × √(attaque utile × résistance)
 Ennemis     = 0,9 × 1,068^(palier-1) ; boss : PV ×4, attaque ×1,25
 Coffre      = 450 or/h × 1,065^(palier-1), plus poussière, cristaux, essences, runes
-Résonance   = le 6e plus haut niveau s'applique à toute la collection, limité par les étoiles
+Résonance   = le 5e plus haut niveau s'applique à toute la collection, limité par les étoiles
 ```
 
 La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monter, ce qui les rend précieuses.
@@ -106,9 +109,9 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 
 ## Équipe
 
-- 2 / 4 / 6 du même type : +10 / +28 / +55 % d'attaque pour ce type.
+- 2 / 3 / 5 du même type : +10 / +22 / +55 % d'attaque pour ce type.
 - 9 combos de deux types (Orage, Forge, Banquise…).
-- Prisme : +20 % avec 8 types différents ou plus.
+- Prisme : +20 % avec 7 types différents ou plus.
 - « Meilleure équipe » cherche la puissance, les synergies, un gardien et un soutien, puis place chacun sur sa ligne.
 
 ## Modes
@@ -124,4 +127,4 @@ Un étage de donjon gagné se **balaie** : ×1, ×10, ×25 ou ×50, avec arrêt 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 23 après la première session, 58 en fin de premier jour, 116 au 6e jour, 138 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 30 après la première session, 59 en fin de premier jour, 111 au 6e jour, 136 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
