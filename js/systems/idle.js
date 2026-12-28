@@ -9,15 +9,17 @@ import { dayKey, eventMult } from '../data/events-config.js';
 import { byId } from '../data/catalog-provider.js';
 import { teamStats, grant, playerXp, track, pay } from './progression.js';
 import { createRune } from './runes.js';
+import { createGear } from './gear.js';
+import { armorRarity } from '../data/gear-config.js';
 
 const lastWon = () => Math.max(1, S.campaign.best - 1);
 
 /** Rendement horaire réel, bonus compris. */
 export function rates() {
-  const t = teamStats(), r = F.idleRates(lastWon()), b = F.chestBonus(S.upgrades.beacon, t.idle);
+  const t = teamStats(), r = F.idleRates(lastWon()), b = F.chestBonus(S.upgrades.beacon);
   return {
     gold: r.gold * b * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'),
-    dust: r.dust * b, crystals: r.crystals * b, essence: r.essence * b * eventMult('essence'), runes: r.runes * b,
+    dust: r.dust * b, crystals: r.crystals * b, essence: r.essence * b * eventMult('essence'), runes: r.runes * b, gear: r.gear * b, eclats: r.eclats * b,
   };
 }
 export function chest(now = Date.now()) {
@@ -29,19 +31,16 @@ export function chest(now = Date.now()) {
 /** Une quantité fractionnaire devient entière par tirage : 2,3 donne 2 ou 3, juste en moyenne. */
 const whole = (x) => Math.floor(x) + (chance(x % 1) ? 1 : 0);
 function harvest(hours) {
-  const r = rates(), loot = { gold: r.gold * hours, dust: whole(r.dust * hours), crystals: whole(r.crystals * hours), essence: {}, runes: [] };
+  const r = rates(), loot = { gold: r.gold * hours, dust: whole(r.dust * hours), crystals: whole(r.crystals * hours), eclats: whole(r.eclats * hours), essence: {}, runes: [], gear: [] };
   // Les essences suivent les types de l'équipe : le coffre nourrit ce que l'on joue.
   const types = [...new Set(S.team.flatMap((id) => byId(id)?.types || []))];
   const pool = types.length ? types : TYPE_KEYS;
   let left = whole(r.essence * hours);
   const share = Math.ceil(left / pool.length);
   for (const t of pool) { const n = Math.min(share, left); if (n > 0) loot.essence[t] = n; left -= n; }
-  const grade = Math.min(5, 1 + Math.floor(lastWon() / 25));
-  for (let i = whole(r.runes * hours); i > 0; i--) {
-    const rune = createRune({ grades: [1, grade], rarity: { commun: 40, rare: 40, epique: 16, legendaire: 4 } });
-    if (rune) loot.runes.push(rune);
-  }
-  grant({ gold: loot.gold, dust: loot.dust, crystals: loot.crystals, essence: loot.essence });
+  for (let i = whole(r.runes * hours); i > 0; i--) { const rune = createRune({ rarity: { commun: 40, rare: 40, epique: 16, legendaire: 4 } }); if (rune) loot.runes.push(rune); }
+  for (let i = whole(r.gear * hours); i > 0; i--) { const it = createGear({ rarity: armorRarity(1 + Math.min(6, lastWon() / 20)) }); if (it) loot.gear.push(it); }
+  grant({ gold: loot.gold, dust: loot.dust, crystals: loot.crystals, eclats: loot.eclats, essence: loot.essence });
   playerXp(hours * (4 + lastWon() * 0.15) * eventMult('xp'));
   return loot;
 }

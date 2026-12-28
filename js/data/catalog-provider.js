@@ -5,6 +5,7 @@
 //   2. renseigner ADAPTER_PATH ci-dessous, ou appeler registerCatalogAdapter(fn) avant loadCatalog()
 // En cas d'erreur, le jeu démarre quand même sur le catalogue local.
 import { buildFallbackCatalog } from './fallback-catalog.js';
+import { ROSTER } from './roster.js';
 import { TYPES, RARITIES, STATS } from './types.js';
 
 /** Chemin relatif à ce fichier, ex. './mon-bridge.js'. null = catalogue local. */
@@ -12,7 +13,8 @@ export const ADAPTER_PATH = null;
 export const EXPECTED_SIZE = 493;
 
 let adapter = null;
-let creatures = [];
+let creatures = [];                // celles en jeu : invocations, ennemis, collection
+let everyone = [];                 // tout le catalogue, y compris les créatures gardées pour plus tard
 let index = new Map();
 let regions = [];
 let source = 'local';
@@ -42,10 +44,11 @@ export async function loadCatalog(onProgress = () => {}) {
     source = 'local';
     clean = normalize(buildFallbackCatalog());
   }
-  creatures = clean.creatures;
+  everyone = clean.creatures;
+  creatures = source === 'local' ? everyone.filter((c) => ROSTER.has(c.id)) : everyone;
   regions = clean.regions;
-  index = new Map(creatures.map((c) => [c.id, c]));
-  if (creatures.length !== EXPECTED_SIZE) console.warn(`[catalogue] ${creatures.length} créatures au lieu de ${EXPECTED_SIZE}`);
+  index = new Map(everyone.map((c) => [c.id, c]));
+  if (everyone.length !== EXPECTED_SIZE) console.warn(`[catalogue] ${everyone.length} créatures au lieu de ${EXPECTED_SIZE}`);
   onProgress(1, 'Catalogue prêt');
   return creatures;
 }
@@ -73,7 +76,7 @@ function normalize(raw) {
       region: Math.min(4, Math.max(1, Number(c.region) || 1)),
       stage: Math.min(2, Math.max(0, Number(c.stage) || 0)),
       look: Number(c.look) || id * 7919,
-      line: Number(c.line) || id,
+      line: Number.isFinite(c.line) ? c.line : id,
       sprite: typeof c.sprite === 'string' ? c.sprite : null,             // URL optionnelle
       spriteShiny: typeof c.spriteShiny === 'string' ? c.spriteShiny : null,
     });
@@ -91,6 +94,8 @@ function guessRarity(base) {
 }
 
 export const all = () => creatures;
+/** Catalogue complet : portraits des personnages, anciennes parties. Jamais pour un tirage ni une rencontre. */
+export const complete = () => everyone;
 export const byId = (id) => index.get(Number(id)) || null;
 export const catalogSource = () => source;
 export const regionList = () => regions;

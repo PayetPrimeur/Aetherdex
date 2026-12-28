@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>AetherDex</title>
-<meta name="claude:search" content="Jeu de rôle idle et gacha solo : on place six créatures originales en formation, on livre des combats tactiques au tour par tour rapide, un coffre se remplit en l'absence du joueur, puis on équipe des runes et on balaie des donjons. Interface sombre bleu pétrole, paysages illustrés, 493 créatures dessinées par le code.">
+<meta name="claude:search" content="Jeu de rôle dans un monde à explorer : on marche entre un campement et des contrées que la brume libère, on ramasse des ressources, on place cinq créatures originales en formation, on livre des combats automatiques où l'on déclenche les ultimes, un coffre se remplit en l'absence du joueur, puis on équipe des runes et on balaie des donjons. Interface sombre bleu pétrole, paysages illustrés, 493 créatures dessinées par le code.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2229">
-<meta name="description" content="Jeu de rôle solo : forme une équipe de six Aethermons, combats, et récolte même en ton absence.">
+<meta name="description" content="Jeu de rôle : forme une équipe de cinq Aethermons, combats, et récolte même en ton absence.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,26 +18,30 @@
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/battle.css">
+<link rel="stylesheet" href="css/world.css">
+<link rel="stylesheet" href="css/intro.css">
+<link rel="stylesheet" href="css/type.css">
 <link rel="stylesheet" href="css/animations.css">
+<link rel="stylesheet" href="css/game.css">
 </head>
 <body>
-<div id="boot"><h1>AetherDex</h1><div class="bar"><i id="boot-bar" style="transform:scaleX(.05)"></i></div><p class="small" id="boot-text">Ouverture du terminal</p></div>
+<div id="boot"><h1>AetherDex</h1><div class="bar"><i id="boot-bar" style="transform:scaleX(.05)"></i></div><p class="small" id="boot-text">La Lanterne s'allume</p></div>
 
-<header class="topbar">
-  <span class="brand">AetherDex</span>
+<canvas id="world" aria-label="Le monde : glisse le doigt ou utilise les flèches pour te déplacer"></canvas>
+<div class="hud">
   <div class="res" id="res" aria-label="Ressources"></div>
-  <button class="icon-btn" data-act="settings" aria-label="Réglages">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
-  </button>
-</header>
-
-<div class="shell">
-  <nav class="nav" id="nav" aria-label="Navigation"></nav>
-  <main class="view" id="view"></main>
-  <aside class="side" id="side" aria-label="Équipe active"></aside>
+  <button class="round" id="map-btn" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
+  <button class="round" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
 </div>
+<div id="compass"><i></i><span></span></div>
+<div id="hunt" role="status" hidden></div>
+<nav id="quick-nav" aria-label="Accès rapide" hidden></nav>
+<div id="banner" aria-live="polite"></div>
+<div id="prompt" hidden></div>
+<section id="panel" aria-label="Lieu"><div class="panel-top"><button class="icon-btn" data-act="leavePanel" aria-label="Revenir au monde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button><b id="panel-name"></b><span id="panel-res"></span></div><main class="view" id="view"></main></section>
 
 <dialog id="dialog"></dialog>
+<dialog id="intro" aria-label="Arrivée dans le monde"></dialog>
 <dialog id="battle" aria-label="Combat"></dialog>
 <dialog id="summon" aria-label="Résultat de l'invocation"></dialog>
 <div id="toasts" popover="manual" role="status" aria-live="polite"></div>

@@ -1,8 +1,16 @@
 # Plan d'itération
 
-La 0.2 apporte les combats d'équipe, le coffre de veille, la résonance, le balayage, la web app installable et la base iOS. Suite conseillée :
+Une étape à la fois, validée par Romain avant de passer à la suivante.
 
-## 0.3 : direction artistique
+1. **Base du jeu** (en cours) : monde, campement, carte, ressources, combat automatique 5 contre 5 avec préparation, arrivée dans le monde, classes du héros, chapitre 1 (personnages, quêtes, gardien en solo). zone 1 complète (expédition, détours, lanterne), mini-boss. Reste : zones 2 à 6, systèmes de `SYSTEMES.md`, multijoueur en différé (gardien commun, classements), puis rythme de progression du chapitre 1.
+2. **Classes** : pouvoirs uniques, puis leur design.
+3. **Objets et équilibrage** : équipement, forge et runes à effets en place. Reste l'équilibrage après de vraies parties.
+
+## Idées notées pour plus tard
+
+## 0.3 : direction artistique (en cours)
+- Fait : fantasy sombre aux traits doux, humanoïdes, 10 classes originales, nouveaux monstres et décors.
+- Reste :
 - Animations d'attaque propres à chaque silhouette, pose d'ultime, décors par région.
 - Tout passe par `js/ui/sprites.js` et `js/ui/battle-view.js` : le moteur ne change pas.
 
@@ -20,7 +28,6 @@ La 0.2 apporte les combats d'équipe, le coffre de veille, la résonance, le bal
 ## 0.6 : profondeur des donjons
 - Boss avec mécanique : bouclier à briser par altération, phase de résistance, enrage. Ajouter `traits: []` dans `dungeons.js`, lus par `strike()` dans `battle.js`.
 - Boutique de raid avec sa propre monnaie.
-- Verrouillage automatique des runes selon un filtre.
 
 ## 0.7 : catalogue externe
 - Suivre `ADAPTATEUR.md`.

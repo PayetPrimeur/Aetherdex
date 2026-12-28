@@ -4,11 +4,11 @@
 export const RARITIES = ['commun', 'rare', 'epique', 'legendaire', 'mythique'];
 
 export const RARITY = {
-  commun:     { label: 'Commun',     rank: 0, color: '#b9c4c9', stars: 1, frags: 4,   cost: 1 },
-  rare:       { label: 'Rare',       rank: 1, color: '#4fa6ff', stars: 2, frags: 10,  cost: 1.6 },
-  epique:     { label: 'Épique',     rank: 2, color: '#b684ff', stars: 3, frags: 30,  cost: 2.6 },
-  legendaire: { label: 'Légendaire', rank: 3, color: '#f6c04a', stars: 4, frags: 100, cost: 4.5 },
-  mythique:   { label: 'Mythique',   rank: 4, color: '#ff7ab8', stars: 5, frags: 300, cost: 8 },
+  commun:     { label: 'Commun',     rank: 0, color: '#b9c4c9', power: 1, frags: 4,   cost: 1 },
+  rare:       { label: 'Rare',       rank: 1, color: '#4fa6ff', power: 1.3, frags: 10,  cost: 1.6 },
+  epique:     { label: 'Épique',     rank: 2, color: '#b684ff', power: 1.75, frags: 30,  cost: 2.6 },
+  legendaire: { label: 'Légendaire', rank: 3, color: '#f6c04a', power: 2.4, frags: 100, cost: 4.5 },
+  mythique:   { label: 'Mythique',   rank: 4, color: '#ff7ab8', power: 3.1, frags: 300, cost: 8 },
 };
 
 export const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];

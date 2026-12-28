@@ -3,7 +3,9 @@ import { S, markDirty, exportSave, importSave, resetSave } from '../core/state.j
 import { catalogSource, all } from '../data/catalog-provider.js';
 import * as Cloud from '../firebase/cloud-save.js';
 import { on } from '../core/events.js';
-import { $, action, ask, openDialog, refreshDialog, esc } from './dom.js';
+import { $, action, ask, closeDialog, openDialog, refreshDialog, esc } from './dom.js';
+import { HEROES } from '../data/hero-config.js';
+import { openIntro } from './intro-view.js';
 import * as Pf from '../platform/platform.js';
 import { toast } from './toasts.js';
 
@@ -28,6 +30,7 @@ function installBlock() {
 }
 action('install', async () => { if (await Pf.install()) toast('AetherDex est installé.'); refreshDialog(); });
 const sheet = () => `<h1>Réglages</h1>
+  <div class="row between"><div><b>${esc(S.hero.name)}</b><br><small>${HEROES[S.hero.cls]?.job || ''}</small></div><button class="btn" data-act="heroEdit">Changer de nom</button></div>
   <div>${opt('sound', 'Sons')}${opt('shake', 'Secousses d\'écran')}${opt('floats', 'Nombres de dégâts')}</div>
   ${installBlock()}
   <section class="stack" style="gap:10px"><h2>Sauvegarde en ligne</h2>${cloudBlock()}</section>
@@ -37,11 +40,12 @@ const sheet = () => `<h1>Réglages</h1>
     <div class="row wrap"><button class="btn grow" data-act="importText">Importer le texte</button><button class="btn grow" data-act="importPick">Choisir un fichier</button><input type="file" id="import-file" accept=".json,application/json" data-change="importFile" hidden></div>
     <p class="small">Importer remplace la partie de cet appareil.</p></section>
   <button class="btn danger" data-act="reset">Effacer la partie</button>
-  <p class="small">AetherDex 0.2. Catalogue ${catalogSource()}, ${all().length} créatures.</p>`;
+  <p class="small">AetherDex, prototype. Catalogue ${catalogSource()}, ${all().length} créatures.</p>`;
 
 export function openSettings() { open = true; openDialog(sheet); }
 
 action('settings', openSettings);
+action('heroEdit', () => { closeDialog(); openIntro({ first: false }); });
 action('setting', ({ k, value }) => { S.settings[k] = value; markDirty(); });
 action('exportCopy', async () => {
   const text = exportSave();

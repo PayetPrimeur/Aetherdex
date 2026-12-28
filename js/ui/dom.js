@@ -1,9 +1,9 @@
 // Petits outils d'interface partagés par toutes les vues.
-import { TYPES, RARITY } from '../data/types.js';
+import { TYPES } from '../data/types.js';
 import { S } from '../core/state.js';
 import { byId } from '../data/catalog-provider.js';
 import { spriteUrl } from './sprites.js';
-import { fmt } from '../core/formulas.js';
+import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
 import { levelOf } from '../systems/progression.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -14,6 +14,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
 /* ---------- Actions déléguées : <button data-act="nom" data-x="…"> ---------- */
 const actions = {};
 export const action = (name, fn) => { actions[name] = fn; };
+action.run = (name, data = {}) => actions[name]?.(data);
 export function bindActions(root = document) {
   root.addEventListener('click', (e) => {
     const el = e.target.closest?.('[data-act]');
@@ -37,28 +38,46 @@ export const icon = {
   spheres: I('<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.500" ry="4" transform="rotate(-28 12 12)"/>'),
   collection: I('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'),
   runes: I('<path d="M12 2 20.500 7V17L12 22 3.500 17V7Z"/><path d="M9 16V8l6 4-6 0"/>'),
+  equipement: I('<path d="M4 9h13a4 4 0 0 1-4 4h-1v4h3v3H6v-3h3v-4a5 5 0 0 1-5-4ZM15 3l5 4"/>'),
   donjons: I('<path d="M4 21V10a8 8 0 0 1 16 0V21M9 21v-8h6v8M4 21h16"/>'),
   quetes: I('<path d="M8 6h12M8 12h12M8 18h12M3.500 6l1 1 1.500-2M3.500 12l1 1 1.500-2M3.500 18l1 1 1.500-2"/>'),
   gear: I('<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
   close: I('<path d="M6 6 18 18M18 6 6 18"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
 };
-export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments' };
+/** Icônes des huit emplacements, dans l'ordre de SLOTS. */
+export const slotIcon = ['<path d="M19 3 9 13M19 3l-1 5L11 15M9 13l2 2M7 11l6 6M9 15l-5 5"/>', '<path d="M4 14a8 8 0 0 1 16 0v5h-5v-6H9v6H4Z"/>', '<path d="M8 3h8l4 17-4-2-4 2-4-2-4 2Z"/>', '<path d="M8 3 4 6l2 5v9h12v-9l2-5-4-3-4 3Z"/>', '<path d="M2 9h20v6H2ZM9 7h6v10H9Z"/>', '<path d="M7 3h6v10l7 3v4H7Z"/>', '<path d="M5 3c0 7 3 9 7 10 4-1 7-3 7-10M12 13l3 4-3 4-3-4Z"/>', '<circle cx="12" cy="15" r="6"/><path d="M9 5h6l-1 4h-4Z"/>'].map((d) => I(d));
+/** Flamme de rang : allumée ou éteinte. */
+const FLAME = (on) => `<svg viewBox="0 0 12 16" class="${on ? 'on' : ''}" aria-hidden="true"><path d="M6 0C7 4 11 6 11 10.500A5 5 0 0 1 1 10.500C1 8 3 7.500 3.500 5 5 6 5.500 3 6 0Z"/></svg>`;
+export const rankTxt = (n) => `<span class="rank" aria-label="Rang ${RANKS[n]}, ${n} sur ${MAX_RANK}">${Array.from({ length: MAX_RANK }, (_, i) => FLAME(i < n)).join('')}</span>`;
+const KEYI = (c, d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a6 6 0 1 0 5 9.300L16 15.300V18h3v3h3v-4L13.700 8.700A6 6 0 0 0 8 3ZM7 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" fill="${c}"/><path d="M13.700 8.700 22 17v2L13 10Z" fill="${d}"/></svg>`;
+Object.assign(icon, {
+  punches: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8v6l-2 2v7l-2 5-2-5v-7L8 8Z" fill="#dcb76c"/><path d="M12 2h4v6l-2 2v7l-2 5Z" fill="#a8854a"/></svg>',
+  eclats: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15 9 3 14 8 10 18Z" fill="#b9c7d1"/><path d="M9 3 14 8 10 18Z" fill="#8fa1ae"/><path d="M14 20 17 11 21 15 19 22Z" fill="#dbe5eb"/></svg>',
+  cles: KEYI('#dfe8ee', '#9fb3c2'), armes: KEYI('#e39a5c', '#a8602f'), aube: KEYI('#ffd257', '#f08fb0'),
+  larmes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C15 8 20 11 20 16a8 8 0 0 1-16 0C4 11 9 8 12 1Z" fill="#ffd9a0"/><path d="M12 1C13 8 16 12 16 16a5 5 0 0 1-4 5Z" fill="#ff9fc0"/></svg>',
+});
+const one = { cles: ['clé pâle', 'clés pâles'], armes: ['clé de forge', 'clés de forge'], aube: ['clé d\'aube', 'clés d\'aube'], larmes: ['larme d\'aube', 'larmes d\'aube'] };
+export const resLabel = (k, n) => (one[k] ? one[k][n > 1 ? 1 : 0] : resName[k]);
+export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments', eclats: 'éclats', cles: 'clés pâles', armes: 'clés de forge', aube: 'clés d\'aube', larmes: 'larmes d\'aube' };
 
 /* ---------- Fragments HTML ---------- */
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${TYPES[t].label}</span>`;
-export const starTxt = (n) => `<span class="stars" aria-label="${n} étoiles">${'★'.repeat(n)}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
-export const rewardTxt = (r) => Object.entries(r).map(([k, n]) => `${fmt(n)} ${resName[k]}`).join(', ');
+export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
+/** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
+export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
+export const essIco = (t, n, ok = true) => `<span class="c-i ${ok ? '' : 'no'}" role="img" aria-label="${n} essences ${TYPES[t].label}"><i class="orb" style="background:${TYPES[t].color}"></i>${n}</span>`;
+export const rewardIco = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => resIco(k, n)).join('');
 export const bar = (ratio, color) => `<div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})${color ? `;background:${color}` : ''}"></i></div>`;
-export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => `<span data-need="${k}:${n}">${fmt(n)} ${resName[k]}</span>`).join(' et ');
+export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, n, `data-need="${k}:${n}"`)).join('');
 
 /** Carte de créature possédée. */
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
   const sp = byId(m.id);
-  return `<button class="card ${m.shiny ? 'shiny' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
-    ${img(sp, m.shiny)}${tag ? `<span class="tag">${tag}</span>` : ''}${m.awk ? `<span class="awk">É${m.awk}</span>` : ''}
-    <b>${esc(sp.name)}</b>${starTxt(m.stars)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
+  return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
+    ${img(sp, m.shiny)}${tag ? `<span class="tag">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
+    <b>${esc(sp.name)}</b>${rankTxt(m.rank)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
 }
 
 /** Active/désactive les boutons selon les ressources, sans reconstruire la vue. data-need="gold:120" */
@@ -70,9 +89,15 @@ export function refreshNeeds() {
   }
 }
 
+/* ---------- Détails : tout texte explicatif se range ici, fermé par défaut ---------- */
+const opened = new Set();
+export const more = (key, html, label = 'Détails') => `<details class="more" data-more="${key}" ${opened.has(key) ? 'open' : ''}><summary>${label}</summary><div>${html}</div></details>`;
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; if (k) { if (e.target.open) opened.add(k); else opened.delete(k); } }, true);
+
 /* ---------- Fenêtre unique ---------- */
 let render = null;
-export function openDialog(fn) { render = fn; refreshDialog(); const d = $('#dialog'); if (!d.open) d.showModal(); d.scrollTop = 0; }
+/** scene : décor plein écran (fiche de créature) ; sinon une fenêtre encadrée. */
+export function openDialog(fn, scene = '') { render = fn; const d = $('#dialog'); d.classList.toggle('stage', !!scene); d.style.backgroundImage = scene ? `url("${scene}")` : ''; refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
 export function refreshDialog() {
   if (!render) return;
   const d = $('#dialog'), top = d.scrollTop, focus = document.activeElement?.id;

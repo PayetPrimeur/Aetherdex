@@ -8,36 +8,55 @@ import { RARITY, STATS } from '../data/types.js';
 import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
 import { all, regionList } from '../data/catalog-provider.js';
+import { classOf } from '../data/classes.js';
+import { CHAPTERS } from '../data/story-config.js';
+import { MINIBOSS } from '../data/zones-config.js';
+import * as Exp from './expedition.js';
+import * as Zones from './zones.js';
+import { isOpen } from './world.js';
+import { ZONES } from '../data/world-config.js';
+import { CLASS_XP, classCap } from '../data/hero-config.js';
+import { beaten, guardian } from './story.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
-import { teamStats, playerXp, grant, track, tryCapture } from './progression.js';
+import { classXp, teamStats, playerXp, grant, pay, track } from './progression.js';
 import { createRune, bagFull } from './runes.js';
+import { createGear, gearFull } from './gear.js';
+import { armorRarity } from '../data/gear-config.js';
 import * as B from './battle.js';
-
-const WILD_SHINY = 0.008;            // par combat, un des ennemis est chromatique
 
 /** Combat en cours (jamais sauvegardé). */
 export const C = { battle: null, ctx: null, wait: 0 };
 export const regionOf = (stage) => (Math.floor((stage - 1) / 10) % Math.max(1, regionList().length)) + 1;
 
 /* ---------- Rencontres ---------- */
-function foe(sp, slot, mult, boss = false) {
+function foe(sp, slot, mult, boss = false, stage = 999) {
   const st = {};
   for (const k of STATS) st[k] = (sp.base[k] + 10) * (k === 'spe' ? 1 : mult);
   const b = F.battleStats(st);
-  if (boss) { b.hp *= F.BOSS.hp; b.atk *= F.BOSS.atk; }
+  for (const m of [F.foeStart(stage), boss && F.bossMult(stage)]) if (m) { b.hp *= m.hp; b.atk *= m.atk; }
   const u = { ...b, sp, slot, role: roleOf(sp), boss, shiny: false, skill: 1, id: null };
   return { ...u, power: F.powerOf(u) };
 }
 
+/** Rencontres écrites à la main : gardien, mini-boss de zone, détour, expédition. Renvoie null pour les autres. */
+function special(key, floor, type) {
+  if (key === 'gardien') { const c = CHAPTERS.find((x) => x.id === floor); return { level: c.level, boss: true, name: c.boss, art: c.art, type: c.type, trait: c.trait, adds: 4, title: c.boss }; }
+  if (key === 'campaign' && MINIBOSS[floor]) { const m = MINIBOSS[floor]; return { ...m, boss: true, adds: floor >= 20 ? 4 : floor >= 10 ? 3 : 2, title: m.name }; }
+  if (key === 'detour') { const d = Zones.detour(type); return { level: d.level, boss: !!d.elite, adds: 2, title: d.name, region: 1, seed: d.level * 977 + d.f * 1000 }; }
+  if (key === 'exped') return Exp.foeSpec(floor);
+  return null;
+}
 /** Composition ennemie, toujours la même pour un palier donné : on peut donc s'y préparer. */
 const cache = new Map();
 export function encounter(key, floor, type = null) {
   const id = `${key}/${floor}/${type}`;
   if (cache.has(id)) return cache.get(id);
-  const d = D.DUNGEONS[key], rng = seeded(floor * 7919 + key.length * 131 + (type ? type.charCodeAt(0) * 17 + type.length : 0));
-  const mult = d ? d.mult(floor) : F.foeMult(floor);
-  const boss = key === 'raid' || (d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
-  const region = d ? 1 + (floor % 4) : regionOf(floor);
+  const sp = special(key, floor, type), lvl = sp ? sp.level : floor;
+  if (sp) type = sp.type || null;
+  const d = D.DUNGEONS[key], rng = seeded(sp?.seed ? Math.round(sp.seed) : floor * 7919 + key.length * 131 + (type ? type.charCodeAt(0) * 17 + type.length : 0));
+  const mult = d ? d.mult(floor) : F.foeMult(lvl);
+  const boss = key === 'raid' || (sp ? sp.boss : d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
+  const region = d ? 1 + (floor % 4) : sp?.region || regionOf(Math.max(1, Math.floor(lvl)));
   const types = type ? [type] : d?.types;
   const from = all().filter((c) => (types ? c.types.some((t) => types.includes(t)) : c.region === region));
   const choose = (ranks, row) => {
@@ -46,15 +65,24 @@ export function encounter(key, floor, type = null) {
     return pick(placed.length ? placed : ok.length ? ok : all(), rng);
   };
   let units;
-  if (key === 'raid') units = [foe(choose([4, 3], 'front'), 1, mult, true)];
+  const row = (s) => (F.isFront(s) ? 'front' : 'back');
+  if (sp?.boss) {
+    // Un boss porte son propre nom. Son corps vient du catalogue : un monstre rare de son type (le plus rare pour un gardien).
+    const pool = all().filter((c) => (!type || c.types.includes(type)) && !classOf(c) && RARITY[c.rarity].rank >= 2).sort((p, q) => RARITY[q.rarity].rank - RARITY[p.rarity].rank);
+    const body = { ...((key === 'gardien' ? pool[0] : pick(pool.length ? pool : all(), rng)) || all()[0]) };
+    if (sp.name) body.name = sp.name;
+    if (sp.art) body.art = `creatures/${sp.art}`;
+    const ranks = lvl > 40 ? [1, 2] : [0, 1];
+    units = [{ ...foe(body, 0, mult, true, lvl), trait: sp.trait || null }, ...[3, 1, 4, 2].slice(0, sp.adds).map((k) => foe(choose(ranks, row(k)), k, mult * 0.75, false, lvl))];
+  } else if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];
   else if (boss) {
-    const adds = d || floor >= 20 ? [0, 2, 3, 5] : floor >= 10 ? [3, 5] : [4];
-    units = [foe(choose([2, 3], 'front'), 1, mult, true), ...adds.map((s) => foe(choose([0, 1], s < 3 ? 'front' : 'back'), s, mult * 0.75))];
+    const adds = d || floor >= 20 ? [1, 2, 3, 4] : floor >= 10 ? [2, 4] : [3];
+    units = [foe(choose([2, 3], 'front'), 0, mult, true, d ? 999 : floor), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75, false, d ? 999 : floor))];
   } else {
-    const n = d ? 6 : Math.min(6, floor === 1 ? 2 : 2 + Math.ceil(floor / 3));
-    units = [1, 4, 0, 5, 2, 3].slice(0, n).map((s) => foe(choose(floor > 30 ? [1, 2] : [0, 1], s < 3 ? 'front' : 'back'), s, mult));
+    const n = d ? F.TEAM_SIZE : Math.min(F.TEAM_SIZE, lvl === 1 ? 2 : 2 + Math.ceil(lvl / 3));
+    units = [0, 3, 1, 4, 2].slice(0, n).map((s) => foe(choose(lvl > 30 ? [1, 2] : [0, 1], row(s)), s, mult, false, d ? 999 : lvl));
   }
-  const out = { units, boss, region, power: Math.round(units.reduce((s, u) => s + u.power, 0)) };
+  const out = { units, boss, region, title: sp?.title || null, trait: sp?.trait || null, power: Math.round(units.reduce((s, u) => s + u.power, 0)) };
   if (cache.size > 300) cache.clear();
   cache.set(id, out);
   return out;
@@ -70,35 +98,49 @@ export function rollSeasons(now = Date.now()) {
   const m = monthKey(now), d = dayKey(now);
   if (S.tower.season !== m) { S.tower.season = m; S.tower.floor = 1; changed('dungeons'); }
   if (S.raid.day !== d) { S.raid.day = d; S.raid.tries = 0; changed('dungeons'); }
+  if (S.tries.day !== d) { S.tries = { day: d, forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 }; changed('dungeons'); }
 }
-export const triesLeft = () => D.DUNGEONS.raid.tries - S.raid.tries;
+/** Essais restants aujourd'hui, ou Infinity si le mode n'a pas de limite. */
+export const triesLeft = (key = 'raid') => (key === 'raid' ? D.DUNGEONS.raid.tries - S.raid.tries : D.DUNGEONS[key].tries ? D.DUNGEONS[key].tries + (S.tries[key + 'Plus'] || 0) - (S.tries[key] || 0) : Infinity);
+/** Prix d'un essai de plus, ou null : seulement quand il n'en reste plus, deux fois par jour. */
+export const extraPrice = (key) => (!D.DUNGEONS[key].sweep || !isUnlocked(key) || triesLeft(key) > 0 ? null : D.EXTRA_TRIES[S.tries[key + 'Plus']] ?? null);
+export function buyTry(key) {
+  const p = extraPrice(key);
+  if (p == null || !pay({ crystals: p })) return false;
+  S.tries[key + 'Plus']++; changed('dungeons'); emit('key');
+  return true;
+}
 
 /** Pourquoi un combat est impossible, ou null. */
-export function blocker(key, floor) {
+export function blocker(key, floor, type = null) {
   if (!teamStats().members.length) return 'Équipe vide';
-  if (key === 'campaign') return floor === S.campaign.best ? null : 'Palier déjà franchi';
+  if (key === 'campaign') {
+    if (floor !== S.campaign.best) return 'Palier déjà franchi';
+    return isOpen(ZONES.findLastIndex((z) => floor >= z.from)) ? null : 'Rallume d\'abord la lanterne de la zone';
+  }
+  if (key === 'detour') return Zones.isDone(type) ? 'Déjà nettoyé' : null;
+  if (key === 'exped') return !Exp.run() || Exp.run().door !== floor ? 'Aucune expédition en cours' : Exp.allies().length ? null : 'Toute l\'équipe est à terre : place d\'autres créatures';
+  if (key === 'gardien') return beaten(floor) ? 'Gardien déjà vaincu' : guardian()?.ready ? null : 'Quelqu\'un doit d\'abord te parler de lui';
   const d = D.DUNGEONS[key];
   if (!isUnlocked(key)) return `Bats le boss du palier ${d.unlock}`;
   if (key === 'tour' && floor > d.floors) return 'Tour terminée ce mois-ci';
   if (key === 'tour' && floor !== S.tower.floor) return floor < S.tower.floor ? 'Palier déjà gagné' : 'Étage verrouillé';
   if (floor > maxFloor(key)) return 'Étage verrouillé';
-  if (key === 'raid' && triesLeft() <= 0) return 'Plus d\'essai aujourd\'hui';
-  if (S.res.energy < d.energy) return 'Énergie insuffisante';
+  if (triesLeft(key) <= 0) return 'Plus d\'essai aujourd\'hui';
   if (key === 'runes' && bagFull()) return 'Sac de runes plein';
+  if (key === 'forge' && gearFull()) return 'Coffre d\'équipement plein';
   return null;
 }
 
 /* ---------- Déroulement ---------- */
 export function startBattle(key = 'campaign', floor = S.campaign.best, type = null) {
   if (C.battle && !C.battle.over) return false;
-  if (blocker(key, floor)) return false;
+  if (blocker(key, floor, type)) return false;
   const d = D.DUNGEONS[key], enc = encounter(key, floor, type);
   const foes = enc.units.map((u) => ({ ...u }));
-  const wild = foes.filter((u) => !u.boss);
-  if (wild.length && chance(WILD_SHINY * eventMult('shiny'))) pick(wild).shiny = true;
   if (key === 'raid') { S.raid.tries++; changed('dungeons'); }
-  C.ctx = { key, floor, type, region: enc.region, boss: enc.boss, power: enc.power };
-  C.battle = B.createBattle({ allies: teamStats().members, foes, time: d?.time || 90, endless: !!d?.endless });
+  C.ctx = { key, floor, type, region: enc.region, boss: enc.boss, power: enc.power, title: enc.title };
+  C.battle = B.createBattle({ allies: key === 'exped' ? Exp.allies() : teamStats().members, foes, time: d?.time || CHAPTERS.find((c) => key === 'gardien' && c.id === floor)?.time || 90, endless: !!d?.endless });
   C.battle.auto = S.settings.autoUlt;
   C.wait = 0.5;
   emit('battleStart', C);
@@ -123,18 +165,26 @@ export const setFocus = (uid) => C.battle && B.setFocus(C.battle, uid);
 /** Abandon : rien n'est perdu, sauf un essai de raid déjà entamé. */
 export function leaveBattle() { C.battle = null; C.ctx = null; }
 
+const emptyLoot = () => ({ gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [] });
+/** Ajoute des pièces d'armure au butin. */
+function dropGear(loot, n, rarity) { for (let i = 0; i < n; i++) { const it = createGear({ rarity }); if (it) loot.gear.push(it); } }
 function finish() {
   const b = C.battle, x = C.ctx;
   const win = b.over === 'win' || x.key === 'raid';
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = emptyLoot();
+  if (x.key === 'exped') {
+    const out = Exp.afterFight(b.units.filter((u) => u.side === B.ALLY), win);
+    x.done = out.done;
+    if (out.reward) take(loot, out.reward);
+    if (out.rune) { const rune = createRune(out.rune); if (rune) loot.runes.push(rune); }
+    if (out.gear) dropGear(loot, 2, out.gear);
+    if (win) playerXp((x.boss ? 12 : 4) * eventMult('xp'));
+  }
   if (win) {
     track('battle');
     if (x.boss && x.key !== 'raid') track('boss');
-    for (const u of b.units.filter((v) => v.side === B.FOE && !v.boss)) {
-      const got = tryCapture(u.sp, u.shiny);
-      if (got) loot.mons.push({ sp: u.sp, ...got });
-    }
-    if (x.key === 'campaign') winCampaign(x.floor, loot); else rewards(x.key, x.floor, x.type, loot, b.score);
+    if (x.key === 'campaign') winCampaign(x.floor, loot); else if (x.key === 'gardien') winGuardian(x.floor, loot); else if (x.key === 'detour') winDetour(x.type, loot); else if (x.key !== 'exped') rewards(x.key, x.floor, x.type, loot, b.score);
+    classXp(x.key === 'gardien' ? CLASS_XP.guardian : x.boss ? CLASS_XP.boss : CLASS_XP.win);
   }
   const mvp = b.units.filter((u) => u.side === B.ALLY).sort((p, q) => q.dealt + q.healed - p.dealt - p.healed);
   changed('res', 'dungeons', 'stage');
@@ -149,16 +199,30 @@ function take(loot, reward) {
     else loot[k] += v;
   }
 }
+function winDetour(id, loot) {
+  S.zones.cleared.push(id);
+  take(loot, Zones.detour(id).reward);
+  playerXp(10 * eventMult('xp'));
+  changed('zone');
+}
+function winGuardian(chapter, loot) {
+  S.story.bosses.push(chapter);
+  take(loot, CHAPTERS.find((c) => c.id === chapter).reward);
+  playerXp(60);
+  emit('toast', { text: `Tes classes peuvent monter jusqu'au niveau ${classCap(S.story.bosses)}`, rarity: 'mythique' });
+  changed('story');
+}
 function winCampaign(stage, loot) {
   const t = teamStats(), boss = F.isBossStage(stage);
   take(loot, {
     gold: F.winGold(stage) * (boss ? 3 : 1) * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'),
-    crystals: F.firstClearCrystals(stage), dust: boss ? 20 + stage : 4,
+    crystals: F.firstClearCrystals(stage), cles: MINIBOSS[stage] ? 3 : boss ? 1 : 0, armes: MINIBOSS[stage] ? 3 : boss ? 1 : 0, aube: MINIBOSS[stage] ? 1 : 0, dust: boss ? 20 + stage : 4, eclats: boss ? 15 + stage : 3,
   });
   if (boss) {
-    const rune = createRune({ grades: [1, Math.min(5, 1 + Math.floor(stage / 20))], rarity: { rare: 50, epique: 35, legendaire: 13, mythique: 2 } });
+    dropGear(loot, 2, armorRarity(1 + Math.min(9, stage / 12)));
+    const rune = chance(0.5) && createRune({ rarity: { commun: 20, rare: 45, epique: 27, legendaire: 7, mythique: 1 } });
     if (rune) loot.runes.push(rune);
-  }
+  } else if (stage <= 4 || chance(0.3)) dropGear(loot, 1, armorRarity(1 + Math.min(9, stage / 12)));
   playerXp((boss ? 20 : 6) * eventMult('xp'));
   S.campaign.best = stage + 1;
   track('stage');
@@ -168,7 +232,7 @@ function winCampaign(stage, loot) {
 /** Récompenses d'un donjon gagné (combat ou balayage). */
 function rewards(key, floor, type, loot, score = 0) {
   const d = D.DUNGEONS[key], bonus = 1 + teamStats().loot;
-  S.res.energy -= d.energy;                                   // une défaite ne coûte pas d'énergie
+  if (key in S.tries) S.tries[key]++;                         // une défaite ne coûte pas d'essai
   if (key === 'raid') {
     if (score > S.raid.best) { S.raid.best = score; if (C.ctx) C.ctx.record = true; }
     take(loot, D.raidReward(D.raidTier(score)));
@@ -177,17 +241,21 @@ function rewards(key, floor, type, loot, score = 0) {
   }
   track('dungeon');
   playerXp((6 + floor * 2) * eventMult('xp'));
+  if (key === 'forge') {
+    dropGear(loot, D.GEAR_PER_RUN, armorRarity(floor));
+    take(loot, { eclats: Math.round(D.eclatGain(floor) * bonus), armes: chance(0.5) ? 1 : 0 });
+  }
   if (key === 'runes') {
-    for (let i = 0; i < Math.min(3, eventMult('runes')); i++) {
-      const rune = createRune({ grades: D.runeGrades(floor), rarity: D.runeRarity(floor) });
+    for (let i = 0; i < Math.round(D.RUNES_PER_RUN * eventMult('runes')); i++) {
+      const rune = createRune({ rarity: D.runeRarity(floor) });
       if (rune) loot.runes.push(rune);
     }
-    take(loot, { dust: Math.round((4 + floor * 4) * bonus), crystals: chance(0.25) ? 5 : 0 });
+    take(loot, { dust: Math.round((50 + floor * 45) * bonus), cles: chance(0.3) ? 1 : 0 });
   }
   if (key === 'eveil') {
     take(loot, {
       essence: { [type]: Math.round(D.essenceGain(floor) * (0.85 + rand() * 0.3) * bonus * eventMult('essence')) },
-      frags: chance(0.3 + floor * 0.04) ? randInt(1, 1 + Math.ceil(floor / 2)) : 0,
+      frags: randInt(4, 6 + floor * 2), cles: chance(0.3) ? 1 : 0,
     });
   }
   if (key === 'tour') {
@@ -198,7 +266,7 @@ function rewards(key, floor, type, loot, score = 0) {
   }
   if (floor === S.dungeons[key]) {
     S.dungeons[key]++;
-    take(loot, { crystals: 30 });
+    take(loot, key === 'forge' ? { armes: 2 } : { cles: 1 });
     if (floor < d.floors) emit('toast', { text: `${d.label} : étage ${floor + 1} débloqué, étage ${floor} balayable`, rarity: 'epique' });
   }
 }
@@ -206,7 +274,7 @@ function rewards(key, floor, type, loot, score = 0) {
 /** Balayage : rejoue instantanément un étage déjà gagné. S'arrête selon les mêmes conditions qu'une série. */
 export function sweep(key, floor, runs, { type = null, stopRare = false } = {}) {
   if (!isCleared(key, floor)) return null;
-  const loot = { gold: 0, crystals: 0, frags: 0, dust: 0, essence: {}, runes: [], mons: [] };
+  const loot = emptyLoot();
   let done = 0, reason = 'Série terminée';
   while (done < runs) {
     const why = blocker(key, floor);

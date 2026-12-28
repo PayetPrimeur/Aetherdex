@@ -1,0 +1,5 @@
+/* Rôles des polices. Chiffres : une seule graisse, jamais de faux gras. */
+.res span, .hud .res span, .figure, .rslot, .gem, .rune .lvl, .rune .meta em, .stats b, .card .lv, .up .btn span, .pulls .btn span, .pity .row > b, .rates span:last-child,
+.loot b, .mvp small, #bt-time, #bt-speed, .cost [data-need], .subs b, #chest-gold, #chest-time, #compass span { font-family: var(--mono); font-weight: 400; word-spacing: -.32em; }
+.rslot small, .stats b small { font-family: var(--font); }
+.pulls .btn, .banners button, .btn.fight, #prompt .btn, .summon .btn { font-family: var(--display); font-weight: 600; }

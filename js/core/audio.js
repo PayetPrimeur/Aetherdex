@@ -29,6 +29,8 @@ export const sfx = {
   },
   kill() { note(300, 0.13, { to: 620, vol: 0.35 }); },
   skill() { note(180, 0.3, { type: 'sawtooth', to: 720, vol: 0.4 }); },
+  push() { note(95, 0.2, { type: 'sawtooth', to: 60, vol: 0.3 }); },
+  tone(i) { note([392, 494, 587, 740][i % 4], 0.45, { vol: 0.55 }); },
   ok() { note(520, 0.09, { vol: 0.5 }); note(780, 0.14, { vol: 0.5, at: 0.07 }); },
   no() { note(200, 0.16, { type: 'square', to: 130, vol: 0.3 }); },
   /** rank : 0 (commun) → 4 (mythique) */

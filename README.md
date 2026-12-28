@@ -1,6 +1,6 @@
 # AetherDex
 
-Web app solo : équipe de six, combats tactiques, coffre qui se remplit en ton absence, gacha, runes et donjons. 493 créatures originales. Site statique, sans dépendance, installable et jouable hors connexion.
+Web app : équipe de cinq à placer avant chaque combat, coffre qui se remplit en ton absence, gacha, runes et donjons. 493 créatures originales. Site statique, sans dépendance, installable et jouable hors connexion.
 
 ## Mettre en ligne sur GitHub Pages
 
@@ -36,20 +36,21 @@ Une fois en ligne : sur iPhone, Safari > Partager > Sur l'écran d'accueil. Sur 
 
 ```
 index.html  manifest.webmanifest  sw.js  capacitor.config.json
-css/        tokens  layout  components  battle  animations
-fonts/      Marcellus et Figtree (licence OFL)
+css/        tokens  layout  components  battle  world  type  animations
+fonts/      Chakra Petch, Plus Jakarta Sans, Share Tech Mono (licence OFL)
 icons/
 js/
   main.js                 assemblage et démarrage
   platform/ platform.js   web, web app ou iOS
   core/     state  formulas  events  loop  rng  audio
-  data/     catalog-provider  fallback-catalog  types  skills  banners
-            runes-config  dungeons  events-config
+  data/     catalog-provider  fallback-catalog  types  skills  classes  banners
+            runes-config  dungeons  events-config  world-config
   systems/  battle.js      moteur de bataille pur
             combat.js      campagne, donjons, récompenses, balayage
             idle.js        coffre de veille
+            world.js       carte, brume, collisions, ressources
             gacha  runes  progression  quests
-  ui/       arena-view (camp)  battle-view  gacha-view  collection-view  runes-view
+  ui/       world-view  world-art  arena-view (Lanterne)  battle-view  gacha-view  collection-view  runes-view
             dungeons-view  quests-view  settings-view  sprites  dom  toasts
   firebase/ firebase-config  cloud-save  firestore.rules.commented
 tests/      smoke.mjs  sim.mjs

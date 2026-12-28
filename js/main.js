@@ -2,23 +2,31 @@
 import { S, load, save, backup } from './core/state.js';
 import { on, emit } from './core/events.js';
 import { startLoop } from './core/loop.js';
-import { fmt, duration, energyMax } from './core/formulas.js';
+import { fmt, duration } from './core/formulas.js';
 import { loadCatalog } from './data/catalog-provider.js';
 import * as P from './systems/progression.js';
 import * as K from './systems/combat.js';
-import { initQuests, rollQuests, readyCount } from './systems/quests.js';
+import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
-import { $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
+import * as World from './ui/world-view.js';
+import { PLACES } from './data/world-config.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
+import * as Gear from './ui/gear-view.js';
+import { outfit } from './systems/gear.js';
 import * as Dungeons from './ui/dungeons-view.js';
+import * as Intro from './ui/intro-view.js';
+import { announce } from './ui/hero-view.js';
 import * as Quests from './ui/quests-view.js';
+import './ui/expedition-view.js';
 import './ui/settings-view.js';
 
 // Chaque vue expose render(conteneur) et leave(). « on » = sujets d'état qui la redessinent.
@@ -27,47 +35,44 @@ const VIEWS = {
   spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
   runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
+  equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
-  quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests'] },
+  quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
+const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur' };
+const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons']);          // écrans qui tiennent sans défiler
+const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'] };
 let current = null;
 const dirtyViews = new Set();
 
+/** Ouvre l'écran d'un lieu par-dessus le monde, ou revient au monde si le nom est vide. */
 function show(name) {
-  if (!VIEWS[name]) name = 'arene';
-  if (current === name) return;
+  if (!VIEWS[name]) name = null;
+  if (current === name && name) return;
   if (current) VIEWS[current].mod.leave();
   current = name;
+  document.body.classList.toggle('panel', !!name);
   const v = $('#view');
+  if (!name) { v.innerHTML = ''; return; }
+  $('#panel').style.backgroundImage = `url("${backdrop(SCENE[name])}")`;
+  v.classList.toggle('fix', FIX.has(name));
+  $('#panel-name').textContent = PLACES.find((p) => p.view === name)?.name || VIEWS[name].label;
   v.dataset.view = name;
   VIEWS[name].mod.render(v);
-  scrollTo(0, 0);
-  for (const b of $('#nav').children) { if (b.dataset.to === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  refreshNeeds();
+  v.scrollTop = 0;
+  drawTop(); refreshNeeds();
 }
 const route = () => show(location.hash.slice(1));
+const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
 
-function drawNav() {
-  $('#nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-act="go" data-to="${k}">${icon[k]}<span>${v.label}</span><span class="dot" hidden></span></button>`).join('');
-}
 function drawTop() {
   const r = S.res;
-  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['energy', `${Math.floor(r.energy)}/${energyMax(S.player.lvl)}`], ['frags', fmt(r.frags)]]
-    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', energy: 'Énergie', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
+  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['cles', fmt(r.cles)], ['frags', fmt(r.frags)]]
+    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', cles: 'Clés pâles', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
   if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
+  const mine = current ? PURSE[current].map((k) => `<span role="img" aria-label="${resLabel(k, 2)} : ${fmt(r[k])}">${icon[k]}${fmt(r[k])}</span>`).join('') : '';
+  if ($('#panel-res').innerHTML !== mine) $('#panel-res').innerHTML = mine;
 }
-function drawSide() {
-  const side = $('#side');
-  if (!side.offsetParent) return;                                // masqué sur mobile
-  const t = P.teamStats();
-  side.innerHTML = `<div class="stack"><div><span class="figure">${fmt(t.power)}</span> <small>puissance</small></div>${Collection.teamBlock()}
-    <button class="btn" data-act="autoTeam">Meilleure équipe</button><h3>Synergies</h3>${Collection.synBlock()}<h3>Presets</h3>${Collection.presetBlock()}</div>`;
-}
-function drawDot() {
-  const n = readyCount(), d = $('#nav [data-to="quetes"] .dot');
-  d.hidden = !n; d.textContent = n;
-}
-
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */
 function greet() {
   const c = chest();
@@ -79,9 +84,15 @@ function greet() {
 function settle() {
   const mine = P.teamStats().power;
   while (S.campaign.best > 1 && K.encounter('campaign', S.campaign.best).power > mine * 1.05) S.campaign.best--;
-  for (const k of ['runes', 'eveil']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : null).power > mine * 1.05) S.dungeons[k]--;
+  for (const k of ['forge', 'runes', 'eveil']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : null).power > mine * 1.05) S.dungeons[k]--;
   delete S.migrated;
   save(true);
+}
+
+/** Premiers pas : on explique le déplacement une seule fois, puis la boussole guide. */
+function arrive() {
+  World.banner('Le Campement', 'La Dernière Lanterne');
+  setTimeout(() => toast('Glisse le doigt pour marcher, ou touche un lieu. Au clavier : flèches ou ZQSD, et E pour agir.'), 1200);
 }
 
 async function start() {
@@ -89,50 +100,53 @@ async function start() {
   const existing = load(await restore());
   if (S.migrated) settle();
 
-  on('mons team runes upgrades', P.invalidateTeam);              // à brancher avant toute vue
+  on('mons team runes gear upgrades hero', P.invalidateTeam);              // à brancher avant toute vue
+  if (S.outfit) { delete S.outfit; outfit(); save(true); setTimeout(() => toast('L\'équipement remplace les anciennes runes : ton équipe a reçu un jeu complet.'), 2500); }
   initQuests();
   K.rollSeasons();
   initToasts();
   bindActions();
-  drawNav();
   Gacha.init();
   Battle.init();
+  Intro.init();
   action('go', ({ to }) => { if (dialogOpen()) closeDialog(); if (location.hash.slice(1) === to) show(to); else location.hash = to; });
   action('close', closeDialog);
+  action('leavePanel', leavePanel);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('dialog[open]')) leavePanel(); });
   const dlg = $('#dialog');
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes gear quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
 
-  P.regenEnergy();
+  World.init();
+  on('battleStart', () => { if (current) leavePanel(); });
   addEventListener('hashchange', route);
   route();
-  drawTop(); drawSide(); drawDot();
+  drawTop();
   $('#boot').remove();
-  if (existing) greet();
-  else openDialog(() => `<h1>Bienvenue dans AetherDex</h1><p>493 Aethermons vivent dans quatre régions. Forme une équipe de six, gagne des combats, et laisse-la récolter pour toi quand tu fermes le jeu. Tu as 900 cristaux pour commencer.</p><button class="btn main full" data-act="go" data-to="spheres">Faire ma première invocation</button>`);
+  if (S.hero.cls) greet();
+  else Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) });
 
   startLoop({
     tick: K.tick,
-    render: () => Battle.frame(performance.now()),
-    away: () => { P.regenEnergy(); greet(); },
+    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
+    away: () => { greet(); },
   });
 
   // Rythmes lents
   setInterval(() => {
     if (document.hidden) return;
-    drawTop(); refreshNeeds();
+    drawTop(); refreshNeeds(); announce();
     if (!dirtyViews.size) return;
     const topics = [...dirtyViews]; dirtyViews.clear();
-    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades'].includes(t))) { drawSide(); if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
-    if (topics.includes('quests') || topics.includes('mons')) drawDot();
+    if (topics.some((t) => ['mons', 'team', 'runes', 'gear', 'upgrades', 'hero'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
     const editing = document.activeElement?.matches?.('#view select');
-    if (!editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
+    if (current && !editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
     refreshNeeds();
   }, 250);
-  setInterval(() => { P.regenEnergy(); rollQuests(); K.rollSeasons(); }, 5000);
+  setInterval(() => { rollQuests(); K.rollSeasons(); }, 5000);
 
   // Sauvegarde locale : toutes les 5 s si quelque chose a changé, et dès qu'on quitte la page.
   let warned = false;

@@ -7,7 +7,7 @@
   position: sticky; top: 0; z-index: 30; height: calc(var(--top) + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 6px;
   padding: env(safe-area-inset-top, 0px) 10px 0; background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.brand { display: none; font: 400 25px/1 var(--display); }
+.brand { display: none; font: 600 25px/1 var(--display); }
 .res { display: flex; flex: 1; justify-content: space-between; gap: 6px; }
 .res span { display: flex; align-items: center; gap: 4px; font-weight: 600; font-size: 14.5px; white-space: nowrap; }
 .res svg { width: 17px; height: 17px; flex: none; }
