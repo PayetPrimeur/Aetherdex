@@ -37,6 +37,15 @@ Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et rep
 
 Le Mangeur d'aubes se bat aujourd'hui en solo. Le combat commun à tous les joueurs viendra avec le multijoueur.
 
+## Contenu d'une zone (`js/data/zones-config.js`)
+
+Un biome compte 6 zones. La première, la Lisière pâle, sert de modèle ; les autres suivront après l'avis de Romain.
+
+- **Expédition** : 8 étapes, portes au choix (combat, ennemi redoutable, repos, trésor), blessures gardées, une bénédiction après chaque victoire, boss au bout. Sans limite d'essais, avec des profondeurs de plus en plus dures.
+- **Détours** : 4 combats à l'écart, dont 2 cachés.
+- **Lanterne** : trois pièces à réunir pour faire reculer la brume et ouvrir la zone suivante.
+- **Mini-boss** (les 5 premières zones) : il mesure la puissance avant la zone suivante. Carapace (seuls certains types et les ultimes la fendent) ou meute (il se soigne tant qu'un allié est debout).
+
 ## Classes du héros (`js/data/hero-config.js`)
 
 Le héros ne combat pas : sa classe donne un bonus à ses créatures. On commence guerrier et on change librement, même juste avant un combat.
@@ -110,7 +119,6 @@ Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune
 | Fragments | Doublons, tour, raid, Donjon d'Éveil | Étoiles, échos |
 | Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
 | Essences | Donjon d'Éveil, coffre (types de l'équipe) | Éveil |
-| Énergie | 1 par minute | Donjons, seulement en cas de victoire |
 
 ## Formules (`js/core/formulas.js`)
 
@@ -156,13 +164,13 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 
 | Mode | Ouverture | Coût | Récompense |
 |---|---|---|---|
-| Donjon de Runes (10 étages) | Palier 5 | 5 énergie | Runes, poussière |
-| Donjon d'Éveil (10 étages) | Palier 10 | 4 énergie | Essence au choix, fragments |
+| Donjon de Runes (10 étages) | Palier 3 | 10 essais par jour | Runes, poussière |
+| Donjon d'Éveil (10 étages) | Palier 7 | 10 essais par jour | Essence au choix, fragments |
 | Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
 | Raid (60 s, record) | Palier 20 | 3 essais par jour | Selon les dégâts |
 
-Un étage de donjon gagné se **balaie** : ×1, ×10, ×25 ou ×50, avec arrêt sur rune légendaire, sac plein ou énergie épuisée.
+Un étage de donjon gagné se **balaie** : ×1, ×3, ×5 ou ×10, avec arrêt sur rune légendaire, sac plein ou essais épuisés. Une défaite ne coûte pas d'essai, sauf au raid.
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 33 après la première session, 67 en fin de premier jour, 122 au 6e jour, 145 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe au jour 6, ou au jour 11 avec une seule connexion par jour. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

@@ -12,6 +12,8 @@ import * as Wd from '../js/systems/world.js';
 import * as Q from '../js/systems/quests.js';
 import * as St from '../js/systems/story.js';
 import * as I from '../js/systems/idle.js';
+import { MINIBOSS } from '../js/data/zones-config.js';
+import { expedition, explore } from './auto.mjs';
 import { fmt } from '../js/core/formulas.js';
 
 const days = Number(process.argv[2] || 14), per = Number(process.argv[3] || 4);
@@ -25,9 +27,11 @@ on('mons team runes upgrades hero', P.invalidateTeam);
 Q.initQuests(); K.rollSeasons();
 
 const times = [];
+let played = 0;                                             // secondes de combat, plus 12 s de préparation par combat
+const gates = {};
 function fight(key, floor, type) {
   if (!K.startBattle(key, floor, type)) return false;
-  let win; const off = on('battleEnd', (r) => { win = r.win; times.push(r.time); });
+  let win; const off = on('battleEnd', (r) => { win = r.win; times.push(r.time); played += r.time + 12; });
   while (!K.C.battle.over) K.tick(0.1);
   off(); K.leaveBattle();
   return win;
@@ -56,26 +60,29 @@ function follow(day) {
   for (;;) {
     if (St.stateOf() === 'offre' && !St.accept()) return;
     for (const s of St.spots()) St.find(s.i);
-    if (St.guardian()?.ready && fight('gardien', 1)) { chapterDay = day; console.log(`gardien vaincu, jour ${day}, ${S.hero.cls} niveau ${P.heroLevel().lvl}`); }
+    explore(fight);
+    if (St.guardian()?.ready && fight('gardien', 1)) { chapterDay = day; console.log(`gardien vaincu, jour ${day}, ${(played / 3600).toFixed(1)} h jouées, ${S.hero.cls} niveau ${P.heroLevel().lvl}`); }
     const q = St.finish(); if (!q) return;
     if (q.id === 'pierres') { console.log(`deuxième classe, jour ${day}, palier ${S.campaign.best}`); if (process.argv[4] === 'portecime') P.setClass('portecime'); }
   }
 }
 for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
-  P.regenEnergy(); Q.rollQuests(); K.rollSeasons();
+  Q.rollQuests(); K.rollSeasons();
   I.openChest(); if (I.quick().cost === 0) I.useQuick();
   for (const n of Wd.map().nodes) Wd.pickNode(n, now);
   spend();
   let wins = 0;
-  for (let loss = 0; loss < 1;) { if (fight('campaign', S.campaign.best)) { wins++; if (wins % 3 === 0) { Q.claimAll(); spend(); } } else loss++; }
+  for (let loss = 0; loss < 1;) { const at = S.campaign.best; if (MINIBOSS[at]) (gates[at] ||= { first: d + 1, tries: 0 }).tries++; if (fight('campaign', at)) { if (gates[at]) { gates[at].won = d + 1; console.log(`  ${MINIBOSS[at].name} (palier ${at}) : vu jour ${gates[at].first}, vaincu jour ${d + 1}, ${gates[at].tries} essais, ${(played / 3600).toFixed(1)} h jouées, puissance ×${(P.teamStats().power / K.encounter('campaign', at).power).toFixed(2)}`); } wins++; explore(fight); if (wins % 3 === 0) { Q.claimAll(); spend(); } } else loss++; }
   if (K.isUnlocked('raid')) while (K.triesLeft() > 0) fight('raid', 1);
   if (K.isUnlocked('tour')) while (fight('tour', S.tower.floor));
   for (const key of ['runes', 'eveil']) if (K.isUnlocked(key)) {
     const type = byId(S.team.filter(Boolean)[s % 5])?.types[0];
     while (S.dungeons[key] <= 10 && fight(key, S.dungeons[key], type));
-    K.sweep(key, Math.min(10, S.dungeons[key] - 1), key === 'runes' ? 6 : 50, { type });
+    K.sweep(key, Math.min(10, S.dungeons[key] - 1), 10, { type });
   }
   follow(d + 1);
+  explore(fight);
+  for (const z of ['lisiere']) if (S.zones.lit.includes(z)) { let t = (S.exped.best[z] || 0) + 1; if (!expedition(fight, z, t) && t > 1) expedition(fight, z, t - 1); }
   Q.claimAll(); spend();
   if (s === 0 && (d < 5 || d % 5 === 0) || d === 0) {
     const t = P.teamStats(), avg = times.reduce((a, b) => a + b, 0) / times.length; times.length = 0;

@@ -58,3 +58,24 @@ body { position: fixed; inset: 0; }
 .talk .who img { width: 84px; }
 .talk .who h1 { font-size: 25px; }
 .talk .say { font-size: 18px; line-height: 1.5; min-height: 3em; }
+
+/* Expéditions et lanternes */
+.hpb { display: block; height: 6px; border-radius: 3px; background: #000a; overflow: hidden; }
+.hpb i { display: block; height: 100%; background: #8fe0a0; transform-origin: left; }
+.hpb.low i { background: var(--bad); }
+.fallen img, .down img { filter: grayscale(1) brightness(.5); }
+.ex-steps { display: flex; gap: 6px; }
+.ex-steps i { flex: 1; height: 7px; border-radius: 4px; background: var(--surface); }
+.ex-steps .past { background: var(--gilt); } .ex-steps .now { background: var(--ink); }
+.ex-team { display: grid; grid-template-columns: repeat(5, minmax(0, 68px)); gap: 8px; justify-content: center; }
+.ex-team img { width: 100%; display: block; }
+.doors { display: grid; gap: 8px; }
+.door { padding: 13px 16px; border: 0; border-radius: var(--r-l); background: var(--surface); text-align: left; min-height: 62px; }
+.door b { display: block; font: 600 18px/1.2 var(--display); }
+.door small { font-size: 14px; }
+.door.elite, .door.boss { box-shadow: inset 4px 0 var(--bad); }
+.door.repos { box-shadow: inset 4px 0 #8fe0a0; } .door.tresor, .door.don { box-shadow: inset 4px 0 var(--gilt); }
+.door .types .dot { display: inline-block; margin: 0 5px 0 0; } .door .types { word-spacing: 2px; }
+.pieces { display: grid; gap: 8px; }
+.pieces li { padding: 10px 14px; border-radius: var(--r-m); background: var(--surface); }
+.pieces small { display: block; } .pieces .got { box-shadow: inset 4px 0 var(--gilt); }

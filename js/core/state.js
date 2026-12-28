@@ -2,6 +2,8 @@
 // `S` est la seule source de vérité. Les systèmes le modifient puis appellent changed().
 import { emit } from './events.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
+import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
+import { ZONES } from '../data/world-config.js';
 import { mirror } from '../platform/platform.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
@@ -17,7 +19,7 @@ function fresh() {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
     hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
-    res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, frags: 10, essence: {} },
+    res: { gold: 0, crystals: 900, dust: 60, frags: 10, essence: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
     runes: {},                      // { [uid]: {...} }
     team: emptyTeam(),              // 0-1 devant, 2-4 derrière
@@ -31,6 +33,9 @@ function fresh() {
     dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
+    tries: { day: '', runes: 0, eveil: 0 },                // essais de donjon utilisés aujourd'hui
+    zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
+    exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
     world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
     story: { done: [], on: null, found: [], bosses: [] },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre)
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
@@ -90,7 +95,6 @@ export function hydrate(raw) {
   s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0) };
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
   s.res = like({ ...base.res, essence: 0 }, r.res);
-  s.res.energyAt = Math.min(now, s.res.energyAt);
   s.res.essence = {};
   for (const t of TYPE_KEYS) { const n = int(obj(r.res.essence)[t], 0); if (n) s.res.essence[t] = n; }
 
@@ -133,7 +137,13 @@ export function hydrate(raw) {
     s.pity[b] = { sinceLegendaire: int(p.sinceLegendaire, 0), sinceMythique: int(p.sinceMythique, 0), owedLegendaire: !!p.owedLegendaire, owedMythique: !!p.owedMythique };
   }
   s.dungeons = like(base.dungeons, r.dungeons);
-  s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid);
+  s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid); s.tries = like(base.tries, r.tries);
+  const zr = obj(r.zones), known = (v, list) => list.filter((k) => Array.isArray(v) && v.includes(k));
+  s.zones = { lit: known(zr.lit, Object.keys(EXTRAS)), cleared: known(zr.cleared, DETOURS.map((d) => d.id)) };
+  // Partie d'avant les lanternes : une zone déjà dépassée reste ouverte.
+  if (!r.zones) s.zones.lit = Object.keys(EXTRAS).filter((k) => s.campaign.best >= ZONES[ZONES.findIndex((z) => z.id === k) + 1].from);
+  for (const k of Object.keys(EXTRAS)) { const n = int(obj(obj(r.exped).best)[k], 0, 0, 999); if (n) s.exped.best[k] = n; }
+  s.exped.run = expedRun(obj(r.exped).run, s);
   const w = obj(r.world);
   s.world = { x: num(w.x), y: num(w.y), nodes: {} };
   for (const [k, v] of Object.entries(obj(w.nodes)).slice(0, 400)) if (/^[a-z0-9-]{3,40}$/.test(k)) s.world.nodes[k] = Math.min(now, num(v));
@@ -145,6 +155,16 @@ export function hydrate(raw) {
   s.settings = like(base.settings, r.settings);
   if (r.v < 2) fromV1(s, r);
   return s;
+}
+
+/** Expédition en cours : reprise si elle est cohérente, sinon abandonnée sans rien coûter. */
+function expedRun(x, s) {
+  if (!x || !Object.hasOwn(EXTRAS, x.zone) || !Array.isArray(x.home)) return null;
+  const hp = {}, id = (v) => (s.mons[int(v, 0)] ? int(v, 0) : null);
+  for (const [k, v] of Object.entries(obj(x.hp))) if (id(k)) hp[id(k)] = num(v, 1, 0, 1);
+  const home = emptyTeam().map((_, i) => id(x.home[i]));
+  if (new Set(home.filter(Boolean)).size !== home.filter(Boolean).length) return null;
+  return { zone: x.zone, tier: int(x.tier, 1, 1, (s.exped.best[x.zone] || 0) + 1), step: int(x.step, 0, 0, EXPED.steps - 1), seed: int(x.seed, 1, 1, 1e9), door: null, phase: x.phase === 'dons' ? 'dons' : 'portes', hp, bless: (Array.isArray(x.bless) ? x.bless : []).filter((k) => typeof k === 'string' && Object.hasOwn(BLESSINGS, k)).slice(0, EXPED.steps), home };
 }
 
 /** Versions 1 et 2 (3 devant, 3 derrière) → 5 créatures (2 devant, 3 derrière). La moins avancée des six retourne dans la collection. */

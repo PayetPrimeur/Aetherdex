@@ -21,6 +21,10 @@ import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
 import * as H from '../js/data/hero-config.js';
 import * as St from '../js/systems/story.js';
+import * as Exp from '../js/systems/expedition.js';
+import * as Zn from '../js/systems/zones.js';
+import { BLESSINGS, DETOURS, EXPED, EXTRAS, MINIBOSS, SHELL, traitText } from '../js/data/zones-config.js';
+import { expedition, explore } from './auto.mjs';
 import { CHAPTERS, GUARDIANS_TOTAL, NPCS, QUESTS } from '../js/data/story-config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { activeEvents, weekKey } from '../js/data/events-config.js';
@@ -152,16 +156,18 @@ await test('bataille : ultime manuel seulement à 100 d\'énergie, cible priorit
 await test('campagne : victoire = palier suivant et butin ; défaite = rien de perdu', () => {
   newGame(); G.pull('standard', 10); strong();
   const r = fight('campaign', 1); assert(r.win && r.loot.gold > 0); assert.equal(S.campaign.best, 2); assert.equal(K.startBattle('campaign', 1), false);
-  S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.campaign.best = 150; const gold = S.res.gold;
+  S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.campaign.best = 150; S.zones.lit = ['lisiere']; const gold = S.res.gold;
   assert(!fight('campaign', 150).win); assert.equal(S.campaign.best, 150); assert.equal(S.res.gold, gold);
 });
-await test('donjons : énergie prise à la victoire, balayage seulement après victoire, arrêts respectés', () => {
-  strong(); S.player.lvl = 60; S.res.energy = 60; S.campaign.best = 50;
+await test('donjons : essais par jour, défaite gratuite, balayage après victoire, remise à zéro le lendemain', () => {
+  strong(); S.player.lvl = 60; S.campaign.best = 50; K.rollSeasons(); const max = K.triesLeft('runes'); assert.equal(max, 10);
   assert.equal(K.sweep('runes', 1, 5), null);
-  assert(fight('runes', 1).win); assert.equal(S.res.energy, 55); assert.equal(S.dungeons.runes, 2);
-  const w = K.sweep('runes', 1, 5); assert.equal(w.done, 5); assert.equal(S.res.energy, 30); assert(w.loot.runes.length >= 5);
-  const all = K.sweep('runes', 1, 50); assert.equal(all.done, 6); assert.match(all.reason, /nergie/); assert.equal(S.res.energy, 0);
-  S.res.energy = 50; assert(fight('eveil', 1, 'eau').win); assert(S.res.essence.eau > 0);
+  assert(fight('runes', 1).win); assert.equal(K.triesLeft('runes'), max - 1); assert.equal(S.dungeons.runes, 2);
+  const w = K.sweep('runes', 1, 5); assert.equal(w.done, 5); assert(w.loot.runes.length >= 10);
+  const all = K.sweep('runes', 1, 50); assert.equal(all.done, max - 6); assert.match(all.reason, /essai/); assert.equal(K.triesLeft('eveil'), 10);
+  assert(fight('eveil', 1, 'eau').win); assert(S.res.essence.eau > 0);
+  S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.dungeons.eveil = 10; const left = K.triesLeft('eveil'); assert(!fight('eveil', 10, 'eau').win); assert.equal(K.triesLeft('eveil'), left); S.dungeons.eveil = 2;
+  K.rollSeasons(Date.now() + 864e5); assert.equal(K.triesLeft('runes'), 10); K.rollSeasons(); strong();
 });
 await test('tour : un palier gagné ne peut pas être refait', () => {
   K.rollSeasons(); const f = S.tower.floor; assert(fight('tour', f).win);
@@ -203,11 +209,11 @@ await test('événements : toujours un actif, semaine du lundi au dimanche', () 
 await test('monde : carte stable, ennemis toujours dans une contrée ouverte et avant la brume', () => {
   newGame(); const m = Wd.map(); assert.equal(m, Wd.map());
   assert(m.nodes.length >= Wc.ZONES.length * 15, `${m.nodes.length} ressources`); assert.equal(new Set(m.nodes.map((n) => n.id)).size, m.nodes.length);
-  for (let s = 1; s <= 220; s++) { S.campaign.best = s; const p = Wd.stagePos(s); assert(p.y > Wd.fogY() + 20 && Wd.isOpen(Wd.zoneAt(p.y)), `palier ${s}`); assert(p.x > 60 && p.x < Wc.WIDTH - 60); }
+  S.zones.lit = ['lisiere']; for (let s = 1; s <= 220; s++) { S.campaign.best = s; const p = Wd.stagePos(s); assert(p.y > Wd.fogY() + 20 && Wd.isOpen(Wd.zoneAt(p.y)), `palier ${s}`); assert(p.x > 60 && p.x < Wc.WIDTH - 60); }
 });
 await test('monde : le sentier est praticable du campement au bout, la brume arrête', () => {
   S.campaign.best = 1; const p = { ...Wc.SPAWN }; for (let i = 0; i < 4000; i++) Wd.move(p, 0, -5); assert(p.y >= Wd.fogY() + 45);
-  S.campaign.best = 60; const q = { x: Wd.pathX(6400), y: 6400 };
+  S.campaign.best = 60; S.zones.lit = ['lisiere']; const q = { x: Wd.pathX(6400), y: 6400 };
   for (let y = 6400; y > Wd.fogY() + 60; y -= 4) { for (let k = 0; k < 4; k++) { const dx = Wd.pathX(y) - q.x, dy = y - q.y, d = Math.hypot(dx, dy) || 1; Wd.move(q, dx / d * Math.min(d, 6), dy / d * Math.min(d, 6)); } assert(Math.abs(q.y - y) < 12, `bloqué vers ${y}`); }
   for (const pl of Wc.PLACES) { const a = { ...Wc.SPAWN }; for (let i = 0; i < 700; i++) { const dx = pl.x - a.x, dy = pl.y + 30 - a.y, d = Math.hypot(dx, dy) || 1; Wd.move(a, dx / d * 3, dy / d * 3); } assert(Math.hypot(a.x - pl.x, a.y - pl.y) < Wc.REACH + pl.r * 0.4, pl.id); }
 });
@@ -265,7 +271,7 @@ await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucun
   old.team = [null, null, null, ids[0], ids[1], ids[2]]; old.mons[ids[1]].lvl = 20; assert.equal(hydrate(old).team.filter(Boolean).length, 3);
 });
 await test('aucune capture : seules les Sphères donnent des créatures', () => {
-  const before = Object.keys(S.mons).length; strong(); for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
+  const before = Object.keys(S.mons).length; strong(); S.zones.lit = ['lisiere']; for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
 });
 await test('héros : bonus appliqué à la bonne ligne, texte exact, classe et nom conservés ou nettoyés', () => {
   newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.invalidateTeam();
@@ -295,6 +301,36 @@ await test('début adouci : force toujours croissante, sans saut brutal, courbe 
   assert(Math.abs(F.foeMult(60) - 0.9 * 1.068 ** 59) < 1e-9); assert.deepEqual(F.foeStart(14), { hp: 1, atk: 1 }); assert.deepEqual(F.bossMult(25), { hp: 4, atk: 1.25 });
   assert(F.foeStart(1).atk < 0.7 && F.foeStart(1).hp > 2);
 });
+await test('mini-boss : un par fin de zone, nommé, de plus en plus fort ; la carapace se fend, étourdit et revient', () => {
+  assert.deepEqual(Object.keys(MINIBOSS).map(Number), Wc.ZONES.slice(1).map((z) => z.from - 1)); let last = 0;
+  for (const [f, m] of Object.entries(MINIBOSS)) { const e = K.encounter('campaign', Number(f)); assert.equal(e.title, m.name); assert.equal(e.units[0].sp.name, m.name); assert(e.power > last && traitText(e.trait)); last = e.power; assert(e.power > K.encounter('campaign', Number(f) - 1).power * 1.3, f); }
+  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam();
+  const boss = (types) => ({ ...K.encounter('campaign', 5).units[0], hp: 1e9, trait: { shell: types } });
+  const run = (types) => { const b = B.createBattle({ allies: P.teamStats().members, foes: [boss(types)], rng: seeded(4), time: 60 }); const out = []; while (!b.over) { B.step(b, 0.05); out.push(...b.out.map((e) => e.t)); b.out = []; } return out; };
+  const good = run(TYPE_KEYS), none = run([]); assert(good.includes('break') && good.includes('shell')); assert(none.includes('crack'), 'les ultimes fendent toujours'); assert(good.filter((t) => t === 'break').length > none.filter((t) => t === 'break').length);
+});
+await test('expédition : portes stables, blessures gardées, repos, bénédictions, défaite sans perte, équipe rendue', () => {
+  newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); strong(); const home = [...S.team];
+  assert(!Exp.start('lisiere', 2)); assert(!Exp.start('nulle')); assert(Exp.start('lisiere')); assert(!Exp.start('lisiere'));
+  for (let step = 0; step < EXPED.steps; step++) { const r = { ...Exp.run(), step }; assert.deepEqual(Exp.doors(r), Exp.doors(r)); assert(Exp.doors(r).some(Exp.isFight)); if (step === 3 || step === 6) assert(Exp.doors(r).some((d) => d.kind === 'repos')); }
+  assert.equal(Exp.choose(9), null); Exp.choose(0); assert.match(K.blocker('exped', 1), /Aucune/); const w = fight('exped', 0, Exp.token()); assert(w.win && !w.done && w.loot.gold > 0);
+  assert.equal(Exp.choose(0), null); assert(!Exp.bless('rien')); assert.equal(new Set(Exp.offers()).size, 3); assert(Exp.bless(Exp.offers()[0])); assert.equal(Exp.run().step, 1);
+  const id = S.team[0]; Exp.run().hp[id] = 0; assert(!Exp.allies().some((u) => u.id === id)); Exp.run().hp[S.team[2]] = 0.4; assert.equal(Exp.allies().find((u) => u.id === S.team[2]).start, 0.4);
+  const copy = hydrate(JSON.parse(JSON.stringify(S))).exped; assert.deepEqual(copy.run, S.exped.run);
+  Exp.run().step = 3; const i = Exp.doors().findIndex((d) => d.kind === 'repos'); Exp.choose(i); assert.equal(Exp.hpOf(id), EXPED.raise); assert(Math.abs(Exp.hpOf(S.team[2]) - 0.8) < 1e-9);
+  P.toggleTeam(S.team[4]); Exp.stop(); assert.deepEqual(S.team, home); assert.equal(Exp.best('lisiere'), 0);
+  S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.exped.best.lisiere = 30; assert(Exp.start('lisiere', 31)); Exp.choose(0); const l = fight('exped', 0, Exp.token()); assert.equal(l.done, 'perdu'); assert.equal(Exp.run(), null); assert.deepEqual(S.team, home); S.exped.best = {};
+  strong(); const c = S.res.crystals; assert(expedition(fight, 'lisiere')); assert.equal(Exp.best('lisiere'), 1); assert(S.res.crystals >= c + 80); const c2 = S.res.crystals; assert(expedition(fight, 'lisiere', 1)); assert(S.res.crystals < c2 + 80);
+  const bad = JSON.parse(JSON.stringify(S)); bad.exped = { best: { lisiere: 2, x: 5 }, run: { zone: 'lisiere', tier: 99, step: 99, seed: 'a', home: S.team, hp: { 1: 'x', '<b>': 1 }, bless: ['constructor', 'braise'], phase: 'combat' } };
+  const h = hydrate(bad).exped; assert.deepEqual(h.best, { lisiere: 2 }); assert.equal(h.run.tier, 3); assert.equal(h.run.step, EXPED.steps - 1); assert.deepEqual(h.run.bless, ['braise']); assert.equal(h.run.phase, 'portes');
+  bad.exped.run.home = 'x'; assert.equal(hydrate(bad).exped.run, null); for (const b of Object.values(BLESSINGS)) assert(!/undefined|NaN/.test(H.effectText(b)));
+});
+await test('zone : détours une seule fois, lanterne après les trois pièces, ancienne partie jamais bloquée', () => {
+  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); strong(); K.rollSeasons();
+  assert.equal(Zn.openDetours().length, 4); const w = fight('detour', 0, 'terrier'); assert(w.win && w.loot.crystals === 60); assert(!K.startBattle('detour', 0, 'terrier')); assert.equal(Zn.openDetours().length, 3);
+  for (let i = 0; i < 5; i++) fight('campaign', S.campaign.best); assert.equal(S.campaign.best, 6); assert(!K.startBattle()); explore(fight); assert(Zn.isLit('lisiere')); assert(fight('campaign', 6).win);
+  const old = JSON.parse(JSON.stringify(S)); delete old.zones; old.campaign.best = 40; assert.deepEqual(hydrate(old).zones.lit, ['lisiere']); old.campaign.best = 3; assert.deepEqual(hydrate(old).zones.lit, []);
+});
 await test('niveaux de classe : seule la classe portée apprend, rattrapage, plafond relevé par le gardien, talents libres', () => {
   newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); S.story.done = ['pierres'];
   assert(QUESTS.some((q) => q.id === H.HEROES.portecime.quest)); const mid = QUESTS.findIndex((q) => q.id === 'pierres') / QUESTS.length; assert(mid > 0.4 && mid < 0.7);
@@ -308,14 +344,14 @@ await test('niveaux de classe : seule la classe portée apprend, rattrapage, pla
   for (const k of H.released()) for (const t of H.HEROES[k].talents.flat()) assert(!/undefined|NaN/.test(H.effectText(t)) && t.name);
 });
 await test('histoire : données complètes, personnages et lieux accessibles à pied', () => {
-  newGame(); assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length); S.campaign.best = 75;
+  newGame(); assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length); S.campaign.best = 75; S.zones.lit = ['lisiere'];
   let zone = -1;
   for (const q of QUESTS) { assert(NPCS[q.npc] && q.ask.length && q.end.length && q.todo && Object.keys(q.reward).length, q.id); assert(NPCS[q.npc].zone >= zone, `${q.id} dans l'ordre`); zone = NPCS[q.npc].zone; if (q.kind === 'find') assert.equal(q.spots.length, q.goal); if (q.kind === 'pick') assert(q.goal <= Wd.map().nodes.filter((n) => n.zone === zone).length); }
-  const targets = [...Object.keys(NPCS).map((k) => ({ k, reach: 84, ...St.npcPos(k) })), ...QUESTS.filter((q) => q.kind === 'find').flatMap((q) => St.spotsOf(q).map((x) => ({ k: q.id + x.i, reach: 74, x: x.x, y: x.y }))), { k: 'gardien', reach: 150, ...St.guardian() }];
+  const targets = [...Object.keys(NPCS).map((k) => ({ k, reach: 84, ...St.npcPos(k) })), ...QUESTS.filter((q) => q.kind === 'find').flatMap((q) => St.spotsOf(q).map((x) => ({ k: q.id + x.i, reach: 74, x: x.x, y: x.y }))), { k: 'gardien', reach: 150, ...St.guardian() }, ...DETOURS.map((d) => ({ k: d.id, reach: 125, ...Zn.detourPos(d) })), ...Object.keys(EXTRAS).flatMap((z) => [{ k: 'expédition', reach: 115, ...Zn.expedPos(z) }, { k: 'lanterne', reach: 105, ...Zn.lampPos(z) }])];
   for (const t of targets) {
     assert(t.x > 60 && t.x < Wc.WIDTH - 60, t.k);
     const a = { x: Wd.pathX(t.y), y: t.y }; let best = 1e9;
-    for (let i = 0; i < 400; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; best = Math.min(best, d); Wd.move(a, dx / d * 3, dy / d * 3); }
+    for (let i = 0; i < 700; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; best = Math.min(best, d); Wd.move(a, dx / d * 3, dy / d * 3); }
     assert(best < t.reach - 8, `${t.k} à ${best.toFixed(0)}`);
   }
 });
@@ -325,7 +361,9 @@ await test('histoire : le chapitre entier se joue, sans saut ni double récompen
   S.res.crystals = 900; G.pull('standard', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
   assert(St.accept()); S.campaign.best = 3; assert(St.finish()); assert(St.accept());
   assert.deepEqual(St.progress(St.current()), { n: 0, goal: 4 }); Wd.map().nodes.filter((n) => n.zone === 0).slice(0, 4).forEach((n) => Wd.pickNode(n)); assert(St.finish());
-  assert(St.accept()); assert(!St.finish()); S.campaign.best = 5; assert(!St.finish()); S.campaign.best = 6; assert(St.finish());
+  assert(St.accept()); assert.equal(St.objective().text, 'La Ravine aux racines'); assert(!St.finish()); S.exped.best.lisiere = 1; assert(St.finish());
+  assert(St.accept()); assert.match(St.objective().text, /1 sur 3/); S.campaign.best = 6; assert(!Wd.isOpen(1)); assert.match(K.blocker('campaign', 6), /lanterne/); assert(!Zn.light('lisiere'));
+  S.zones.cleared.push('rodeurs'); assert.equal(St.objective().text, 'Rallume la lanterne'); assert(!St.finish()); assert(Zn.light('lisiere')); assert(!Zn.light('lisiere')); assert(Wd.isOpen(1) && !K.blocker('campaign', 6)); assert(St.finish());
   assert(St.accept()); assert.equal(St.spots().length, 3); assert(St.find(1)); assert.equal(St.find(1), null);
   assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).story, S.story);
   assert(St.find(0) && St.find(2) && St.finish()); assert.match(K.blocker('gardien', 1), /parler/);

@@ -5,6 +5,8 @@ import * as W from '../data/world-config.js';
 import { CHAPTERS, NPCS, QUESTS } from '../data/story-config.js';
 import { grant, track } from './progression.js';
 import * as World from './world.js';
+import * as Zones from './zones.js';
+import { EXTRAS } from '../data/zones-config.js';
 
 export const current = () => QUESTS.find((q) => !S.story.done.includes(q.id)) || null;
 const zoneOf = (q) => NPCS[q.npc].zone;
@@ -15,7 +17,9 @@ export function progress(q) {
     : q.kind === 'stage' ? S.campaign.best
       : q.kind === 'pick' ? World.map().nodes.filter((k) => k.zone === zoneOf(q) && S.world.nodes[k.id]).length   // tout ramassage passé compte : on n'attend jamais la repousse
         : q.kind === 'find' ? S.story.found.length
-          : +beaten(q.goal);
+          : q.kind === 'exped' ? S.exped.best[W.ZONES[zoneOf(q)].id] || 0
+            : q.kind === 'lamp' ? (Zones.isLit(W.ZONES[zoneOf(q)].id) ? q.goal : Zones.pieces(W.ZONES[zoneOf(q)].id).filter((k) => k.got).length)
+              : +beaten(q.goal);
   return { n: Math.min(n, q.goal), goal: q.goal };
 }
 /** offre : à accepter. cours : à faire. rendre : revenir voir le personnage. */
@@ -77,7 +81,8 @@ export function guardian() {
 /** Ce que la boussole indique : l'étape suivante de l'histoire, puis la campagne. */
 export function objective() {
   const q = current(), st = stateOf(q);
-  const camp = { ...World.stagePos(S.campaign.best), text: `Palier ${S.campaign.best}` };
+  const dark = Object.keys(EXTRAS).find((z) => !Zones.isLit(z)), next = W.ZONES.findLastIndex((z) => S.campaign.best >= z.from);
+  const camp = dark && !World.isOpen(next) ? Zones.lampGoal(dark) : { ...World.stagePos(S.campaign.best), text: `Palier ${S.campaign.best}` };
   if (!q || (st === 'offre' && !World.isOpen(zoneOf(q)))) return camp;
   if (st !== 'cours') return { ...npcPos(q.npc), text: st === 'rendre' ? `Reviens voir ${NPCS[q.npc].name}` : `Parle à ${NPCS[q.npc].name}` };
   const p = progress(q), count = `${p.n} sur ${p.goal}`;
@@ -85,6 +90,8 @@ export function objective() {
   if (q.kind === 'mons') { const c = W.PLACES.find((k) => k.id === 'cercle'); return { x: c.x, y: c.y, text: `Appelle des compagnons, ${count}` }; }
   if (q.kind === 'find') return { ...near(spots(q)), text: `${q.title}, ${count}` };
   if (q.kind === 'pick') { const left = World.map().nodes.filter((k) => k.zone === zoneOf(q) && !S.world.nodes[k.id]); return { ...near(left), text: `${q.title}, ${count}` }; }
+  if (q.kind === 'exped') { const z = W.ZONES[zoneOf(q)].id; return { ...Zones.expedPos(z), text: EXTRAS[z].expedition.name }; }
+  if (q.kind === 'lamp') return Zones.lampGoal(W.ZONES[zoneOf(q)].id);
   if (q.kind === 'boss') { const g = guardian(); return g ? { x: g.x, y: g.y, text: g.chapter.boss } : camp; }
   return camp;
 }

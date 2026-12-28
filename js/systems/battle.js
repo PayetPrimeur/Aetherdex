@@ -5,6 +5,7 @@
 // - Emplacements 0-1 = ligne avant, 2-4 = ligne arrière. L'avant protège l'arrière des attaques de mêlée.
 import { rand } from '../core/rng.js';
 import { affinity, isFront, TEMPO, RAID_RAGE } from '../core/formulas.js';
+import { NEST_HEAL, SHELL } from '../data/zones-config.js';
 import { ROLES, STATUS, TYPE_KIT } from '../data/skills.js';
 
 export const ALLY = 0, FOE = 1;
@@ -12,8 +13,9 @@ export const ALLY = 0, FOE = 1;
 /** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss } */
 export function createBattle({ allies, foes, time = 90, endless = false, rng = rand }) {
   const make = (s, side) => ({
-    ...s, uid: `${side}-${s.slot}`, side, max: s.hp, energy: side === ALLY ? 30 : 10, gauge: rng() * 50, cd: 1,
+    ...s, uid: `${side}-${s.slot}`, side, max: s.hp, hp: s.hp * (s.start ?? 1), energy: Math.min(100, (side === ALLY ? 30 : 10) + (s.spark || 0)), gauge: rng() * 50, cd: 1,
     st: [], act: null, shield: 0, alive: true, dealt: 0, healed: 0,
+    shell: s.trait?.shell ? { left: SHELL.hits, types: s.trait.shell, back: 0 } : null,
   });
   return {
     units: [...allies.map((s) => make(s, ALLY)), ...foes.map((s) => make(s, FOE))],
@@ -55,10 +57,22 @@ function strike(B, u, f, mult, { crit = false, apply = 0 } = {}) {
   const isCrit = crit || B.rng() < u.crit;
   // Fatigue : passé 45 s, les dégâts montent pour qu'aucun combat ne s'éternise.
   const tired = 1 + Math.max(0, B.t - 45) * 0.03;
-  const dmg = atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
+  const cover = shellHit(B, u, f);
+  const dmg = cover * atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
   damage(B, f, dmg, { from: u, crit: isCrit, aff });
   if (apply && f.alive) afflict(B, u, [f], apply);
   return dmg;
+}
+/** Carapace : freine les coups. Un type efficace ou un ultime la fend ; brisée, elle laisse la cible étourdie puis revient. */
+function shellHit(B, u, f) {
+  const s = f.shell;
+  if (!s || s.left <= 0) return 1;
+  if (u.sp.types.some((t) => s.types.includes(t)) || B.cur?.u === u) {
+    s.left--;
+    if (s.left <= 0) { s.back = B.t + SHELL.back; put(B, u, f, 'etourdi', SHELL.stun); say(B, 'break', { u: f.uid }); return 1; }
+    say(B, 'crack', { u: f.uid });
+  }
+  return SHELL.cut;
 }
 function damage(B, f, dmg, { from = null, crit = false, aff = 1, dot = false } = {}) {
   const block = Math.min(f.shield, dmg);
@@ -142,6 +156,7 @@ function turn(B, u) {
     if (d.hot) heal(B, null, u, u.max * d.hot);
     s.left--;
   }
+  if (u.trait?.nest && alive(B, u.side).length > 1) heal(B, null, u, u.max * NEST_HEAL);
   u.st = u.st.filter((s) => s.left > 0);
   if (stunned) { say(B, 'stun', { u: u.uid }); return; }
   if (u.cd > 0) u.cd--;
@@ -192,6 +207,7 @@ export function step(B, dt) {
   const ready = [];
   for (const u of B.units) {
     if (!u.alive) continue;
+    if (u.shell && u.shell.left <= 0 && B.t >= u.shell.back) { u.shell.left = SHELL.hits; say(B, 'shell', { u: u.uid }); }
     if (u.act) {
       const c = u.act;
       c.left -= dt;

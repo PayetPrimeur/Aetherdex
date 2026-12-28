@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-0b6dff6cb5';
+const CACHE = 'aetherdex-53f5a2e1c7';
 const FILES = [
  "./",
  "css/animations.css",
@@ -39,12 +39,14 @@ const FILES = [
  "js/data/story-config.js",
  "js/data/types.js",
  "js/data/world-config.js",
+ "js/data/zones-config.js",
  "js/firebase/cloud-save.js",
  "js/firebase/firebase-config.js",
  "js/main.js",
  "js/platform/platform.js",
  "js/systems/battle.js",
  "js/systems/combat.js",
+ "js/systems/expedition.js",
  "js/systems/gacha.js",
  "js/systems/idle.js",
  "js/systems/progression.js",
@@ -52,11 +54,13 @@ const FILES = [
  "js/systems/runes.js",
  "js/systems/story.js",
  "js/systems/world.js",
+ "js/systems/zones.js",
  "js/ui/arena-view.js",
  "js/ui/battle-view.js",
  "js/ui/collection-view.js",
  "js/ui/dom.js",
  "js/ui/dungeons-view.js",
+ "js/ui/expedition-view.js",
  "js/ui/gacha-view.js",
  "js/ui/hero-view.js",
  "js/ui/intro-view.js",

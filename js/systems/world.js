@@ -3,6 +3,7 @@ import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { seeded, randInt } from '../core/rng.js';
 import * as W from '../data/world-config.js';
+import { EXTRAS } from '../data/zones-config.js';
 import { idleRates } from '../core/formulas.js';
 import { TYPE_KEYS } from '../data/types.js';
 import { byId } from '../data/catalog-provider.js';
@@ -13,7 +14,8 @@ const CAMP_TOP = W.HEIGHT - W.CAMP_H;
 export const zoneTop = (i) => CAMP_TOP - (i + 1) * W.ZONE_H;
 /** Contrée d'une ordonnée : -1 = campement. */
 export const zoneAt = (y) => (y >= CAMP_TOP ? -1 : Math.min(W.ZONES.length - 1, Math.floor((CAMP_TOP - y) / W.ZONE_H)));
-export const isOpen = (i) => i < 0 || S.campaign.best >= W.ZONES[i].from;
+/** Une zone s'ouvre quand son palier est atteint et, si la précédente a une lanterne, quand elle est rallumée. */
+export const isOpen = (i) => i < 0 || (S.campaign.best >= W.ZONES[i].from && (i === 0 || !EXTRAS[W.ZONES[i - 1].id]?.lamp || S.zones.lit.includes(W.ZONES[i - 1].id)) && isOpen(i - 1));
 export const openCount = () => W.ZONES.filter((_, i) => isOpen(i)).length;
 /** Limite nord accessible : au-delà, la brume. */
 export const fogY = () => zoneTop(openCount() - 1);
@@ -58,6 +60,14 @@ function build() {
     const x = 30 + rng() * (W.WIDTH - 60), y = CAMP_TOP + rng() * W.CAMP_H, d = Math.hypot((x - W.CAMP.x) / 1.05, y - W.CAMP.y);
     if (d > 410 && Math.abs(x - pathX(y)) > 100 && clear(x, y, 40)) props.push({ kind: rng() < 0.75 ? 'sapin' : 'buisson', x: Math.round(x), y: Math.round(y), s: 0.9 + rng() * 0.5, v: Math.floor(rng() * 3) });
   }
+  // Un lieu de zone chasse les ressources posées dessus : elles se décalent sur le côté, sans changer d'identifiant.
+  W.ZONES.forEach((z, i) => {
+    const e = EXTRAS[z.id]; if (!e) return;
+    for (const o of [...e.detours, e.expedition]) {
+      const y = zoneTop(i) + W.ZONE_H * o.f, x = Math.min(W.WIDTH - 110, Math.max(110, pathX(y) + o.side * (o === e.expedition ? 300 : 320)));
+      for (const n of nodes) if (Math.hypot(n.x - x, n.y - y) < 125) { n.x = Math.round(x + (x > W.WIDTH / 2 ? -150 : 150)); n.y = Math.round(n.y + 40); }
+    }
+  });
   return { props, nodes };
 }
 let made = null;

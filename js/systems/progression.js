@@ -1,4 +1,4 @@
-// Progression : collection, niveaux, étoiles, éveil, équipe, améliorations de compte, énergie.
+// Progression : collection, niveaux, étoiles, éveil, équipe, améliorations de compte.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { randInt, pick } from '../core/rng.js';
@@ -23,7 +23,7 @@ export function pay(cost) {
   changed('res');
   return true;
 }
-/** Récompense générique : {gold, crystals, dust, frags, energy, essence:{type:n}}. */
+/** Récompense générique : {gold, crystals, dust, frags, essence:{type:n}}. */
 export function grant(reward) {
   for (const [k, n] of Object.entries(reward)) {
     if (k === 'essence') for (const [t, v] of Object.entries(n)) S.res.essence[t] = (S.res.essence[t] || 0) + v;
@@ -142,8 +142,8 @@ export function toggleTeam(id) {
   return 'ok';
 }
 /** Meilleure équipe : puissance et synergies, avec un gardien et un soutien quand c'est rentable, puis placement par rôle. */
-export function autoTeam() {
-  const solo = new Map(ownedList().map((m) => [m.id, F.powerOf(monStats(m).battle)]));
+export function autoTeam(skip = () => false) {
+  const solo = new Map(ownedList().filter((m) => !skip(m.id)).map((m) => [m.id, F.powerOf(monStats(m).battle)]));
   if (!solo.size) return;
   const best = [...solo.keys()].sort((a, b) => solo.get(b) - solo.get(a)).slice(0, 24);
   const score = (ids) => {
@@ -276,24 +276,14 @@ export function buyUpgrade(key) {
   return true;
 }
 
-/* ---------- Compte et énergie ---------- */
+/* ---------- Compte ---------- */
 export function playerXp(n) {
   S.player.xp += n;
   while (S.player.xp >= F.playerXpNeed(S.player.lvl)) {
     S.player.xp -= F.playerXpNeed(S.player.lvl);
     S.player.lvl++;
     S.res.crystals += 30;
-    S.res.energy = Math.max(S.res.energy, F.energyMax(S.player.lvl));
-    emit('toast', { text: `Niveau de compte ${S.player.lvl} : +30 cristaux, énergie pleine`, rarity: 'legendaire' });
+    emit('toast', { text: `Niveau de compte ${S.player.lvl} : +30 cristaux`, rarity: 'legendaire' });
     changed('res');
   }
-}
-export function regenEnergy(now = Date.now()) {
-  const max = F.energyMax(S.player.lvl);
-  if (S.res.energy >= max || now < S.res.energyAt) { S.res.energyAt = now; return; }
-  const n = Math.floor((now - S.res.energyAt) / 1000 / F.ENERGY_SECONDS);
-  if (n <= 0) return;
-  S.res.energy = Math.min(max, S.res.energy + n);
-  S.res.energyAt += n * F.ENERGY_SECONDS * 1000;
-  changed('res');
 }

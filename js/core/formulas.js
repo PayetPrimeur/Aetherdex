@@ -167,8 +167,6 @@ export const winGold = (stage) => idleRates(stage).gold / 12;
 
 /* ---------- Compte ---------- */
 export const playerXpNeed = (lvl) => Math.round(60 * 1.25 ** (lvl - 1));
-export const energyMax = (lvl) => 60 + lvl * 2;
-export const ENERGY_SECONDS = 60;                              // 1 énergie par minute
 
 /* ---------- Affichage ---------- */
 const UNITS = ['', 'k', 'M', 'Md', 'B', 'Bd', 'T', 'Td'];

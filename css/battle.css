@@ -136,3 +136,13 @@
 .formation .card img { max-width: 78px; }
 .formation .slot { border: 1.5px dashed var(--line); background: none; border-radius: var(--r-m); min-height: 112px; color: var(--ink-2); }
 .formation .picked { outline: 3px solid var(--paper); outline-offset: 1px; }
+
+#prep-hint[hidden] { display: none; }
+.trait { font-size: 13.5px !important; padding: 8px 12px; border-radius: var(--r-m); background: #3a2c22; color: #ffe3b8; text-align: left !important; }
+.spot .hpb { margin: 2px 6px 4px; }
+.bench .hpb { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 4px; }
+.shell-pips { display: flex; gap: 3px; justify-content: center; margin-top: 4px; }
+.shell-pips i { width: 13px; height: 8px; border-radius: 2px; background: #cfe4ff; box-shadow: 0 0 0 1.5px #0d1a20; }
+.shell-pips .off { background: #3b4a55; }
+.shelled .body img { filter: drop-shadow(0 0 2px #cfe4ff) drop-shadow(0 0 9px #9fc4ef); }
+@media (max-height: 480px) { .trait { display: none; } }

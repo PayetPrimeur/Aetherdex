@@ -3,7 +3,7 @@
 export const GUARDIANS_TOTAL = 9;
 export const CHAPTERS = [
   // from : palier à atteindre avant le gardien. level : palier dont il a la force.
-  { id: 1, name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', type: 'sol', from: 61, level: 64, time: 120, reward: { crystals: 600, frags: 60, dust: 300 } },
+  { id: 1, name: 'La terre pâle', boss: 'Le Mangeur d\'aubes', type: 'sol', from: 61, level: 98, time: 120, reward: { crystals: 600, frags: 60, dust: 300 } },
 ];
 
 // zone : -1 = campement, sinon rang de la contrée. dx, dy : décalage depuis la Lanterne ou depuis l'entrée de la contrée.
@@ -19,7 +19,7 @@ export const NPCS = {
 };
 
 // kind : mons (posséder n créatures), stage (atteindre le palier n), pick (ramasser n ressources dans la contrée),
-//        find (trouver les lieux de spots dans la contrée), boss (vaincre le gardien du chapitre n).
+//        find (trouver les lieux de spots dans la zone), exped (réussir l'expédition de la zone), lamp (rallumer sa lanterne), boss (vaincre le gardien du chapitre n).
 // Dans tous les cas on revient ensuite parler au personnage.
 export const QUESTS = [
   { id: 'compagnons', npc: 'ysee', kind: 'mons', goal: 5, title: 'Pas tout seul', todo: 'Appelle 5 compagnons au Cercle',
@@ -27,13 +27,16 @@ export const QUESTS = [
     end: ['Cinq, et aucun ne t\'a mordu. Le vieux Veilleur ne s\'était pas trompé.'], reward: { gold: 300 } },
   { id: 'sentier', npc: 'ysee', kind: 'stage', goal: 3, title: 'Le premier pas', todo: 'Gagne les 2 premiers combats du sentier',
     ask: ['Au nord, un sentier. La brume y a laissé des bêtes, et elles barrent le passage.', 'Place les plus solides devant. Gagne deux combats, puis reviens me voir.'],
-    end: ['Tu as vu ? La brume a reculé d\'un pas.', 'Neuf gardiens la soufflent, un par terre. Le nôtre s\'appelle le Mangeur d\'aubes. Commence par trouver Tobin, à la Lisière.'], reward: { crystals: 60 } },
+    end: ['Tu as vu ? La brume a reculé d\'un pas.', 'Neuf gardiens la soufflent, un par biome. Le nôtre s\'appelle le Mangeur d\'aubes. Commence par trouver Tobin, à la Lisière.'], reward: { crystals: 60 } },
 
   { id: 'bois', npc: 'tobin', kind: 'pick', goal: 4, title: 'De quoi tenir la nuit', todo: 'Ramasse 4 ressources dans la Lisière pâle',
     ask: ['Un Appelé. Bon. Tu as des mains, au moins ?', 'Ramasse ce qui traîne dans la Lisière. Quatre trouvailles, et on fera un vrai feu.'],
     end: ['Ça brûlera jusqu\'au matin. S\'il y a un matin.'], reward: { dust: 60 } },
-  { id: 'lisiere', npc: 'tobin', kind: 'stage', goal: 6, title: 'La Lisière respire', todo: 'Libère la Lisière pâle, palier 5',
-    ask: ['Le gros qui garde le bout du sentier, il dort sur mes meilleurs arbres.', 'Fais-le partir. Je ne te demande pas comment.'],
+  { id: 'ravine', npc: 'tobin', kind: 'exped', goal: 1, title: 'La mèche', todo: 'Va au bout de la Ravine aux racines',
+    ask: ['Chaque zone avait sa lanterne. La nôtre est éteinte, et on l\'a démontée pour la vendre.', 'La mèche est tombée dans la Ravine, à l\'ouest du sentier. En bas, on ne se repose pas : tes bêtes garderont leurs blessures.', 'Choisis bien ton chemin. Tu peux y retourner autant de fois qu\'il faut.'],
+    end: ['Tu l\'as. Et tu as encore tous tes doigts.'], reward: { crystals: 60, dust: 60 } },
+  { id: 'lisiere', npc: 'tobin', kind: 'lamp', goal: 4, title: 'Une lumière de plus', todo: 'Réunis l\'huile et le verre, puis rallume la lanterne',
+    ask: ['Il manque l\'huile, et le verre. L\'huile, ce sont les rôdeurs qui l\'ont, dans leur camp.', 'Le verre, c\'est Vieille-Écorce. Elle dort au bout du sentier, et rien n\'entame sa peau. Sauf le feu, le froid, le poison... et un bon ultime.', 'Si elle te résiste, passe par l\'Arche des profonds, au campement. On y revient plus fort.'],
     end: ['Écoute. Des feuilles. Ça faisait des années.', 'Plus haut, les souches chantent. Nérine te dira pourquoi c\'est mauvais signe.'], reward: { crystals: 80 } },
 
   { id: 'fausses', npc: 'nerine', kind: 'find', goal: 3, title: 'Trois fausses notes', todo: 'Trouve les 3 souches qui chantent faux',
@@ -72,5 +75,5 @@ export const QUESTS = [
     end: ['Tu es allé plus loin que moi.'], reward: { crystals: 150 } },
   { id: 'mangeur', npc: 'eteint', kind: 'boss', goal: 1, title: 'Le Mangeur d\'aubes', todo: 'Affronte le Mangeur d\'aubes, au bout du Seuil',
     ask: ['Il ne garde pas la nuit. Il mange les matins, un par un, depuis toujours.', 'Il est fait de terre et de regrets. L\'eau et les plantes l\'useront.', 'Va. Et si tu trouves ma flamme, garde-la.'],
-    end: ['Le soleil. Je l\'avais oublié, lui aussi.', 'Il en reste huit, sur huit autres terres. On dit que les neuf tenaient une porte fermée, tout en haut.', 'Mais ça, c\'est pour plus tard. Ce matin est à toi.'], reward: { crystals: 300 } },
+    end: ['Le soleil. Je l\'avais oublié, lui aussi.', 'Il en reste huit, dans huit autres biomes. On dit que les neuf tenaient une porte fermée, tout en haut.', 'Mais ça, c\'est pour plus tard. Ce matin est à toi.'], reward: { crystals: 300 } },
 ];

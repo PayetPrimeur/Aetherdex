@@ -2,7 +2,7 @@
 import { S, load, save, backup } from './core/state.js';
 import { on, emit } from './core/events.js';
 import { startLoop } from './core/loop.js';
-import { fmt, duration, energyMax } from './core/formulas.js';
+import { fmt, duration } from './core/formulas.js';
 import { loadCatalog } from './data/catalog-provider.js';
 import * as P from './systems/progression.js';
 import * as K from './systems/combat.js';
@@ -23,6 +23,7 @@ import * as Dungeons from './ui/dungeons-view.js';
 import * as Intro from './ui/intro-view.js';
 import { announce } from './ui/hero-view.js';
 import * as Quests from './ui/quests-view.js';
+import './ui/expedition-view.js';
 import './ui/settings-view.js';
 
 // Chaque vue expose render(conteneur) et leave(). « on » = sujets d'état qui la redessinent.
@@ -57,8 +58,8 @@ const leavePanel = () => { history.replaceState(null, '', location.pathname + lo
 
 function drawTop() {
   const r = S.res;
-  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['energy', `${Math.floor(r.energy)}/${energyMax(S.player.lvl)}`], ['frags', fmt(r.frags)]]
-    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', energy: 'Énergie', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
+  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['dust', fmt(r.dust)], ['frags', fmt(r.frags)]]
+    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', dust: 'Poussière', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
   if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
 }
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */
@@ -105,9 +106,8 @@ async function start() {
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle hero story', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
 
-  P.regenEnergy();
   World.init();
   on('battleStart', () => { if (current) leavePanel(); });
   addEventListener('hashchange', route);
@@ -120,7 +120,7 @@ async function start() {
   startLoop({
     tick: K.tick,
     render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
-    away: () => { P.regenEnergy(); greet(); },
+    away: () => { greet(); },
   });
 
   // Rythmes lents
@@ -134,7 +134,7 @@ async function start() {
     if (current && !editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
     refreshNeeds();
   }, 250);
-  setInterval(() => { P.regenEnergy(); rollQuests(); K.rollSeasons(); }, 5000);
+  setInterval(() => { rollQuests(); K.rollSeasons(); }, 5000);
 
   // Sauvegarde locale : toutes les 5 s si quelque chose a changé, et dès qu'on quitte la page.
   let warned = false;

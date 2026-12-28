@@ -51,6 +51,7 @@ const pct = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',') + ' 
 /** Phrase affichée, toujours tirée des chiffres réels. */
 export function effectText(e, k = 1) {
   if (e.bloom) return `À chaque ultime, toute l'équipe récupère ${pct(e.bloom * k)} de ses PV`;
+  if (e.energy) return `${WHO[e.who]} : commence avec ${e.energy} d'énergie en plus`;
   if (e.crit) return `${WHO[e.who]} : +${pct(e.crit)} de chances de critique`;
   const up = Object.keys(LABEL).filter((s) => e[s]);
   return `${WHO[e.who]} : +${pct(e[up[0]] * k)} ${e.who === 'magie' ? 'puissance magique' : up.map((s) => LABEL[s]).join(' et ')}`;
@@ -61,14 +62,17 @@ export const bonusText = (cls, lvl = 1) => effectText(HEROES[cls], growth(lvl));
 export function withHero(unit, cls, lvl = 1, picks = []) {
   const h = Object.hasOwn(HEROES, cls || '') ? HEROES[cls] : null;
   if (!h) return unit;
-  const out = { ...unit, bloom: 0 }, add = (e, k = 1) => {
-    if (!e || !reaches(e.who, unit)) return;
+  return applyEffects(applyEffects(unit, [h], growth(lvl)), TALENT_AT.map((at, i) => (lvl >= at ? h.talents?.[i]?.[picks[i]] : null)));
+}
+/** Applique une liste d'effets {who, atk, def, hp, spd, crit, bloom} : classe, talents, bénédictions d'expédition. */
+export function applyEffects(unit, list, k = 1) {
+  const out = { ...unit, bloom: unit.bloom || 0 };
+  for (const e of list) {
+    if (!e || !reaches(e.who, unit)) continue;
     for (const s of Object.keys(LABEL)) if (e[s]) out[s] *= 1 + e[s] * k;
     if (e.crit) out.crit = Math.min(1, out.crit + e.crit);
     if (e.bloom) out.bloom += e.bloom * k;
-  };
-  add(h, growth(lvl));
-  TALENT_AT.forEach((at, i) => { if (lvl >= at) add(h.talents?.[i]?.[picks[i]]); });
+  }
   return out;
 }
 
@@ -83,6 +87,6 @@ export const PROLOGUE = [
   { light: 0.08, title: 'Panne de courant', text: 'Ta rue est noire d\'un bout à l\'autre. Il reste une lumière, tout au fond, que tu n\'avais jamais remarquée.' },
   { light: 0.25, title: 'Tu marches vers elle', text: 'Le goudron devient de l\'herbe. L\'air sent la pluie et la cendre. Quand tu te retournes, il n\'y a plus de rue.' },
   { light: 0.5, title: 'Le dernier Veilleur', text: 'Un vieil homme tient debout contre une lanterne immense. « J\'ai appelé aussi loin que j\'ai pu. D\'autres viendront peut-être. Toi, tu es là. »' },
-  { light: 0.75, title: 'Le Mangeur d\'aubes', text: '« Neuf gardiens soufflent la brume, un par terre. Le nôtre dort au bout de celle-ci. Rallume les contrées, une par une, jusqu\'à lui. »' },
+  { light: 0.75, title: 'Le Mangeur d\'aubes', text: '« Neuf gardiens soufflent la brume, un par biome. Le nôtre dort au bout de celle-ci. Rallume les zones, une par une, jusqu\'à lui. »' },
   { light: 1, title: 'La flamme', text: 'Sa main s\'ouvre, et il n\'y a plus personne. La flamme, elle, brûle encore. Elle attend ton nom.' },
 ];

@@ -16,6 +16,10 @@ import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
+import * as Zones from '../systems/zones.js';
+import * as Exp from '../systems/expedition.js';
+import { EXTRAS, DETOURS } from '../data/zones-config.js';
+import { openExpedition } from './expedition-view.js';
 import { talk, look } from './talk-view.js';
 import { toast } from './toasts.js';
 
@@ -32,8 +36,8 @@ const blocked = () => document.body.classList.contains('panel') || !!document.qu
 function things() {
   const list = W.PLACES.map((p) => ({ ...p, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
   const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
-  list.push({
-    id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.boss ? `Gardien du palier ${s}` : `Palier ${s}`,
+  if (World.isOpen(World.zoneAt(at.y))) list.push({
+    id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
     verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `Puissance ${fmt(enc.power)}, la tienne ${fmt(teamStats().power)}`,
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
@@ -42,9 +46,25 @@ function things() {
   for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
   const gd = Story.guardian();
   if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `Puissance ${fmt(e.power)}, la tienne ${fmt(teamStats().power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
+  // Détours, expéditions et lanternes de zone
+  for (const d of Zones.openDetours()) {
+    const o = Zones.detourPos(d), e = K.encounter('detour', 0, d.id);
+    if (d.hidden && Math.hypot(o.x - S.world.x, o.y - S.world.y) > 290) continue;
+    list.push({ id: 'det-' + d.id, x: o.x, y: o.y, reach: 125, foe: e, name: d.name, verb: 'Combattre', sub: `Puissance ${fmt(e.power)}, la tienne ${fmt(teamStats().power)}`, run: () => { if (!prepare('detour', 0, d.id)) toast('Il te faut une équipe.'); } });
+  }
+  for (const z of Zones.openExtras()) {
+    const c = EXTRAS[z].expedition, mine = Exp.run()?.zone === z, lit = Zones.isLit(z), n = Zones.pieces(z).filter((k) => k.got).length;
+    list.push({ id: 'exp-' + z, gate: true, ...Zones.expedPos(z), reach: 115, name: c.name, sub: mine ? `Étape ${Exp.run().step + 1} en cours` : Exp.best(z) ? `Profondeur ${Exp.best(z)} atteinte` : 'Expédition', verb: mine ? 'Reprendre' : 'Entrer', run: () => openExpedition(z) });
+    list.push({ id: 'lamp-' + z, lamp: true, lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
+  }
   // Les compagnons qui ne suivent pas le Veilleur se reposent au campement.
   teamStats().members.slice(3).forEach((m, i) => list.push({ id: 'm' + m.id, x: W.CAMP.x + [-105, -40, 78][i], y: W.CAMP.y + [98, 142, 104][i], reach: 62, mon: m, name: m.sp.name, verb: 'Parler', run: () => action.run('mon', { id: m.id }) }));
   return list;
+}
+
+function lamp(z) {
+  if (Zones.light(z)) { sfx.reveal(3); haptic('heavy'); return; }
+  openDialog(() => `<h1>Lanterne de zone</h1>${Zones.isLit(z) ? '<p>Elle éclaire de nouveau. La brume ne reviendra pas ici.</p>' : `<p>Réunis ses trois pièces pour la rallumer et faire reculer la brume.</p><ul class="pieces">${Zones.pieces(z).map((k) => `<li class="${k.got ? 'got' : ''}"><b>${k.name[0].toUpperCase() + k.name.slice(1)}</b><small>${k.got ? 'Trouvé' : `À chercher ${k.from}`}</small></li>`).join('')}</ul>`}<button class="btn main full" data-act="close">Continuer</button>`);
 }
 
 /* ---------- Commandes ---------- */
@@ -158,7 +178,9 @@ function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 
 
 /** Un décor posé sur un personnage ou un lieu de quête n'est pas dessiné. */
 let spotsKept = null;
-const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf)]);
+const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)])]);
+let trails = null;
+const sides = () => (trails ||= [...DETOURS.filter((d) => !d.hidden).map(Zones.detourPos), ...Object.keys(EXTRAS).map(Zones.expedPos)]);
 const hides = (q) => kept().some((k) => Math.abs(k.x - q.x) < 62 && k.y - q.y < 26 && q.y - k.y < 95);
 
 function draw() {
@@ -184,6 +206,9 @@ function draw() {
     for (let y = Math.min(W.CAMP.y + 60, bot + 60), first = true; y > top - 60; y -= 26) { g[first ? 'moveTo' : 'lineTo'](World.pathX(y), y); first = false; }
     g.stroke();
   }
+  // Petits chemins vers les lieux à l'écart (pas vers ceux qui sont cachés)
+  g.globalAlpha = 0.4; g.lineWidth = 26;
+  for (const o of sides()) if (o.y > top - 60 && o.y < bot + 60 && World.isOpen(World.zoneAt(o.y))) { g.beginPath(); g.moveTo(World.pathX(o.y + 70), o.y + 70); g.quadraticCurveTo((o.x + World.pathX(o.y)) / 2, o.y + 60, o.x, o.y + 6); g.stroke(); }
   if (bot > W.HEIGHT - W.CAMP_H) { g.globalAlpha = 0.6; g.fillStyle = '#4a5a4c'; g.beginPath(); g.ellipse(W.CAMP.x, W.CAMP.y + 45, 330, 220, 0, 0, 7); g.fill(); }
   g.globalAlpha = 1;
 
@@ -197,6 +222,11 @@ function draw() {
     if (t.view) {
       items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 262 : 118)); }]);
       if (t.id === 'lanterne') lights.push([t.x + 44, t.y - 150, 430 + Math.min(200, S.campaign.best * 3) + Math.sin(clock * 3) * 7, 1]); else lights.push([t.x, t.y - 40, 130, 0.7]);
+    } else if (t.gate) {
+      items.push([t.y, () => { baked(Art.placeArt('arche'), t.x, t.y, 0.85); if (t.verb === 'Reprendre') mark(t.x, t.y - 140); }]); lights.push([t.x, t.y - 40, 150, 0.75]);
+    } else if (t.lamp) {
+      items.push([t.y, () => { baked(Art.placeArt('lanterne'), t.x, t.y, 0.66); if (t.ready) mark(t.x, t.y - 180); if (!t.lit) { g.globalAlpha = 0.55; g.fillStyle = '#10161c'; g.fillRect(t.x + 18, t.y - 126, 22, 34); g.globalAlpha = 1; } }]);
+      lights.push(t.lit ? [t.x + 29, t.y - 100, 360, 1] : [t.x, t.y - 40, 80, 0.5]);
     } else if (t.npc) {
       items.push([t.y, () => { sprite(Art.actor(Art.npcLook(t.npc)), t.x, t.y, 90, t.x > S.world.x ? -1 : 1, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.5 + t.x)) * 2); if (t.sign) mark(t.x, t.y - 98, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }]);
       lights.push([t.x, t.y - 34, 125, 0.8]);
@@ -239,7 +269,7 @@ function draw() {
     for (let i = 0; i < 9; i++) { const x = ((i * 137 + clock * (7 + i % 3 * 4)) % (VW + 260)) - 130; g.globalAlpha = 0.4; g.fillStyle = i % 2 ? '#bccad6' : '#98aabb'; g.beginPath(); g.ellipse(x, fy + 14 + Math.sin(clock * 0.6 + i) * 12, 120, 36, 0, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     const nx = W.ZONES[World.openCount()];
-    if (nx && fy > 90 && !$('#banner').classList.contains('show')) { g.textAlign = 'center'; g.fillStyle = '#1a2a33'; g.font = "600 24px 'Chakra Petch', sans-serif"; g.fillText(nx.name, VW / 2, fy - 72); g.font = "600 14px 'Plus Jakarta Sans', sans-serif"; g.fillText(`La brume reculera au palier ${nx.from}`, VW / 2, fy - 48); }
+    if (nx && fy > 90 && !$('#banner').classList.contains('show')) { g.textAlign = 'center'; g.fillStyle = '#1a2a33'; g.font = "600 24px 'Chakra Petch', sans-serif"; g.fillText(nx.name, VW / 2, fy - 72); g.font = "600 14px 'Plus Jakarta Sans', sans-serif"; g.fillText(S.campaign.best >= nx.from || EXTRAS[W.ZONES[World.openCount() - 1].id]?.lamp ? 'Rallume la lanterne pour chasser la brume' : `La brume reculera au palier ${nx.from}`, VW / 2, fy - 48); }
   }
   // Butin ramassé, par-dessus la nuit
   g.textAlign = 'center';
@@ -276,7 +306,7 @@ function size() {
 /* ---------- Carte ---------- */
 function mapHtml() {
   const y = (v) => (v / W.HEIGHT * 100).toFixed(2), f = World.stagePos(S.campaign.best), dot = (o, c) => `<i class="${c}" style="left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${y(o.y)}%"></i>`;
-  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<div class="mz ${open ? '' : 'off'}" style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? `${n} ressource${n > 1 ? 's' : ''} à prendre` : `Brume jusqu'au palier ${z.from}`}</small></div>`; }).join('');
+  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<div class="mz ${open ? '' : 'off'}" style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? `${n} ressource${n > 1 ? 's' : ''} à prendre${EXTRAS[z.id] ? `, lanterne ${Zones.isLit(z.id) ? 'allumée' : 'éteinte'}` : ''}` : 'Sous la brume'}</small></div>`; }).join('');
   return `<h1>Carte</h1><div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${dot(f, 'f')}${dot(S.world, 'me')}</div>
     <p class="small"><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne</p><button class="btn main full" data-act="goHome">Rentrer au campement</button>`;
 }
@@ -299,7 +329,7 @@ export function init() {
   addEventListener('blur', () => keys.clear());
   on('story', () => prompt());
   let zones = World.openCount();
-  on('stage team mons', () => {
+  on('stage team mons zone exped', () => {
     prompt();
     const n = World.openCount();
     if (n > zones) { const z = W.ZONES[n - 1]; setTimeout(() => banner(z.name, 'La brume recule'), 700); }

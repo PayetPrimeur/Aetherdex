@@ -36,8 +36,8 @@ function card(key) {
     body = `<p class="small">${d.desc}</p>${foe && key !== 'raid' ? `<p>Puissance ennemie ${fmt(foe)}, la tienne <b style="color:var(--${mine >= foe ? 'good' : 'bad'})">${fmt(mine)}</b></p>` : ''}<p class="small">${gain}</p>
       ${d.sweep ? `<div class="tools"><label class="field">Étage<select id="d-${key}" data-change="floor" data-k="${key}">${Array.from({ length: max }, (_, i) => max - i).map((n) => `<option value="${n}" ${n === floor ? 'selected' : ''}>${n}${K.isCleared(key, n) ? ', gagné' : ''}</option>`).join('')}</select></label>
       ${d.chooseType ? `<label class="field">Essence<select id="d-type" data-change="dtype">${TYPE_KEYS.map((t) => `<option value="${t}" ${t === typeOf(key) ? 'selected' : ''}>${TYPES[t].label} (${S.res.essence[t] || 0})</option>`).join('')}</select></label>` : ''}</div>` : ''}
-      ${clear ? `<button class="btn main full" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why || `Balayer ×${o.runs}, ${d.energy} énergie chacun`}</button>` : ''}
-      <button class="btn ${clear ? 'line' : 'main'} full" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why && !clear ? why : key === 'tour' ? `Affronter le palier ${floor}` : key === 'raid' ? `Lancer l'assaut (${K.triesLeft()} essais)` : `Combattre, ${d.energy} énergie`}</button>`;
+      ${clear ? `<button class="btn main full" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why || `Balayer ×${Math.min(o.runs, K.triesLeft(key))}, reste ${K.triesLeft(key)}`}</button>` : ''}
+      <button class="btn ${clear ? 'line' : 'main'} full" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why && !clear ? why : key === 'tour' ? `Affronter le palier ${floor}` : key === 'raid' ? `Lancer l'assaut (${K.triesLeft()} essais)` : `Combattre, reste ${K.triesLeft(key)}`}</button>`;
   }
   return `<article class="mode ${open ? '' : 'off'}"><div class="mode-top" style='background-image:${sceneUrl(SCENE[key])}'>${img(face)}<h2>${d.label}</h2></div><div class="mode-body">${body}</div></article>`;
 }
@@ -45,8 +45,8 @@ function card(key) {
 export function render(view) {
   root = view;
   view.innerHTML = `<div class="stack"><h1>Donjons</h1>
-    <section class="stack" style="gap:6px"><p class="small">Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer le combat.</p>
-      <div class="row between wrap"><h3>Balayages par appui</h3><div class="seg">${[1, 10, 25, 50].map((n) => `<button data-act="runs" data-n="${n}" aria-pressed="${o.runs === n}">${n}</button>`).join('')}</div></div>
+    <section class="stack" style="gap:6px"><p class="small">Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer le combat. Les essais reviennent chaque jour, et une défaite n'en coûte pas.</p>
+      <div class="row between wrap"><h3>Balayages par appui</h3><div class="seg">${[1, 3, 5, 10].map((n) => `<button data-act="runs" data-n="${n}" aria-pressed="${o.runs === n}">${n}</button>`).join('')}</div></div>
       <label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire ou mieux</label></section>
     <div class="modes">${Object.keys(DUNGEONS).map(card).join('')}</div></div>`;
 }

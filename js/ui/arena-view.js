@@ -77,7 +77,7 @@ function showChest(l, title) {
 
 on('upgrades', drawUps);
 on('battleEnd', (r) => {
-  const where = r.key === 'campaign' ? `Palier ${r.floor}` : r.key === 'raid' ? 'Raid' : r.key === 'tour' ? `Tour ${r.floor}` : `Donjon, étage ${r.floor}`;
+  const where = r.title ? esc(r.title) : r.key === 'campaign' ? `Palier ${r.floor}` : r.key === 'raid' ? 'Raid' : r.key === 'tour' ? `Tour ${r.floor}` : `Donjon, étage ${r.floor}`;
   addLog(`${where} : ${r.key === 'raid' ? `${F.fmt(r.score)} dégâts` : r.win ? 'victoire' : 'défaite'}`, r.win ? 'legendaire' : '');
 });
 setInterval(() => { if (root && !document.hidden) drawChest(); }, 1000);
