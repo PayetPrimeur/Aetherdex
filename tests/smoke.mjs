@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { S, newGame, hydrate } from '../js/core/state.js';
 import * as State from '../js/core/state.js';
+import { CLASSES, classOf } from '../js/data/classes.js';
+import { roleOf } from '../js/data/skills.js';
+import { creatureSvg } from '../js/ui/sprites.js';
 import { seeded, setRandomSource } from '../js/core/rng.js';
 import { on } from '../js/core/events.js';
 import * as F from '../js/core/formulas.js';
@@ -32,6 +35,16 @@ await test('catalogue : 493 créatures uniques, 4 régions, 18 types, 5 raretés
   assert.equal(new Set(c.map((x) => x.region)).size, 4);
   for (const t of TYPE_KEYS) assert(c.some((x) => x.types.includes(t)), t);
   for (const r of RARITIES) assert(c.some((x) => x.rarity === r), r);
+});
+await test('classes : 10 classes présentes, accordées au rôle, une seule par lignée, portraits valides', () => {
+  const c = Cat.all(), seen = new Set(), line = new Map();
+  for (const s of c) {
+    const k = classOf(s);
+    if (k) { seen.add(k); assert.equal(CLASSES[k].role, roleOf(s)); }
+    if (line.has(s.line)) assert.equal(line.get(s.line), !!k, `lignée ${s.line}`); else line.set(s.line, !!k);
+    for (const shiny of [false, true]) { const svg = creatureSvg(s, shiny); assert(!/undefined|NaN/.test(svg), s.name); }
+  }
+  assert.equal(seen.size, 10);
 });
 await test('affinités : ×1,35 / ×0,75 / ×1', () => {
   assert.equal(F.affinity(['feu'], ['plante']), 1.35);

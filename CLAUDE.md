@@ -1,0 +1,19 @@
+# AetherDex : règles de travail
+
+Jeu solo en français, web app statique, sans étape de build ni dépendance. Romain valide ; Claude code.
+
+## Fonctionnement
+- `main` est la version jouable en ligne. Ne jamais y pousser directement : une branche par version, puis une pull request que Romain accepte.
+- Avant chaque commit : `node tools/build.mjs` puis `node tests/smoke.mjs`.
+- Si un chiffre d'équilibrage change : `node tests/sim.mjs 31 4`, et donner l'avant/après.
+- Contrôler l'écran à 340 et 390 px de large, puis sur ordinateur.
+
+## Architecture
+- Un système (`js/systems`) n'importe jamais `js/ui`. `battle.js` reste pur.
+- Les chiffres vivent dans `js/core/formulas.js` et `js/data/`.
+- Nouveau champ sauvegardé : `fresh()` et `hydrate()` dans `state.js`, plus une migration si le sens change. Une partie existante ne doit jamais être perdue.
+- Tout texte venu du catalogue ou d'une sauvegarde passe par `esc()`.
+
+## Contenu
+- Univers, noms, créatures, classes et visuels 100 % originaux : rien de repris d'un autre jeu.
+- Fantasy sombre aux traits doux. Interface élégante, phrases simples, pas d'étiquettes en capitales.

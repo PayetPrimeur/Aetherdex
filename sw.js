@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-41b51a6d85';
+const CACHE = 'aetherdex-6b90812994';
 const FILES = [
  "./",
  "css/animations.css",
@@ -23,6 +23,7 @@ const FILES = [
  "js/core/state.js",
  "js/data/banners.js",
  "js/data/catalog-provider.js",
+ "js/data/classes.js",
  "js/data/dungeons.js",
  "js/data/events-config.js",
  "js/data/fallback-catalog.js",

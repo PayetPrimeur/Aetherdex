@@ -43,7 +43,7 @@ js/
   main.js                 assemblage et démarrage
   platform/ platform.js   web, web app ou iOS
   core/     state  formulas  events  loop  rng  audio
-  data/     catalog-provider  fallback-catalog  types  skills  banners
+  data/     catalog-provider  fallback-catalog  types  skills  classes  banners
             runes-config  dungeons  events-config
   systems/  battle.js      moteur de bataille pur
             combat.js      campagne, donjons, récompenses, balayage

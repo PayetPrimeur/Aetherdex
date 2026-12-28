@@ -37,7 +37,7 @@ const sheet = () => `<h1>Réglages</h1>
     <div class="row wrap"><button class="btn grow" data-act="importText">Importer le texte</button><button class="btn grow" data-act="importPick">Choisir un fichier</button><input type="file" id="import-file" accept=".json,application/json" data-change="importFile" hidden></div>
     <p class="small">Importer remplace la partie de cet appareil.</p></section>
   <button class="btn danger" data-act="reset">Effacer la partie</button>
-  <p class="small">AetherDex 0.2. Catalogue ${catalogSource()}, ${all().length} créatures.</p>`;
+  <p class="small">AetherDex 0.3. Catalogue ${catalogSource()}, ${all().length} créatures.</p>`;
 
 export function openSettings() { open = true; openDialog(sheet); }
 

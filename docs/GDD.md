@@ -29,6 +29,18 @@ Le meilleur des deux genres : le confort de la récolte passive et du balayage, 
 
 Le rôle vient des stats, l'altération vient du type (brûlure, poison, ralenti, étourdi, armure brisée, affaibli, élan, régénération, ferveur). 5 rôles × 18 types donnent des combinaisons variées sans écrire 493 kits.
 
+## Univers et classes (`js/data/classes.js`)
+
+Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune ligne dure. Environ un tiers des espèces sont des humanoïdes, les autres des monstres. Les classes sont une création d'AetherDex ; elles habillent les rôles sans changer les règles.
+
+| Rôle | Classes |
+|---|---|
+| Gardien | Portecime, Veilleur d'os |
+| Lame | Ferrelune, Rougeserment |
+| Arcaniste | Tissebraise, Scribe du voile |
+| Traqueur | Passebrume, Corvarcher |
+| Soutien | Chanteracine, Lanternier |
+
 ## Monnaies
 
 | Ressource | Vient de | Sert à |

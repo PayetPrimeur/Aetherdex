@@ -3,6 +3,7 @@ import { S, changed } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, TYPE_KEYS, RARITY, RARITIES, STATS, STAT_LABEL, NATURES } from '../data/types.js';
+import { CLASSES, classOf } from '../data/classes.js';
 import { SETS } from '../data/runes-config.js';
 import { all, byId, regionList } from '../data/catalog-provider.js';
 import * as P from '../systems/progression.js';
@@ -12,7 +13,7 @@ import { action, esc, img, monCard, typeTag, starTxt, costTxt, openDialog, $ } f
 import { toast } from './toasts.js';
 
 let root = null, shown = 60, openId = null;
-const f = { sort: 'power', type: '', rarity: '', region: '', scope: 'owned' };
+const f = { sort: 'power', type: '', rarity: '', region: '', form: '', scope: 'owned' };
 
 /* ---------- Bloc équipe (aussi utilisé par le panneau de droite) ---------- */
 export function teamBlock() {
@@ -50,7 +51,8 @@ action('place', ({ i }) => {
 
 /* ---------- Liste ---------- */
 function filtered() {
-  const okSp = (s) => (!f.type || s.types.includes(f.type)) && (!f.rarity || s.rarity === f.rarity) && (!f.region || s.region === Number(f.region));
+  const okSp = (s) => (!f.type || s.types.includes(f.type)) && (!f.rarity || s.rarity === f.rarity) && (!f.region || s.region === Number(f.region))
+    && (!f.form || (f.form === 'monstre' ? !classOf(s) : f.form === 'humain' ? !!classOf(s) : classOf(s) === f.form));
   if (f.scope === 'all') return all().filter(okSp).map((s) => S.mons[s.id] || { id: s.id, locked: true });
   const list = P.ownedList().filter((m) => okSp(byId(m.id)));
   const pow = new Map(f.sort === 'power' ? list.map((m) => [m.id, P.monPower(m)]) : []);
@@ -81,6 +83,7 @@ export function render(view) {
       ${f.scope === 'owned' ? sel('sort', 'Trier par', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['echo', 'Échos'], ['id', 'Numéro']]) : ''}
       ${sel('type', 'Type', [['', 'Tous'], ...TYPE_KEYS.map((k) => [k, TYPES[k].label])])}
       ${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}
+      ${sel('form', 'Forme', [['', 'Toutes'], ['monstre', 'Monstres'], ['humain', 'Humanoïdes'], ...Object.entries(CLASSES).map(([k, c]) => [k, c.label])])}
       ${sel('region', 'Région', [['', 'Toutes'], ...regionList().map((r) => [r.id, r.name])])}
     </div>
     <div id="list"></div></div>`;
@@ -97,12 +100,13 @@ export const leave = () => { root = null; picked = null; };
 
 /* ---------- Fiche ---------- */
 function sheet() {
-  const m = S.mons[openId], sp = byId(openId), c = P.monStats(m), role = ROLES[roleOf(sp)], kit = TYPE_KIT[sp.types[0]], alt = STATUS[kit.status], real = P.levelOf(m);
+  const m = S.mons[openId], sp = byId(openId), c = P.monStats(m), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = TYPE_KIT[sp.types[0]], alt = STATUS[kit.status], real = P.levelOf(m);
   const cap = F.levelCap(m.stars), star = P.starCheck(m), awk = P.awakenCheck(m), inTeam = S.team.includes(m.id);
   const lvlCost = F.levelCost(m.lvl, sp.rarity);
   return `<div class="mon-hero" data-rar="${sp.rarity}">${img(sp, m.shiny, sp.name)}<h1>${esc(sp.name)}</h1>
       <p><span class="rar">${RARITY[sp.rarity].label}</span> ${sp.types.map(typeTag).join(' ')} ${m.shiny ? '<span class="shiny-mark">✦ Chromatique</span>' : ''}</p>${starTxt(m.stars)}</div>
-    <div class="row between"><div><span class="figure">${F.fmt(P.monPower(m))}</span> <small>puissance</small></div><div style="text-align:right"><b>${role.label}</b><br><small>Ligne ${role.row === 'front' ? 'avant' : 'arrière'}</small></div></div>
+    <div class="row between"><div><span class="figure">${F.fmt(P.monPower(m))}</span> <small>puissance</small></div><div style="text-align:right"><b>${role.label}</b><br><small>${cls ? cls.label : 'Monstre'}, ligne ${role.row === 'front' ? 'avant' : 'arrière'}</small></div></div>
+    ${cls ? `<p class="lore">${cls.desc}</p>` : ''}
     <div class="row"><button class="btn ${inTeam ? 'line' : 'main'} grow" data-act="toggleTeam" data-id="${m.id}">${inTeam ? 'Retirer de l\'équipe' : 'Ajouter à l\'équipe'}</button><button class="btn line" data-act="fav" data-id="${m.id}" aria-pressed="${m.fav}">${m.fav ? 'Favori ✓' : 'Favori'}</button></div>
     <div>
       <div class="act"><div><h3>Niveau ${m.lvl} sur ${cap}${real > m.lvl ? ` <small>(${real} par résonance)</small>` : ''}</h3><p class="cost">${m.lvl >= cap ? 'Niveau maximal pour ces étoiles' : costTxt({ gold: lvlCost })}</p></div>

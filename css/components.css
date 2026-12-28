@@ -82,6 +82,8 @@ dialog::backdrop { background: #071115cc; }
 .stats span { color: var(--ink-2); }
 .act { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .act .btn { min-width: 118px; }
+
+.lore { font: 400 18px/1.4 var(--display); color: var(--ink-2); }
 .cost { font-size: 14px; color: var(--ink-2); }
 .cost .no { color: var(--bad); }
 .wheel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }

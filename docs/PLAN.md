@@ -2,7 +2,9 @@
 
 La 0.2 apporte les combats d'équipe, le coffre de veille, la résonance, le balayage, la web app installable et la base iOS. Suite conseillée :
 
-## 0.3 : direction artistique
+## 0.3 : direction artistique (en cours)
+- Fait : fantasy sombre aux traits doux, humanoïdes, 10 classes originales, nouveaux monstres et décors.
+- Reste :
 - Animations d'attaque propres à chaque silhouette, pose d'ultime, décors par région.
 - Tout passe par `js/ui/sprites.js` et `js/ui/battle-view.js` : le moteur ne change pas.
 

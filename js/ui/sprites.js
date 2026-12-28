@@ -2,6 +2,7 @@
 // Si le catalogue fournit une URL dans `sprite`, elle est utilisée à la place.
 import { TYPES } from '../data/types.js';
 import { seeded, pick } from '../core/rng.js';
+import { classOf, CLASSES } from '../data/classes.js';
 
 /* ---------- Couleurs ---------- */
 function hsl(hex) {
@@ -62,6 +63,54 @@ function pattern(kind, c, rng) {
   }
   if (kind === 2) return `<path d="M60 0H130V130H60Z" fill="${c.deep}" fill-opacity=".22"/>`;
   return '';
+}
+
+/* ---------- Humanoïdes ----------
+   Silhouettes élancées, sans contour : cape, torse, tenue et arme propres à chaque classe. */
+const GEAR = {
+  // [derrière le corps, devant le corps]
+  pavois: (c) => ['', `<path d="M12 58 34 50 40 66 36 92 24 104 12 90Z" fill="${c.steel}"/><path d="M12 58 34 50 40 66 36 92 24 104Z" fill="#fff" fill-opacity=".14"/><path d="M24 58 31 74 25 94 17 76Z" fill="${c.acc}"/>`],
+  masse: (c) => [`<path d="M94 104 88 40" stroke="${c.wood}" stroke-width="4.5" stroke-linecap="round"/><path d="M78 40 82 26 94 22 102 32 98 44 86 48Z" fill="${c.bone}"/><circle cx="86" cy="35" r="3" fill="${c.ink}"/><circle cx="95" cy="33" r="3" fill="${c.ink}"/>`, ''],
+  croissant: (c) => [`<path d="M92 66C112 58 116 34 98 16 106 34 102 50 86 58Z" fill="${c.steel}"/><path d="M92 66C108 58 113 38 98 16 109 36 104 54 89 62Z" fill="#fff" fill-opacity=".45"/>`, ''],
+  espadon: (c) => ['', `<path d="M88 62 97 8 104 2 105 12 95 64Z" fill="${c.steel}"/><path d="M92 62 104 2 105 12 95 64Z" fill="#fff" fill-opacity=".35"/><path d="M80 60 103 66" stroke="${c.acc}" stroke-width="5" stroke-linecap="round"/><path d="M91 64 88 78" stroke="${c.wood}" stroke-width="4.5" stroke-linecap="round"/>`],
+  orbe: (c) => ['', `<circle cx="96" cy="50" r="17" fill="${c.glow}" fill-opacity=".22"/><circle cx="96" cy="50" r="9" fill="${c.glow}"/><circle cx="93" cy="47" r="3" fill="#fff" fill-opacity=".8"/><circle cx="24" cy="64" r="4" fill="${c.glow}" fill-opacity=".8"/><circle cx="18" cy="50" r="2.5" fill="${c.glow}" fill-opacity=".6"/>`],
+  livre: (c) => ['', `<ellipse cx="94" cy="56" rx="20" ry="14" fill="${c.glow}" fill-opacity=".18"/><path d="M78 56 94 60 110 54 109 68 94 74 79 70Z" fill="${c.wood}"/><path d="M80 54 94 58 94 71 81 67ZM94 58 108 52 107 65 94 71Z" fill="${c.bone}"/><path d="M96 48q4-7-1-13M88 46q-4-5 0-10" stroke="${c.glow}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`],
+  dagues: (c) => ['', `<path d="M27 74 14 94 24 92 33 78Z" fill="${c.steel}"/><path d="M93 74 106 94 96 92 87 78Z" fill="${c.steel}"/><path d="M25 70 36 79M95 70 84 79" stroke="${c.acc}" stroke-width="4" stroke-linecap="round"/>`],
+  arc: (c) => [`<path d="M88 14C112 30 112 76 88 96" stroke="${c.wood}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M88 14 84 55 88 96" stroke="${c.bone}" stroke-width="1.2" fill="none"/>`, `<path d="M70 58 112 54" stroke="${c.bone}" stroke-width="2"/><path d="M118 53 109 49 110 59Z" fill="${c.steel}"/>`],
+  baton: (c) => ['', `<path d="M94 108C96 80 90 60 94 34" stroke="${c.wood}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M94 36C84 30 84 18 93 12M94 36C104 32 107 22 101 13" stroke="${c.wood}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="96" cy="23" r="5.5" fill="${c.glow}"/><circle cx="96" cy="23" r="11" fill="${c.glow}" fill-opacity=".22"/>`],
+  lanterne: (c) => ['', `<path d="M82 60C92 46 102 46 104 56" stroke="${c.wood}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="104" cy="70" r="20" fill="${c.glow}" fill-opacity=".2"/><path d="M97 60H111L113 78H95Z" fill="${c.steel}"/><path d="M99 63H109L110 75H98Z" fill="${c.glow}"/>`],
+};
+const HEADWEAR = [
+  // capuche
+  (c) => `<path d="M60 8C44 10 40 28 43 46 50 40 70 40 77 46 80 28 76 10 60 8Z" fill="${c.cloth}"/><path d="M60 8C52 14 49 26 50 38 46 40 44 44 43 46 40 28 44 10 60 8Z" fill="${c.dark}"/>`,
+  // chevelure longue
+  (c) => `<path d="M60 10C44 10 41 24 43 34 46 26 54 22 62 22 70 22 75 27 77 36 80 22 74 10 60 10Z" fill="${c.hair}"/>`,
+  // heaume ouvert
+  (c) => `<path d="M42 34C40 16 50 8 60 8 70 8 80 16 78 34L74 44 72 30H48L46 44Z" fill="${c.steel}"/><path d="M57 4H63V30H57Z" fill="${c.acc}"/>`,
+  // cornes et mèches
+  (c) => `<path d="M46 22C34 18 32 8 36 0 38 10 46 12 52 16ZM74 22C86 18 88 8 84 0 82 10 74 12 68 16Z" fill="${c.bone}"/><path d="M60 11C46 11 42 22 44 34 48 26 54 24 58 27 64 23 73 26 76 34 78 22 74 11 60 11Z" fill="${c.hair}"/>`,
+];
+const SKIN = ['#e8c3a4', '#c99872', '#9a6b4c', '#6d4a38', '#b9c2cf', '#a9bfa6', '#b3a0c4'];
+const HAIR = ['#e6dcc8', '#3a2f38', '#7d4634', '#b98d4f', '#8d97a8', '#5d3b52'];
+
+function humanoid(sp, c, o, rng, k) {
+  const cls = CLASSES[classOf(sp)], heavy = cls.role === 'gardien' || cls.role === 'lame', robe = cls.role === 'arcaniste' || cls.role === 'soutien';
+  c.skin = pick(SKIN, rng); c.hair = pick(HAIR, rng); c.cloth = c.main;
+  const head = heavy ? pick([1, 2, 3], rng) : pick([0, 0, 1, 3], rng);
+  const [behind, before] = GEAR[cls.gear](c);
+  const w = heavy ? 25 : 20;                                    // largeur d'épaules
+  const cape = `<path d="M${60 - w + 4} 48C${30 - k * 3} 70 ${26 - k * 4} 92 ${28 - k * 4} 106L44 100 60 108 76 100 ${92 + k * 4} 106C${94 + k * 4} 92 ${90 + k * 3} 70 ${60 + w - 4} 48Z" fill="${c.deep}"/>`;
+  const locks = head === 1 ? `<path d="M44 26C36 44 40 58 44 68L52 50H68L76 68C80 58 84 44 76 26Z" fill="${c.hair}"/>` : '';
+  const legs = robe ? '' : `<path d="M47 78 44 110H56L59 84ZM73 78 76 110H64L61 84Z" fill="${c.deep}"/><path d="M45 97 43 111H57L57 97ZM75 97 77 111H63L63 97Z" fill="${heavy ? c.steel : c.wood}"/>`;
+  const body = robe ? `M${60 - w} 50C48 43 72 43 ${60 + w} 50L76 74 86 111H34L44 74Z` : `M${60 - w} 50C48 43 72 43 ${60 + w} 50L77 82 60 92 43 82Z`;
+  const arms = `<path d="M${61 - w} 52C${50 - w} 60 ${52 - w} 72 ${58 - w} 78" stroke="${c.dark}" stroke-width="9.5" fill="none" stroke-linecap="round"/><path d="M${59 + w} 52C${70 + w} 60 ${68 + w} 70 ${63 + w} 76" stroke="${c.dark}" stroke-width="9.5" fill="none" stroke-linecap="round"/><circle cx="${58 - w}" cy="80" r="4.8" fill="${c.skin}"/><circle cx="${63 + w}" cy="77" r="4.8" fill="${c.skin}"/>`;
+  const trim = robe ? `<path d="M56 48H64L68 111H52Z" fill="${c.acc}" fill-opacity=".85"/><path d="M42 76Q60 84 78 76" stroke="${c.wood}" stroke-width="4" fill="none"/>` : `<path d="M50 48 60 60 70 48 66 82H54Z" fill="${c.acc}" fill-opacity=".8"/><path d="M43 79Q60 87 77 79" stroke="${c.wood}" stroke-width="5" fill="none"/>`;
+  const pads = heavy || k > 1 ? `<path d="M${54 - w} 56C${54 - w} 43 ${64 - w} 41 ${72 - w} 48L${68 - w} 58ZM${66 + w} 56C${66 + w} 43 ${56 + w} 41 ${48 + w} 48L${52 + w} 58Z" fill="${heavy ? c.steel : c.acc}"/>` : '';
+  const crest = k ? at(o, 60, 11, 0, 0.55 + k * 0.12) : '';
+  const face = `<path d="M47 27C47 17 73 17 73 27 74 39 67 47 60 47 53 47 46 39 47 27Z" fill="${c.skin}"/>${head === 0 ? `<path d="M46 24H74V34C66 29 54 29 46 34Z" fill="${c.ink}" fill-opacity=".38"/>` : ''}
+    <path d="M50.500 33.500Q54 30.500 57.500 33.500 54 36.500 50.500 33.500ZM62.500 33.500Q66 30.500 69.500 33.500 66 36.500 62.500 33.500Z" fill="${k ? c.glow : '#fff'}"/><circle cx="54.300" cy="33.500" r="1.500" fill="${c.ink}"/><circle cx="65.700" cy="33.500" r="1.500" fill="${c.ink}"/><path d="M57.500 41.500q2.500 1.200 5 0" stroke="${c.ink}" stroke-opacity=".5" stroke-width="1.300" fill="none" stroke-linecap="round"/>`;
+  const aura = k > 1 ? `<path d="M10 104C24 92 34 98 44 102 60 92 78 96 110 104 88 112 32 112 10 104Z" fill="${c.glow}" fill-opacity=".22"/>` : '';
+  return { body, back: aura + behind + cape + locks + legs, front: trim + arms + pads + crest + face + HEADWEAR[head](c) + before };
 }
 
 /* ---------- Silhouettes ---------- */
@@ -142,6 +191,15 @@ const BODIES = {
       face: [60, 52, 13],
     };
   },
+  // Béhémoth voûté, bras massifs
+  behemoth(c, o, r, k) {
+    return {
+      body: 'M34 46C40 26 78 20 94 42 106 60 100 92 88 100 72 104 48 104 36 98 26 84 28 60 34 46Z',
+      back: at(o, 58, 32, -6, 1 + k * 0.25) + at(o, 76, 34, 20, 0.9 + k * 0.22) + at(o, 92, 46, 44, 0.8 + k * 0.2) + `<path d="M50 96V110H66V96ZM76 96V110H92V94Z" fill="${c.deep}"/>`,
+      front: `<path d="M36 56C18 60 12 82 18 104H36C32 88 38 78 46 70ZM92 58C108 64 112 84 106 104H90C94 90 90 80 82 72Z" fill="${c.dark}"/><path d="M18 104l4-7 4 7 4-7 5 7ZM90 104l5-7 4 7 4-7 4 7Z" fill="${c.bone}"/><path d="M40 52C46 42 66 42 72 54 74 68 66 76 56 76 44 76 38 66 40 52Z" fill="${c.main}"/><path d="M42 50C32 46 28 36 32 26 36 36 46 38 50 45ZM68 48C78 44 82 34 78 24 74 34 66 36 62 44Z" fill="${c.bone}"/><path d="M47 68 51 74 54 68ZM59 68 62 74 66 68Z" fill="${c.bone}"/>`,
+      face: [56, 58, 8], noMouth: true,
+    };
+  },
   // Esprit flottant
   esprit(c, o, r, k) {
     const orbs = Array.from({ length: k + 1 }, (_, i) => `<circle cx="${[16, 104, 100][i]}" cy="${[50, 40, 92][i]}" r="${[6, 7, 5][i]}" fill="${c.acc}"/><circle cx="${[14, 102, 98][i]}" cy="${[48, 38, 90][i]}" r="2" fill="#fff" fill-opacity=".7"/>`).join('');
@@ -154,33 +212,35 @@ const BODIES = {
   },
 };
 const AFFINITY = {
-  normal: 'trapu quadrupede', feu: 'quadrupede trapu oiseau', eau: 'nageur trapu serpent', plante: 'trapu quadrupede esprit',
-  electrique: 'trapu quadrupede oiseau', glace: 'quadrupede colosse nageur', combat: 'trapu colosse', poison: 'serpent esprit insecte',
-  sol: 'quadrupede colosse serpent', vol: 'oiseau', psy: 'esprit trapu', insecte: 'insecte', roche: 'colosse quadrupede',
-  spectre: 'esprit', dragon: 'serpent quadrupede', tenebres: 'quadrupede esprit oiseau', acier: 'colosse insecte', fee: 'trapu esprit oiseau',
+  normal: 'quadrupede behemoth trapu', feu: 'quadrupede behemoth oiseau', eau: 'nageur trapu serpent', plante: 'trapu quadrupede esprit',
+  electrique: 'insecte serpent oiseau'      /* jamais de petit bipède jaune : trop proche de personnages existants */, glace: 'quadrupede colosse behemoth', combat: 'behemoth colosse', poison: 'serpent esprit insecte',
+  sol: 'quadrupede behemoth serpent', vol: 'oiseau', psy: 'esprit trapu', insecte: 'insecte', roche: 'colosse quadrupede',
+  spectre: 'esprit', dragon: 'serpent behemoth quadrupede', tenebres: 'behemoth esprit oiseau', acier: 'colosse insecte', fee: 'trapu esprit oiseau',
 };
 
 export function creatureSvg(sp, shiny = false) {
   const rng = seeded(sp.look);
   const [t1, t2 = t1] = sp.types;
   const m = hsl(TYPES[t1].color), a = hsl(TYPES[t2].color);
+  // Fantasy sombre : couleurs assourdies et un peu plus profondes. Les chromatiques gardent leur éclat.
+  if (!shiny) { m[1] *= 0.68; m[2] = m[2] * 0.8 + 3; a[1] *= 0.8; a[2] *= 0.92; }
   const dh = (rng() - 0.5) * 26 + (shiny ? 150 : 0), ah = (t1 === t2 ? (rng() < 0.5 ? 38 : -38) : 0) + (shiny ? 60 : 0);
   const ds = shiny ? 14 : 0;
   const c = {
     main: col(m, 2, dh, ds), dark: col(m, -10, dh, ds), deep: col(m, -24, dh, ds), lite: col(m, 28, dh + 10, ds),
-    acc: col(a, t1 === t2 ? 12 : 0, dh + ah, ds), hot: shiny ? col(a, 5, dh + ah) : '#ff7a3a', ink: '#1a1f2b', beak: '#f2b134', iris: col(a, 4, ah + 180),
+    acc: col(a, t1 === t2 ? 12 : 0, dh + ah, ds), hot: shiny ? col(a, 5, dh + ah) : '#e8703c', ink: '#15151f', bone: '#d9cfb8', steel: shiny ? '#f0d58a' : '#8d99a6', wood: '#5a4238', glow: col(hsl(TYPES[t2].color), 16, shiny ? 40 : 0, 10), beak: '#cfa04a', iris: col(a, 4, ah + 180),
   };
+  const k = sp.stage, human = classOf(sp);
   const kind = pick(AFFINITY[t1].split(' '), rng);
-  const k = sp.stage;
-  const b = BODIES[kind](c, ORN[t2](c), rng, k);
-  const mood = k === 0 ? pick([0, 0, 2, 3], rng) : pick([0, 1, 1, 2], rng);
-  const [fx, fy, gap] = b.face;
-  const er = (k === 0 ? 7.2 : k === 1 ? 6.2 : 5.6) * (gap < 10 ? 0.85 : 1);
+  const b = human ? humanoid(sp, c, ORN[t2](c), rng, k) : BODIES[kind](c, ORN[t2](c), rng, k);
+  const mood = k === 0 ? pick([0, 2, 2, 3], rng) : pick([1, 1, 2, 2], rng);
+  const [fx, fy, gap] = b.face || [0, 0, 0];
+  const er = (k === 0 ? 6.2 : k === 1 ? 5.1 : 4.5) * (gap < 10 ? 0.85 : 1);
   const mouth = b.noMouth ? '' : null;
-  const eyes = mouth === '' ? eye(fx - gap, fy, er, c, mood, 1) + eye(fx + gap, fy, er, c, mood, -1) : face(fx, fy, gap, er, c, mood, Math.floor(rng() * 3));
+  const eyes = human ? '' : mouth === '' ? eye(fx - gap, fy, er, c, mood, 1) + eye(fx + gap, fy, er, c, mood, -1) : face(fx, fy, gap, er, c, mood, Math.floor(rng() * 3));
   const sc = [0.84, 0.93, 1][k];
   const spark = shiny ? [[14, 20, 1], [106, 26, 0.8], [100, 104, 0.9], [18, 96, 0.6]].map(([x, y, s]) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" fill="#fff6c8"/>`).join('') : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -14 132 132"><defs><clipPath id="b"><path d="${b.body}"/></clipPath></defs><ellipse cx="60" cy="110" rx="${38 * sc}" ry="5" fill="#000" fill-opacity=".22"/><g transform="translate(${60 - 60 * sc} ${110 - 110 * sc}) scale(${sc})">${b.back}<path d="${b.body}" fill="${c.main}"/><g clip-path="url(#b)">${pattern(Math.floor(rng() * 4), c, rng)}<path d="${b.body}" fill="none" stroke="${c.deep}" stroke-width="9" stroke-opacity=".28" transform="translate(-4 -5)"/></g>${b.front}${eyes}</g>${spark}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -14 132 132"><defs><clipPath id="b"><path d="${b.body}"/></clipPath><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0b0d1c" stop-opacity=".5"/></linearGradient></defs><ellipse cx="60" cy="110" rx="${38 * sc}" ry="5" fill="#000" fill-opacity=".22"/><g transform="translate(${60 - 60 * sc} ${110 - 110 * sc}) scale(${sc})">${b.back}<path d="${b.body}" fill="${c.main}"/><g clip-path="url(#b)">${human ? '' : pattern(Math.floor(rng() * 4), c, rng)}<path d="${b.body}" fill="url(#g)"/></g>${b.front}${eyes}</g>${spark}</svg>`;
 }
 
 const cache = new Map();
@@ -194,10 +254,10 @@ export function spriteUrl(sp, shiny = false) {
 
 /* ---------- Décors de l'arène, un par région ---------- */
 const SCENES = [
-  { sky: '#c9774a', haze: '#e9a86a', hills: ['#9a5548', '#6d3f49', '#432f42', '#2a2236'], sun: '#ffd9a0', kind: 'mesa' },
-  { sky: '#3f7f74', haze: '#7fb58d', hills: ['#2f6a62', '#23534f', '#183d40', '#102a30'], sun: '#dff0b8', kind: 'arbres' },
-  { sky: '#5b7fb0', haze: '#a9c6dd', hills: ['#7f9fc2', '#55779f', '#365274', '#22344f'], sun: '#ffffff', kind: 'pics' },
-  { sky: '#5a4a86', haze: '#a07ab0', hills: ['#63508c', '#483b70', '#322b55', '#201d3c'], sun: '#f7dc7a', kind: 'mats' },
+  { sky: '#5b3a48', haze: '#a8685a', hills: ['#5e3b47', '#432d3e', '#2c2132', '#1b1726'], sun: '#f0c79a', kind: 'mesa' },
+  { sky: '#1f4146', haze: '#4d7568', hills: ['#254b4b', '#1a3a3e', '#122b31', '#0c1f26'], sun: '#d5e3bd', kind: 'arbres' },
+  { sky: '#33476b', haze: '#7c94b0', hills: ['#566f92', '#3c5376', '#273a57', '#18263c'], sun: '#eef3f8', kind: 'pics' },
+  { sky: '#352c55', haze: '#75597f', hills: ['#443965', '#31294f', '#221d3b', '#161329'], sun: '#efd38a', kind: 'mats' },
 ];
 export function sceneSvg(region) {
   const s = SCENES[(region - 1) % 4], rng = seeded(region * 97 + 4);
@@ -216,6 +276,8 @@ export function sceneSvg(region) {
     }
     out += extra + `<path d="${d}V500Z" fill="${color}"/>`;
   });
+  // Nappes de brume, pour adoucir l'ambiance
+  for (const [y, o] of [[250, 0.16], [330, 0.12], [410, 0.1]]) out += `<path d="M0 ${y}C180 ${y - 26} 330 ${y + 24} 500 ${y}S720 ${y - 18} 800 ${y + 6}V${y + 46}C620 ${y + 22} 420 ${y + 64} 240 ${y + 40}S60 ${y + 30} 0 ${y + 50}Z" fill="${s.haze}" fill-opacity="${o}"/>`;
   // Courbes de niveau : le relevé de terrain du « Field Research Terminal »
   for (let i = 0; i < 5; i++) out += `<ellipse cx="400" cy="440" rx="${120 + i * 62}" ry="${22 + i * 13}" fill="none" stroke="#fff" stroke-opacity="${0.2 - i * 0.03}" stroke-width="1.5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMax slice">${out}</svg>`;

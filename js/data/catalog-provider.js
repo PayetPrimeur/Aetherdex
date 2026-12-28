@@ -73,7 +73,7 @@ function normalize(raw) {
       region: Math.min(4, Math.max(1, Number(c.region) || 1)),
       stage: Math.min(2, Math.max(0, Number(c.stage) || 0)),
       look: Number(c.look) || id * 7919,
-      line: Number(c.line) || id,
+      line: Number.isFinite(c.line) ? c.line : id,
       sprite: typeof c.sprite === 'string' ? c.sprite : null,             // URL optionnelle
       spriteShiny: typeof c.spriteShiny === 'string' ? c.spriteShiny : null,
     });
