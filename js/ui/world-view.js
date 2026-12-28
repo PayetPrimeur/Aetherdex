@@ -169,6 +169,8 @@ function placeBubble() {
   const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 20, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
+/** Ce qui est à portée de main, pour le guide. */
+export const nearId = () => near?.id || null;
 let shownVerb = null;
 function prompt() {
   shownVerb = near?.verb;

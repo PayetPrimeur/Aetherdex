@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-974260be6c';
+const CACHE = 'aetherdex-6ca3201157';
 const FILES = [
  "./",
  "css/animations.css",
@@ -40,9 +40,11 @@ const FILES = [
  "js/data/hero-config.js",
  "js/data/legacy.js",
  "js/data/lessons.js",
+ "js/data/prologue.js",
  "js/data/runes-config.js",
  "js/data/skills.js",
  "js/data/story-config.js",
+ "js/data/tutorial.js",
  "js/data/types.js",
  "js/data/world-config.js",
  "js/data/zones-config.js",
@@ -68,6 +70,7 @@ const FILES = [
  "js/ui/arena-view.js",
  "js/ui/battle-view.js",
  "js/ui/camera.js",
+ "js/ui/coach.js",
  "js/ui/collection-view.js",
  "js/ui/dom.js",
  "js/ui/duel.js",
@@ -81,6 +84,7 @@ const FILES = [
  "js/ui/hero-view.js",
  "js/ui/horizon.js",
  "js/ui/intro-view.js",
+ "js/ui/prologue.js",
  "js/ui/quests-view.js",
  "js/ui/runes-view.js",
  "js/ui/settings-view.js",

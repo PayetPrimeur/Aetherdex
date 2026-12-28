@@ -129,7 +129,7 @@ export function frame() {
   if (!el || !C.battle) return;
   const b = C.battle, left = `${Math.max(0, Math.ceil(b.time - b.t))} s${b.endless ? `, ${fmt(b.score)} dégâts` : ''}`;
   if (el.time.textContent !== left) el.time.textContent = left;
-  Duel.setFocus(b.focus);
+  if (C.ctx.key !== 'prologue') Duel.setFocus(b.focus);
   for (const n of el.ults) {
     const u = unit(n.dataset.id), ready = u.alive && u.energy >= 100;
     n.style.setProperty('--e', `${u.energy * 3.6}deg`);
@@ -181,4 +181,4 @@ action('ult', ({ id }) => { if (K.castUlt(id)) haptic('medium'); });
 action('speed', () => { S.settings.speed = { 1: 2, 2: 4, 4: 1 }[S.settings.speed] || 1; markDirty(); buttons(); });
 action('autoUlt', () => { S.settings.autoUlt = !S.settings.autoUlt; markDirty(); buttons(); });
 action('chainSet', ({ value }) => { S.settings.chain = value; clearTimeout(chain); markDirty(); });
-export function init() { $('#battle').addEventListener('cancel', (e) => { e.preventDefault(); close(); }); }
+export function init() { $('#battle').addEventListener('cancel', (e) => { e.preventDefault(); if (C.ctx?.key !== 'prologue') close(); }); }

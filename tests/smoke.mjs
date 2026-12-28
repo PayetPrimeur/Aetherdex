@@ -495,4 +495,13 @@ await test('exploration : coffres et lucioles une seule fois, zones fermées ref
   S.upgrades.train = S.upgrades.guard = 0; newGame();
 });
 assert(State.SAVE_VERSION === 6);
+await test('prologue et guide : aucune conséquence sur la partie, conseils uniques et sauvegardés', async () => {
+  const { LEGENDS } = await import('../js/data/prologue.js'), { TIPS } = await import('../js/data/tutorial.js'), { byId } = await import('../js/data/characters.js');
+  newGame(); assert.equal(new Set(LEGENDS.map((id) => byId(id).types[0])).size, 5); const before = JSON.stringify({ r: S.res, s: S.stats, m: S.mons, q: S.quests });
+  K.startPrologue(LEGENDS); K.C.hold = true; K.tick(1); assert.equal(K.C.battle.t, 0); K.C.hold = false; for (let i = 0; i < 80; i++) K.tick(0.1);
+  assert(!K.C.battle.over && K.C.battle.units.filter((u) => !u.side).every((u) => u.alive)); K.C.battle.units.find((u) => u.uid === '0-1').energy = 100; assert(K.castUlt('0-1')); K.leaveBattle(); assert(!K.C.hold);
+  assert.equal(JSON.stringify({ r: S.res, s: S.stats, m: S.mons, q: S.quests }), before);
+  assert.equal(new Set(TIPS.map((t) => t.id)).size, TIPS.length); for (const t of TIPS) assert(t.text.length < 90, t.id);
+  S.tips = ['marcher']; const bad = JSON.parse(JSON.stringify(S)); bad.tips.push('<b>', 'constructor'); assert.deepEqual(hydrate(bad).tips, ['marcher']);
+});
 console.log(`${n} tests réussis`);

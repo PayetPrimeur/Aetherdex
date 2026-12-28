@@ -17,6 +17,8 @@ import { PLACES } from './data/world-config.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
 import * as Duel from './ui/duel.js';
+import * as Prologue from './ui/prologue.js';
+import * as Coach from './ui/coach.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
@@ -90,10 +92,16 @@ function settle() {
   save(true);
 }
 
-/** Premiers pas : on explique le déplacement une seule fois, puis la boussole guide. */
+/** Prologue et conseils : avancés à chaque image, jamais les deux à la fois. */
+let last = 0;
+function guide() {
+  const t = performance.now(), dt = Math.min(0.1, (t - last) / 1000); last = t;
+  Prologue.frame(dt); Coach.frame();
+  if (!Prologue.playing()) Coach.watch(dt, { view: current, near: World.nearId(), dialog: !!document.querySelector('dialog[open]'), busy: document.hidden || !!document.querySelector('.curtain, #intro[open], #summon[open], body.talking') });
+}
+/** Premiers pas : le guide (coach.js) explique la suite, chose par chose. */
 function arrive() {
   World.banner('Le Campement', '');
-  setTimeout(() => toast('Glisse le doigt pour marcher, ou touche un lieu. Au clavier : flèches ou ZQSD, et E pour agir.'), 1200);
 }
 
 async function start() {
@@ -129,11 +137,12 @@ async function start() {
   drawTop();
   $('#boot').remove();
   if (S.hero.cls) greet();
-  else Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) });
+  else Prologue.play(() => Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) }));
+  action('prologueAgain', () => { closeDialog(); Prologue.play(); });
 
   startLoop({
     tick: (dt) => K.tick(dt * Duel.pace()),
-    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
+    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); guide(); },
     away: () => { greet(); },
   });
 

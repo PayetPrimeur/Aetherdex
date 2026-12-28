@@ -3,6 +3,7 @@
 import { emit } from './events.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
+import { TIPS } from '../data/tutorial.js';
 import { MAP_VERSION, WIDTH, ZONES } from '../data/world-config.js';
 import { GLOWS, PRIZES, SITES } from '../data/explore-config.js';
 import { byId } from '../data/characters.js';
@@ -48,7 +49,8 @@ function fresh() {
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
     stats: {},                                             // compteurs à vie
-    settings: { sound: true, shake: true, floats: true, haptics: true, autoUlt: true, chain: false, speed: 1, skipGacha: false, buy: 1 },
+    settings: { sound: true, shake: true, floats: true, haptics: true, autoUlt: true, chain: false, speed: 1, skipGacha: false, buy: 1, tips: true },
+    tips: [],                                              // conseils du tutoriel déjà montrés
   };
 }
 
@@ -179,6 +181,7 @@ export function hydrate(raw) {
   const nums = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 80).map(([k, v]) => [k, num(v)]));
   s.ach = nums(r.ach); s.stats = nums(r.stats);
   s.settings = like(base.settings, r.settings);
+  s.tips = TIPS.map((t) => t.id).filter((id) => Array.isArray(r.tips) && r.tips.includes(id));
   if (r.v < 2) fromV1(s, r);
   if ((r.v < 5 && Object.keys(s.mons).length) || r.outfit === true) s.outfit = true;   // main.js équipe l'équipe : les anciennes runes portaient sa force
   return s;

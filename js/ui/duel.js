@@ -17,13 +17,13 @@ let A = null;                                            // combat affiché : { 
 let g = null, dpr = 1;
 
 /* ---------- Lieu du combat ---------- */
-const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'] };
+const HALL = { forge: ['mark-cendres', '255,120,40'], runes: ['mark-cairns', '90,150,255'], eveil: ['mark-souches', '120,255,170'], tour: ['mark-seuil', '150,220,255'], raid: ['gardien', '255,70,90'], prologue: ['gardien', '255,120,70'] };
 function where(key, floor, type) {
   if (key === 'campaign') return World.stagePos(floor);
   if (key === 'detour') return World.slot(`det-${type}`);
   if (key === 'gardien') return World.slot('gardien');
   if (key === 'exped') return World.slot('exp-lisiere');
-  const p = World.slot(HALL[key]?.[0] || 'gardien'); return { x: p.x, y: p.y + (key === 'raid' ? 60 : 330) };
+  const p = World.slot(HALL[key]?.[0] || 'gardien'); return { x: p.x, y: p.y + (key === 'raid' || key === 'prologue' ? 60 : 330) };
 }
 /** Place à l'écran d'un emplacement, même vide. */
 export const slotOn = (side, slot, h = 0) => { const p = A && spot({ side, slot }); return p && C.project(p.x, p.y, h); };
@@ -47,6 +47,8 @@ export const active = () => !!A;
 export const leave = () => { A = null; C.lean(1); };
 const at = (uid) => A?.units.get(uid);
 export const screenOf = (uid, h = 0) => { const n = at(uid); return n && C.project(n.home.x, n.home.y, h); };
+/** Place occupée à l'écran par un combattant : pieds en (x, y). */
+export const boxOf = (uid) => { const n = at(uid), p = n && !n.gone && C.project(n.home.x, n.home.y); return p && { x: p.x, y: p.y, w: n.size * 0.6 * p.s, h: n.size * 0.94 * p.s }; };
 /** Vitesse du moteur : figé à l'impact, ralenti sur les grands moments. */
 export const pace = () => (!A ? 1 : A.stop > 0 ? 0.02 : A.slow > 0 ? 0.35 : 1);
 const speed = () => S.settings.speed;

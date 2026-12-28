@@ -23,6 +23,8 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **Menu de gauche déroulant** (`#fold`) : rangé par défaut, l'écran reste libre, surtout en portrait.
 - **Combat au même endroit et avec la même caméra que l'exploration** : `js/ui/duel.js` (gestes, projectiles, ultimes par élément, caméra). Les règles restent dans `battle.js`.
 - **Premier biome = monde normal** : essences naturelles et couleurs vraies (`GROVES`, `js/ui/flora.js`). Les arbres fantastiques attendent un autre biome.
+- **Prologue jouable** (idée de Romain) : cinq légendes surpuissantes apprennent les bases au joueur, puis tombent face au Mangeur d'aubes ; ce sont leurs échos que l'on appelle dans les Sphères (`js/ui/prologue.js`, `js/data/prologue.js`).
+- **Guide** : un conseil par découverte, une seule fois, une phrase courte (`js/data/tutorial.js`, `js/ui/coach.js`). Toute nouvelle activité ajoute sa ligne.
 - **Le décor réagit** (`js/ui/alive.js`) : plantes qui s'écartent, arbres qu'on secoue, papillons, oiseaux, poissons, saut de pierre en pierre sur les gués. Peu de choses, bien faites.
 - **À venir, décidé par Romain** : une grande carte par zone, avec des lieux éloignés les uns des autres.
 - **Un décor par biome, tiré de son world boss** (`BIOMES` dans `js/data/world-config.js`) ; ses 6 zones le partagent (les bosquets y varient les essences), les traces du boss augmentent vers lui. Dire « biome » et « zone », jamais « contrée ».
