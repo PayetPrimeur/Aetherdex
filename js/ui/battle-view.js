@@ -13,7 +13,9 @@ import { haptic } from '../platform/platform.js';
 import { $, action, esc, img } from './dom.js';
 import { sceneUrl, spriteUrl } from './sprites.js';
 import { lootHtml } from './arena-view.js';
-import { classChip } from './hero-view.js';
+import { classChip, heroLine } from './hero-view.js';
+import { CHAPTERS } from '../data/story-config.js';
+import { LESSONS } from '../data/lessons.js';
 
 const { C } = K;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +25,7 @@ let el = null, nodes = {}, ctx = null, parts = [], W = 0, H = 0, dpr = 1, prev =
 const POS = [[36, 49], [36, 78], [14, 37], [16, 64], [14, 91]];
 const place = (slot, foe) => { const [x, y] = POS[slot]; return `left:${foe ? 100 - x : x}%;top:${y}%;z-index:${y}`; };
 
-const title = (x) => (x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${DUNGEONS[x.key].label}, ${x.key === 'tour' ? 'palier' : 'étage'} ${x.floor}`);
+const title = (x) => (x.key === 'gardien' ? esc(CHAPTERS.find((c) => c.id === x.floor).boss) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${DUNGEONS[x.key].label}, ${x.key === 'tour' ? 'palier' : 'étage'} ${x.floor}`);
 
 /* ---------- Préparation : on place ses cinq créatures face à l'équipe ennemie ---------- */
 let prep = null;
@@ -49,7 +51,7 @@ function drawPrep() {
     <div class="bt-top"><button class="btn" data-act="leave">Quitter</button><div class="bt-title"><b>${title(prep)}</b><small><span class="num ${mine >= enc.power ? 'good' : 'bad'}">${fmt(mine)}</span> contre <span class="num">${fmt(enc.power)}</span></small></div><button class="btn" data-act="prepBest">Auto</button></div>
     <div class="bfield" style='background-image:${sceneUrl(enc.region)}'>${S.team.map((_, i) => slot(i)).join('')}
       ${enc.units.map((u) => `<div class="unit foe ${u.boss ? 'boss' : ''}" style="${place(u.slot, true)}"><img src="${esc(spriteUrl(u.sp, false))}" alt="${esc(u.sp.name)}" draggable="false"><small>${u.sp.types.map((t) => `<i class="dot" style="background:${TYPES[t].color}"></i>`).join('')}${TYPES[u.sp.types[0]].label}</small></div>`).join('')}</div>
-    <div class="prep-foot">${classChip()}<p id="prep-hint" role="status">${prep.hint || (prep.pick == null ? 'Touche une place, puis une créature. ▲ avantage de type, ▼ désavantage.' : `Ligne ${isFront(prep.pick) ? 'avant : elle protège les autres' : 'arrière : à l\'abri de la mêlée'}. Choisis qui s'y place.`)}</p>
+    <div class="prep-foot">${classChip()}<p id="prep-hint" role="status">${prep.hint || (prep.pick == null ? (prep.key === 'campaign' && LESSONS[prep.floor]) || 'Touche une place, puis une créature. ▲ avantage de type, ▼ désavantage.' : `Ligne ${isFront(prep.pick) ? 'avant : elle protège les autres' : 'arrière : à l\'abri de la mêlée'}. Choisis qui s'y place.`)}</p>
       <div class="bench" id="bench">${prep.list.map((id) => { const m = S.mons[id], sp = byId(id); return `<button class="${S.team.includes(id) ? 'in' : ''}" data-act="bench" data-id="${id}" data-rar="${sp.rarity}" aria-pressed="${S.team.includes(id)}" aria-label="${esc(sp.name)}, ${ROLES[roleOf(sp)].label}, niveau ${P.levelOf(m)}">${img(sp, m.shiny)}${edge(sp)}<small class="num">${P.levelOf(m)}</small></button>`; }).join('')}</div>
       <button class="btn main full" data-act="engage">Combattre</button></div></div>`;
   $('#bench').scrollLeft = scroll;
@@ -218,7 +220,7 @@ on('battleEnd', (r) => {
   const top = r.mvp[0], peak = Math.max(1, top.dealt + top.healed);
   el.end.innerHTML = `<div class="bt-end ${r.win ? 'win' : ''}"><div class="bt-card">
     <h1>${head}</h1><p class="small">${title(r)}, ${duration(r.time)}${r.key === 'raid' ? `. ${fmt(r.score)} dégâts, rang ${r.tier}` : ''}</p>
-    ${r.win ? lootHtml(r.loot) : '<p>Monte des niveaux, équipe des runes, ou change de formation. Ouvrir le coffre de veille aide aussi. Cette défaite ne t\'a rien coûté.</p>'}
+    ${r.win ? lootHtml(r.loot) + heroLine() : '<p>Monte des niveaux, équipe des runes, ou change de formation. Ouvrir le coffre de veille aide aussi. Cette défaite ne t\'a rien coûté.</p>'}
     <ul class="mvp">${r.mvp.map((u) => `<li>${img(u.sp, u.shiny)}<div class="bar"><i style="transform:scaleX(${((u.dealt + u.healed) / peak).toFixed(3)});background:${TYPES[u.sp.types[0]].color}"></i></div><small>${fmt(u.dealt)}${u.healed >= 1 ? ` et ${fmt(u.healed)} soins` : ''}</small></li>`).join('')}</ul>
     ${next ? `<label class="check"><input type="checkbox" data-change="chainSet" ${S.settings.chain ? 'checked' : ''}> Enchaîner automatiquement</label>` : ''}
     <div class="row"><button class="btn line grow" data-act="leave">${r.win ? 'Fermer' : 'Retour'}</button>${next ? '<button class="btn main grow" data-act="nextFight">Palier suivant</button>' : r.win ? '' : `<button class="btn main grow" data-act="retry">Changer la formation</button>`}</div></div></div>`;

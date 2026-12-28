@@ -3,7 +3,7 @@ import { seeded, pick } from '../js/core/rng.js';
 import { battleStats } from '../js/core/formulas.js';
 import { loadCatalog, all } from '../js/data/catalog-provider.js';
 import { roleOf, ROLES } from '../js/data/skills.js';
-import { HEROES, withHero } from '../js/data/hero-config.js';
+import { HEROES, released, withHero } from '../js/data/hero-config.js';
 import * as B from '../js/systems/battle.js';
 
 await loadCatalog();
@@ -17,16 +17,21 @@ function rate(a, b) {
   teams.forEach((t, i) => {
     for (const flip of [0, 1]) {
       const [x, y] = flip ? [b, a] : [a, b];
-      const r = B.resolve(B.createBattle({ allies: t.map((u) => withHero(u, x)), foes: t.map((u) => withHero(u, y)), rng: seeded(i * 2 + 1) })).over;
+      const r = B.resolve(B.createBattle({ allies: t.map((u) => withHero(u, ...x)), foes: t.map((u) => withHero(u, ...y)), rng: seeded(i * 2 + 1) })).over;
       w += r === 'time' ? 0.5 : (r === 'win') === !flip ? 1 : 0;
     }
   });
   return w / (N * 2);
 }
-let worst = 0;
-for (const a of keys) {
-  const vs = keys.filter((b) => b !== a).map((b) => rate(a, b)), mean = vs.reduce((x, y) => x + y) / vs.length;
-  worst = Math.max(worst, Math.abs(mean - 0.5));
-  console.log(a.padEnd(13), 'sans bonus', (rate(a, null) * 100).toFixed(0) + ' %', ' contre les autres', (mean * 100).toFixed(0) + ' %', ' détail', vs.map((v) => (v * 100).toFixed(0)).join(' '));
+let ok = true;
+function league(title, list, limit) {
+  console.log(title);
+  for (const a of list) {
+    const vs = list.filter((b) => b !== a && b.group !== a.group).map((b) => rate(a.hero, b.hero)), mean = vs.reduce((x, y) => x + y) / vs.length;
+    if (Math.abs(mean - 0.5) > limit) ok = false;
+    console.log(' ', a.name.padEnd(26), `sans classe ${(rate(a.hero, [null]) * 100).toFixed(0)} %`.padEnd(20), `contre les autres classes ${(mean * 100).toFixed(0)} %`);
+  }
 }
-console.log(worst <= 0.04 ? 'classes équilibrées' : 'écart trop grand'); process.exitCode = worst <= 0.04 ? 0 : 1;
+league('Niveau 1', keys.map((k) => ({ name: HEROES[k].job, group: k, hero: [k] })), 0.04);
+league('Niveau 10, tous les talents', released().flatMap((k) => [[0, 0], [0, 1], [1, 0], [1, 1]].map((t) => ({ name: `${HEROES[k].job} ${t.map((j, i) => HEROES[k].talents[i][j].name).join(', ')}`, group: k, hero: [k, 10, t] }))), 0.06);
+console.log(ok ? 'classes équilibrées' : 'écart trop grand'); process.exitCode = ok ? 0 : 1;

@@ -1,7 +1,7 @@
 // État du joueur + sauvegarde localStorage + export/import JSON.
 // `S` est la seule source de vérité. Les systèmes le modifient puis appellent changed().
 import { emit } from './events.js';
-import { HEROES, cleanName } from '../data/hero-config.js';
+import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { mirror } from '../platform/platform.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
@@ -16,7 +16,7 @@ function fresh() {
   return {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
-    hero: { name: '', cls: null, seen: [] },               // cls null = l'arrivée n'a pas été jouée ; seen = classes déjà annoncées
+    hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
     res: { gold: 0, crystals: 900, energy: 62, energyAt: now, dust: 60, frags: 10, essence: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
     runes: {},                      // { [uid]: {...} }
@@ -32,6 +32,7 @@ function fresh() {
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
     world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
+    story: { done: [], on: null, found: [], bosses: [] },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre)
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
     stats: {},                                             // compteurs à vie
@@ -78,7 +79,16 @@ export function hydrate(raw) {
   s.lastSeen = Math.min(now, num(r.lastSeen, now));
   s.player = { lvl: int(r.player.lvl, 1, 1, 999), xp: num(r.player.xp) };
   const h = obj(r.hero);
-  s.hero = { name: cleanName(h.name), cls: typeof h.cls === 'string' && Object.hasOwn(HEROES, h.cls) ? h.cls : null, seen: Object.keys(HEROES).filter((k) => Array.isArray(h.seen) && h.seen.includes(k)) };
+  s.hero = { name: cleanName(h.name), cls: typeof h.cls === 'string' && Object.hasOwn(HEROES, h.cls) ? h.cls : null, seen: Object.keys(HEROES).filter((k) => Array.isArray(h.seen) && h.seen.includes(k)), xp: {}, tal: {} };
+  for (const k of Object.keys(HEROES)) {
+    const x = num(obj(h.xp)[k]), t = obj(h.tal)[k];
+    if (x) s.hero.xp[k] = x;
+    if (Array.isArray(t)) s.hero.tal[k] = [0, 1].map((i) => (t[i] === 0 || t[i] === 1 ? t[i] : null));
+  }
+  const st = obj(r.story), ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((k) => typeof k === 'string' && /^[a-z0-9-]{2,30}$/.test(k)))].slice(0, 500);
+  const nats = (v, max) => [...new Set((Array.isArray(v) ? v : []).filter((k) => Number.isInteger(k) && k >= 0 && k <= max))];
+  s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0) };
+  if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
   s.res = like({ ...base.res, essence: 0 }, r.res);
   s.res.energyAt = Math.min(now, s.res.energyAt);
   s.res.essence = {};

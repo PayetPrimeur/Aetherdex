@@ -6,6 +6,8 @@ import { fmt } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
+import * as Story from '../systems/story.js';
+import { NPCS, QUESTS } from '../data/story-config.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
 import { readyCount } from '../systems/quests.js';
@@ -14,6 +16,7 @@ import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
+import { talk, look } from './talk-view.js';
 import { toast } from './toasts.js';
 
 let cv, g, dark, dg, VW = 0, VH = 0, zoom = 1, dpr = 1;
@@ -34,6 +37,11 @@ function things() {
     verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `Puissance ${fmt(enc.power)}, la tienne ${fmt(teamStats().power)}`,
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
+  const q = Story.current(), st = Story.stateOf(q);
+  for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
+  for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
+  const gd = Story.guardian();
+  if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `Puissance ${fmt(e.power)}, la tienne ${fmt(teamStats().power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
   // Les compagnons qui ne suivent pas le Veilleur se reposent au campement.
   teamStats().members.slice(3).forEach((m, i) => list.push({ id: 'm' + m.id, x: W.CAMP.x + [-105, -40, 78][i], y: W.CAMP.y + [98, 142, 104][i], reach: 62, mon: m, name: m.sp.name, verb: 'Parler', run: () => action.run('mon', { id: m.id }) }));
   return list;
@@ -120,7 +128,7 @@ export function banner(text, sub = '') {
   clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 3400);
 }
 function compass() {
-  const f = World.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
+  const f = Story.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
   el.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx) * 57.3 + 90}deg)`;
   const t = f.text; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
 }
@@ -147,6 +155,11 @@ function sprite(a, x, y, size, dir = 1, lift = 0) {
   g.save(); g.translate(x, y - lift); g.scale(dir, 1); g.drawImage(a.img, -size / 2, -size * 0.92, size, size); g.restore();
 }
 function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 8) * s, a.w * s, a.h * s); }
+
+/** Un décor posé sur un personnage ou un lieu de quête n'est pas dessiné. */
+let spotsKept = null;
+const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf)]);
+const hides = (q) => kept().some((k) => Math.abs(k.x - q.x) < 62 && k.y - q.y < 26 && q.y - k.y < 95);
 
 function draw() {
   const p = S.world, top = cam.y - VH / 2 / zoom, bot = cam.y + VH / 2 / zoom, left = cam.x - VW / 2 / zoom, right = cam.x + VW / 2 / zoom;
@@ -176,7 +189,7 @@ function draw() {
 
   // Tout ce qui a une hauteur est trié du fond vers l'avant
   const items = [], lights = [], inside = (x, y, m = 130) => x > left - m && x < right + m && y > top - 20 && y < bot + 220;
-  for (const q of World.map().props) if (inside(q.x, q.y)) items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s)]);
+  for (const q of World.map().props) if (inside(q.x, q.y) && !hides(q)) items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s)]);
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1)]); lights.push([n.x, n.y - 16, 62, 0.75]); }
   const full = chest().full, quests = readyCount();
   for (const t of things()) {
@@ -184,6 +197,12 @@ function draw() {
     if (t.view) {
       items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 262 : 118)); }]);
       if (t.id === 'lanterne') lights.push([t.x + 44, t.y - 150, 430 + Math.min(200, S.campaign.best * 3) + Math.sin(clock * 3) * 7, 1]); else lights.push([t.x, t.y - 40, 130, 0.7]);
+    } else if (t.npc) {
+      items.push([t.y, () => { sprite(Art.actor(Art.npcLook(t.npc)), t.x, t.y, 90, t.x > S.world.x ? -1 : 1, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.5 + t.x)) * 2); if (t.sign) mark(t.x, t.y - 98, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }]);
+      lights.push([t.x, t.y - 34, 125, 0.8]);
+    } else if (t.spot) {
+      items.push([t.y, () => { const k = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.globalAlpha = k; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.ellipse(t.x, t.y, 25, 10, 0, 0, 7); g.stroke(); g.globalAlpha = 1; mark(t.x, t.y - 26, '#ffe7ac'); }]);
+      lights.push([t.x, t.y - 10, 105, 0.85]);
     } else if (t.mon) items.push([t.y, () => sprite(Art.actor(t.mon.sp, t.mon.shiny), t.x, t.y, 78, t.x < W.CAMP.x ? 1 : -1, calm.matches ? 0 : Math.abs(Math.sin(clock * 1.7 + t.x)) * 2)]);
     else if (t.foe) {
       const us = t.foe.units, lead = us.find((u) => u.boss) || us[0], rest = us.filter((u) => u !== lead).slice(0, 2);
@@ -278,6 +297,7 @@ export function init() {
   });
   addEventListener('keyup', (e) => keys.delete(KEY[e.code]));
   addEventListener('blur', () => keys.clear());
+  on('story', () => prompt());
   let zones = World.openCount();
   on('stage team mons', () => {
     prompt();

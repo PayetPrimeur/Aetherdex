@@ -4,7 +4,7 @@ Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au déb
 
 ## Concept : la Dernière Lanterne
 
-La brume a tout avalé, sauf une lumière. Le joueur vient de notre monde. Un soir de panne, il suit la seule lumière de sa rue et se réveille au pied de la Lanterne. Le dernier Veilleur l'a appelé, puis s'est éteint. Les autres joueurs sont les autres Appelés. Au bout du continent dort le Mangeur d'aubes, le futur boss mondial.
+La brume a tout avalé, sauf une lumière. Le joueur vient de notre monde. Un soir de panne, il suit la seule lumière de sa rue et se réveille au pied de la Lanterne. Le dernier Veilleur l'a appelé, puis s'est éteint. Les autres joueurs sont les autres Appelés. Neuf gardiens soufflent la brume, un par terre. Celui de la première terre est le Mangeur d'aubes.
 
 Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et repousse la brume vers le nord.
 
@@ -23,19 +23,41 @@ Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et rep
 | L'Arche des profonds | Donjons, tour, raid |
 | Le Mur des promesses | Quêtes |
 
+## Trame longue (décidée par Romain)
+
+- Neuf terres, une par biome. Chacune est un chapitre et se termine par son gardien, un boss mondial.
+- Chaque terre donne une classe à mi-chemin, pour en profiter avant son gardien : 9 classes, plus celle de départ.
+- Chaque gardien vaincu relève de 5 le niveau maximum des classes.
+- Les neuf gardiens réunis ouvriront une dimension divine, l'Aube première (nom provisoire). C'est pour bien plus tard.
+- **Bêta** : la première terre seulement, donc 2 classes.
+
+## Chapitre 1 : la terre pâle (`js/data/story-config.js`)
+
+7 personnages, un au campement et un par contrée, et 14 quêtes qui s'enchaînent : parler, faire, revenir. La boussole montre toujours l'étape suivante. L'histoire ne bloque jamais la campagne ; seul le gardien demande d'avoir suivi les quêtes et franchi le palier 60.
+
+Le Mangeur d'aubes se bat aujourd'hui en solo. Le combat commun à tous les joueurs viendra avec le multijoueur.
+
 ## Classes du héros (`js/data/hero-config.js`)
 
-Le héros ne combat pas : sa classe donne un bonus à ses créatures. On commence guerrier, chaque contrée libérée éveille une classe, et on en change librement, même juste avant un combat.
+Le héros ne combat pas : sa classe donne un bonus à ses créatures. On commence guerrier et on change librement, même juste avant un combat.
 
 | Classe | S'éveille | Bonus |
 |---|---|---|
 | Guerrier (Rougeserment) | Départ | Créatures physiques : +10 % attaque |
-| Défenseur (Portecime) | Palier 6 | Ligne avant : +15 % PV et défense |
-| Mage (Tissebraise) | Palier 11 | Créatures magiques : +14 % puissance magique |
-| Éclaireur (Passebrume) | Palier 21 | Toute l'équipe : +7 % vitesse |
-| Guérisseur (Chanteracine) | Palier 36 | À chaque ultime, l'équipe récupère 7 % de ses PV |
+| Défenseur (Portecime) | Chapitre 1, quête de Corvane (palier 21) | Ligne avant : +15 % PV et défense |
+| Mage (Tissebraise) | Chapitre 2, caché | Créatures magiques : +14 % puissance magique |
+| Éclaireur (Passebrume) | Chapitre 3, caché | Toute l'équipe : +7 % vitesse |
+| Guérisseur (Chanteracine) | Chapitre 4, caché | À chaque ultime, l'équipe récupère 7 % de ses PV |
 
-`node tests/heros.mjs` fait s'affronter les classes à équipes identiques : chacune doit gagner entre 46 et 54 % de ses combats contre les autres.
+**Niveaux** : la classe portée gagne de l'expérience à chaque victoire (10, 25 pour un boss, 100 pour un gardien). Son bonus grandit de 5 % de sa valeur par niveau. Maximum : 10, puis 15 après le premier gardien. Une classe en retard apprend deux fois plus vite.
+
+**Talents** : aux niveaux 5 et 10, un choix parmi deux, modifiable à tout moment.
+
+`node tests/heros.mjs` fait s'affronter les classes à équipes identiques : chacune doit gagner entre 46 et 54 % de ses combats au niveau 1, et entre 44 et 56 % au niveau 10 pour chaque combinaison de talents.
+
+## Début de partie
+
+Les 14 premiers paliers ont des ennemis plus endurants mais moins dangereux, la force monte doucement jusqu'au palier 27 et rejoint la courbe normale au palier 50. Une mécanique est expliquée à la fois, à la préparation (`js/data/lessons.js`). `node tests/debutant.mjs` simule 60 débutants : 88 % gagnent le palier 15 du premier coup, et le premier vrai mur arrive vers le palier 25.
 
 ## Boucle de jeu
 
@@ -143,4 +165,4 @@ Un étage de donjon gagné se **balaie** : ×1, ×10, ×25 ou ×50, avec arrêt 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 30 après la première session, 59 en fin de premier jour, 111 au 6e jour, 136 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour pendant un mois, tout dépensé au mieux. Ordres de grandeur : palier 33 après la première session, 67 en fin de premier jour, 122 au 6e jour, 145 au bout d'un mois. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

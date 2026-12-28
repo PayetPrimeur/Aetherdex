@@ -20,6 +20,8 @@ import * as Q from '../js/systems/quests.js';
 import * as I from '../js/systems/idle.js';
 import * as B from '../js/systems/battle.js';
 import * as H from '../js/data/hero-config.js';
+import * as St from '../js/systems/story.js';
+import { CHAPTERS, GUARDIANS_TOTAL, NPCS, QUESTS } from '../js/data/story-config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { activeEvents, weekKey } from '../js/data/events-config.js';
 
@@ -269,23 +271,72 @@ await test('héros : bonus appliqué à la bonne ligne, texte exact, classe et n
   newGame(); S.res.crystals = 1800; G.pull('standard', 10); G.pull('standard', 10); P.autoTeam(); P.invalidateTeam();
   const plain = P.teamStats().members;
   for (const [k, h] of Object.entries(H.HEROES)) {
-    assert(CLASSES[k], k); assert(!/undefined|NaN/.test(H.bonusText(k))); assert(Wc.ZONES.some((z) => z.from === h.from), `${k} s'éveille avec une contrée`);
-    S.hero = { name: 'Romain', cls: k, seen: [k] }; P.invalidateTeam();
+    assert(CLASSES[k], k); assert(!/undefined|NaN/.test(H.bonusText(k))); S.story.done = Object.values(H.HEROES).map((x) => x.quest).filter(Boolean); if (h.chapter > 1) S.story.done = ['x'];
+    S.hero = { name: 'Romain', cls: k, seen: [k], xp: {}, tal: {} }; P.invalidateTeam();
     P.teamStats().members.forEach((u, i) => { const hit = { tous: true, avant: F.isFront(u.slot), magie: H.isMagic(u.sp), physique: !H.isMagic(u.sp) }[h.who]; for (const s of ['hp', 'atk', 'def', 'spd']) assert(Math.abs(u[s] / plain[i][s] - (hit ? 1 + (h[s] || 0) : 1)) < 1e-9, `${k} ${s}`); });
-    assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).hero, S.hero);
+    if (h.chapter < 2) assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).hero, S.hero);
   }
   assert.equal(H.bonusText('portecime'), 'Ligne avant : +15 % PV et défense');
   assert.equal(H.cleanName('  Élo-ïse   l\'Âme '), 'Élo-ïse l\'Âme'); assert.equal(H.cleanName('<b>'), ''); assert.equal(H.cleanName('<script>alert(1)</script>'), 'scriptalert1scri'); assert.equal([...H.cleanName('a'.repeat(50))].length, 16);
-  const old = JSON.parse(JSON.stringify(S)); delete old.hero; assert.deepEqual(hydrate(old).hero, { name: '', cls: null, seen: [] });
+  const old = JSON.parse(JSON.stringify(S)); delete old.hero; assert.deepEqual(hydrate(old).hero, { name: '', cls: null, seen: [], xp: {}, tal: {} });
   old.hero = { name: '<img src=x>', cls: 'constructor' }; assert.equal(hydrate(old).hero.cls, null); assert(!/[<>]/.test(hydrate(old).hero.name));
-  newGame(); assert.equal(Wd.objective().text, 'Appelle tes compagnons'); G.pull('standard', 1); assert.equal(Wd.objective().text, 'Palier 1');
+  old.hero = { name: 'Ancien', cls: 'tissebraise' }; old.story = { done: ['pierres'] }; assert.equal(hydrate(old).hero.cls, H.START_CLASS);
+  newGame(); 
 });
-await test('héros : guerrier au départ, une classe par contrée, annonce unique, changement libre', () => {
+await test('héros : guerrier au départ, une classe par chapitre, annonce unique, changement libre', () => {
+  assert.deepEqual(H.released(), ['rougeserment', 'portecime']); assert(GUARDIANS_TOTAL + 1 === Object.keys(CLASSES).length);
   newGame(); P.firstClass('Romain'); assert.equal(S.hero.cls, H.START_CLASS); assert.deepEqual(S.hero.seen, [H.START_CLASS]);
-  assert.equal(P.setClass('tissebraise'), false); assert.equal(P.freshClass(), null);
-  S.campaign.best = 11; assert.equal(P.freshClass(), 'portecime'); assert.equal(P.freshClass(), 'tissebraise'); assert.equal(P.freshClass(), null);
-  assert(P.setClass('tissebraise') && S.hero.cls === 'tissebraise'); assert(P.setClass(H.START_CLASS)); assert.equal(P.setClass('constructor'), false);
-  newGame(); S.campaign.best = 60; P.firstClass('Ancien'); assert.equal(P.freshClass(), null); assert(P.setClass('chanteracine'));
+  S.campaign.best = 200; assert.equal(P.setClass('portecime'), false); assert.equal(P.freshClass(), null);
+  S.story.done = ['pierres']; assert.equal(P.freshClass(), 'portecime'); assert.equal(P.freshClass(), null); assert.equal(P.setClass('tissebraise'), false);
+  assert(P.setClass('portecime') && S.hero.cls === 'portecime'); assert(P.setClass(H.START_CLASS)); assert.equal(P.setClass('constructor'), false);
+});
+await test('début adouci : force toujours croissante, sans saut brutal, courbe normale ensuite', () => {
+  for (let s = 1; s < 120; s++) { const k = F.foeMult(s + 1) / F.foeMult(s); assert(k > 1.02 && k < 1.1, `palier ${s} : ${k}`); }
+  assert(Math.abs(F.foeMult(60) - 0.9 * 1.068 ** 59) < 1e-9); assert.deepEqual(F.foeStart(14), { hp: 1, atk: 1 }); assert.deepEqual(F.bossMult(25), { hp: 4, atk: 1.25 });
+  assert(F.foeStart(1).atk < 0.7 && F.foeStart(1).hp > 2);
+});
+await test('niveaux de classe : seule la classe portée apprend, rattrapage, plafond relevé par le gardien, talents libres', () => {
+  newGame(); S.res.crystals = 900; G.pull('standard', 10); P.autoTeam(); P.firstClass('Romain'); S.story.done = ['pierres'];
+  assert(QUESTS.some((q) => q.id === H.HEROES.portecime.quest)); const mid = QUESTS.findIndex((q) => q.id === 'pierres') / QUESTS.length; assert(mid > 0.4 && mid < 0.7);
+  assert.equal(P.heroLevel().lvl, 1); P.classXp(H.xpFor(5)); assert.equal(P.heroLevel().lvl, 5); assert.equal(P.heroLevel('portecime').lvl, 1);
+  assert.equal(P.talentsLeft(), 1); assert.equal(P.setTalent('rougeserment', 1, 0), false); assert.equal(P.setTalent('rougeserment', 0, 5), false);
+  const before = P.teamStats().members.map((u) => u.spd); assert(P.setTalent('rougeserment', 0, 0)); P.teamStats().members.forEach((u, i) => assert(Math.abs(u.spd / before[i] - 1.03) < 1e-9)); assert(P.setTalent('rougeserment', 0, 1)); assert.equal(P.talentsLeft(), 0);
+  P.setClass('portecime'); P.classXp(10); assert.equal(S.hero.xp.portecime, 20); P.classXp(1e6); assert.equal(P.heroLevel().lvl, 10); assert(P.heroLevel().max);
+  S.story.bosses = [1]; assert.equal(P.heroLevel().lvl, 10); assert(!P.heroLevel().max); P.classXp(1e6); assert.equal(P.heroLevel().lvl, 15);
+  assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).hero, S.hero); assert.equal(H.bonusText('portecime', 3), 'Ligne avant : +16,5 % PV et défense');
+  const bad = JSON.parse(JSON.stringify(S)); bad.hero.xp = { rougeserment: 'x', constructor: 5 }; bad.hero.tal = { rougeserment: [7, '<b>'] }; const h = hydrate(bad).hero; assert.deepEqual(h.xp, {}); assert.deepEqual(h.tal, { rougeserment: [null, null] });
+  for (const k of H.released()) for (const t of H.HEROES[k].talents.flat()) assert(!/undefined|NaN/.test(H.effectText(t)) && t.name);
+});
+await test('histoire : données complètes, personnages et lieux accessibles à pied', () => {
+  newGame(); assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length); S.campaign.best = 75;
+  let zone = -1;
+  for (const q of QUESTS) { assert(NPCS[q.npc] && q.ask.length && q.end.length && q.todo && Object.keys(q.reward).length, q.id); assert(NPCS[q.npc].zone >= zone, `${q.id} dans l'ordre`); zone = NPCS[q.npc].zone; if (q.kind === 'find') assert.equal(q.spots.length, q.goal); if (q.kind === 'pick') assert(q.goal <= Wd.map().nodes.filter((n) => n.zone === zone).length); }
+  const targets = [...Object.keys(NPCS).map((k) => ({ k, reach: 84, ...St.npcPos(k) })), ...QUESTS.filter((q) => q.kind === 'find').flatMap((q) => St.spotsOf(q).map((x) => ({ k: q.id + x.i, reach: 74, x: x.x, y: x.y }))), { k: 'gardien', reach: 150, ...St.guardian() }];
+  for (const t of targets) {
+    assert(t.x > 60 && t.x < Wc.WIDTH - 60, t.k);
+    const a = { x: Wd.pathX(t.y), y: t.y }; let best = 1e9;
+    for (let i = 0; i < 400; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; best = Math.min(best, d); Wd.move(a, dx / d * 3, dy / d * 3); }
+    assert(best < t.reach - 8, `${t.k} à ${best.toFixed(0)}`);
+  }
+});
+await test('histoire : le chapitre entier se joue, sans saut ni double récompense, et survit à une sauvegarde', () => {
+  newGame(); P.firstClass('Romain'); assert.equal(St.objective().text, 'Parle à Ysée'); assert.equal(St.finish(), null);
+  assert(St.accept()); assert(!St.accept()); assert.equal(St.stateOf(), 'cours'); assert.match(St.objective().text, /compagnons, 0 sur 5/);
+  S.res.crystals = 900; G.pull('standard', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
+  assert(St.accept()); S.campaign.best = 3; assert(St.finish()); assert(St.accept());
+  assert.deepEqual(St.progress(St.current()), { n: 0, goal: 4 }); Wd.map().nodes.filter((n) => n.zone === 0).slice(0, 4).forEach((n) => Wd.pickNode(n)); assert(St.finish());
+  assert(St.accept()); assert(!St.finish()); S.campaign.best = 5; assert(!St.finish()); S.campaign.best = 6; assert(St.finish());
+  assert(St.accept()); assert.equal(St.spots().length, 3); assert(St.find(1)); assert.equal(St.find(1), null);
+  assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).story, S.story);
+  assert(St.find(0) && St.find(2) && St.finish()); assert.match(K.blocker('gardien', 1), /parler/);
+  S.campaign.best = 61; strong(); Wd.map().nodes.forEach((n) => Wd.pickNode(n));
+  while (St.current().kind !== 'boss') { assert(St.accept()); for (const x of St.spots()) St.find(x.i); assert(St.finish()); }
+  assert(K.blocker('gardien', 1)); assert(St.accept()); assert.equal(St.objective().text, CHAPTERS[0].boss);
+  const f = K.encounter('gardien', 1).units; assert.equal(f[0].sp.name, CHAPTERS[0].boss); assert(f[0].boss && f[0].sp.types.includes('sol'));
+  const w = fight('gardien', 1); assert(w.win && w.loot.crystals === 600); assert.equal(K.startBattle('gardien', 1), false); assert.equal(St.guardian(), null);
+  assert(St.finish()); assert.equal(St.current(), null); assert.equal(St.objective().text, 'Palier 61');
+  const bad = JSON.parse(JSON.stringify(S)); bad.story = { done: ['<b>', 3, 'bois', 'bois'], on: {}, found: ['x', -1, 2], bosses: [0, 1, 99, '1'] };
+  assert.deepEqual(hydrate(bad).story, { done: ['bois'], on: null, found: [2], bosses: [1] }); delete bad.story; assert.deepEqual(hydrate(bad).story, { done: [], on: null, found: [], bosses: [] });
 });
 await test('héros : Chanteracine soigne toute l\'équipe à chaque ultime', () => {
   newGame(); S.res.crystals = 1800; G.pull('standard', 10); P.autoTeam();

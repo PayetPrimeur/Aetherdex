@@ -7,12 +7,14 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Avant chaque commit : `node tools/build.mjs` puis `node tests/smoke.mjs`.
 - Si un chiffre d'équilibrage change : `node tests/sim.mjs 31 4`, et donner l'avant/après.
 - Si un bonus de classe du héros change : `node tests/heros.mjs`.
+- Si le début change (paliers 1 à 50) : `node tests/debutant.mjs`.
 - Contrôler l'écran à 340 et 390 px de large, puis sur ordinateur.
 
 ## Direction
 - Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
 - Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 créatures (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les créatures viennent des Sphères.
+- Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Pas de travail visuel poussé sans demande.
 
 ## Architecture

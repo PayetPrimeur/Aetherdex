@@ -139,8 +139,14 @@ export const effectiveLevel = (mon, res) => Math.max(mon.lvl, Math.min(res, leve
 /* ---------- Campagne ---------- */
 export const BOSS_EVERY = 5;
 export const isBossStage = (stage) => stage % BOSS_EVERY === 0;
-export const foeMult = (stage) => 0.9 * 1.068 ** (stage - 1);
-export const BOSS = { hp: 4, atk: 1.25 };
+const ramp = (s, a, b) => Math.min(1, Math.max(0, (s - a) / (b - a)));
+/** Début adouci : la force monte moins vite jusqu'au palier 15, puis rejoint la courbe normale au palier 50. */
+const ease = (stage) => 1 - 0.27 * ramp(stage, 5, 15) * (1 - ramp(stage, 27, 50));
+export const foeMult = (stage) => 0.9 * 1.068 ** (stage - 1) * ease(stage);
+/** Premiers paliers : des ennemis plus endurants mais moins dangereux, le temps de voir ce qui se passe. */
+export const foeStart = (stage) => { const k = 1 - ramp(stage, 1, 14); return { hp: 1 + 1.2 * k, atk: 1 - 0.4 * k }; };
+/** Les boss prennent leur pleine mesure au palier 25. */
+export const bossMult = (stage) => { const k = ramp(stage, 5, 25); return { hp: 2.2 + 1.8 * k, atk: 1.1 + 0.15 * k }; };
 export const firstClearCrystals = (stage) => (isBossStage(stage) ? 80 : 15);
 
 /* ---------- Coffre de veille ---------- */

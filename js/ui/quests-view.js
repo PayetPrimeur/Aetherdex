@@ -4,7 +4,9 @@ import { sfx } from '../core/audio.js';
 import { fmt, duration } from '../core/formulas.js';
 import { activeEvents, secondsToMidnight } from '../data/events-config.js';
 import * as Q from '../systems/quests.js';
-import { action, bar, rewardTxt } from './dom.js';
+import * as Story from '../systems/story.js';
+import { CHAPTERS, GUARDIANS_TOTAL, NPCS, QUESTS } from '../data/story-config.js';
+import { action, bar, esc, rewardTxt } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null;
@@ -12,11 +14,18 @@ const line = ({ label, n, goal, reward, done, ready, act, attrs = '' }) => `<li 
   <button class="btn ${ready ? 'main' : ''}" data-act="${act}" ${attrs} ${ready ? '' : 'disabled'}>${done ? 'Fait' : 'Réclamer'}</button></li>`;
 const quest = (scope, q) => { const p = Q.progress(scope, q); return line({ ...q, n: p.n, done: p.done, ready: !p.done && p.n >= q.goal, act: 'claim', attrs: `data-s="${scope}" data-id="${q.id}"` }); };
 
+/** Histoire : le chapitre et ce qu'il reste à faire. */
+function story() {
+  const q = Story.current(), done = QUESTS.length - QUESTS.filter((k) => !S.story.done.includes(k.id)).length, p = q && Story.progress(q), st = Story.stateOf(q);
+  const step = !q ? 'Le Mangeur d\'aubes est tombé. La suite se prépare sur une autre terre.' : st === 'offre' ? `Va parler à ${esc(NPCS[q.npc].name)}` : st === 'rendre' ? `Reviens voir ${esc(NPCS[q.npc].name)}` : `${esc(q.todo)} (${p.n} sur ${p.goal})`;
+  return `<section class="note"><h2>Chapitre 1 : ${CHAPTERS[0].name}</h2><p><b>${q ? esc(q.title) : 'Chapitre terminé'}</b><br>${step}</p>${bar(done / QUESTS.length)}<small>${done} étape${done > 1 ? 's' : ''} sur ${QUESTS.length}. ${S.story.bosses.length} gardien${S.story.bosses.length > 1 ? 's' : ''} vaincu${S.story.bosses.length > 1 ? 's' : ''} sur ${GUARDIANS_TOTAL}.</small></section>`;
+}
 export function render(view) {
   root = view;
   const ready = Q.readyCount(), done = Q.dailyDone(), b = Q.DAILY_BONUS;
   view.innerHTML = `<div class="stack">
     <div class="row between"><h1>Quêtes</h1><button class="btn main" data-act="claimAll" ${ready ? '' : 'disabled'}>Tout réclamer${ready ? ` (${ready})` : ''}</button></div>
+    ${story()}
     ${activeEvents().map((e) => `<div class="event"><b>${e.label}</b><br><small>${e.desc}, encore ${e.daysLeft} jour${e.daysLeft > 1 ? 's' : ''}</small></div>`).join('')}
     <div class="arena-cols">
     <section><div class="row between"><h2>Aujourd'hui</h2><small>Nouvelles quêtes dans ${duration(secondsToMidnight())}</small></div><ul>${Q.DAILY.map((q) => quest('daily', q)).join('')}

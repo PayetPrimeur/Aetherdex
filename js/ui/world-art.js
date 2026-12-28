@@ -2,6 +2,7 @@
 import { creatureSvg } from './sprites.js';
 import { all } from '../data/catalog-provider.js';
 import { classOf } from '../data/classes.js';
+import { NPCS } from '../data/story-config.js';
 
 const cache = new Map();
 /** Dessine une fois dans une image ; l'ancrage est au milieu du bas. */
@@ -67,3 +68,5 @@ export function actor(sp, shiny = false) {
 /** Apparence du héros selon sa classe : un portrait existant, en attendant l'étape design. */
 const looks = {};
 export const heroLook = (cls) => (looks[cls] ||= all().find((s) => classOf(s) === (cls || 'lanternier') && s.stage === 1) || all().find((s) => classOf(s) === cls) || all()[0]);
+/** Portrait provisoire d'un personnage. */
+export const npcLook = (id) => { const c = NPCS[id], list = all().filter((s) => classOf(s) === c.cls); return looks['pnj' + id] ||= list[c.look % list.length] || all()[0]; };

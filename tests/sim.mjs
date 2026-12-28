@@ -10,6 +10,7 @@ import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
 import * as Wd from '../js/systems/world.js';
 import * as Q from '../js/systems/quests.js';
+import * as St from '../js/systems/story.js';
 import * as I from '../js/systems/idle.js';
 import { fmt } from '../js/core/formulas.js';
 
@@ -18,9 +19,9 @@ setRandomSource(seeded(7));
 let now = new Date(2027, 0, 4, 8).getTime();
 Date.now = () => now;
 await loadCatalog(); newGame();
-S.hero.cls = process.argv[4] || 'rougeserment';                  // classe du héros à simuler
+S.hero.cls = 'rougeserment';                  // argv[4] = portecime : change de classe dès qu'elle s'éveille ; argv[5] = talents, par exemple 01
 S.settings.speed = 1;
-on('mons team runes upgrades', P.invalidateTeam);
+on('mons team runes upgrades hero', P.invalidateTeam);
 Q.initQuests(); K.rollSeasons();
 
 const times = [];
@@ -32,6 +33,7 @@ function fight(key, floor, type) {
   return win;
 }
 function spend() {
+  for (const i of [0, 1]) P.setTalent(S.hero.cls, i, Number(process.argv[5]?.[i] || 0));
   while (S.res.crystals >= 900) G.pull('standard', 10);
   P.autoTeam();
   for (const id of S.team) if (id) R.autoEquip(id);
@@ -48,6 +50,17 @@ function spend() {
   for (const id of S.team) if (id) for (const u of S.mons[id].runes) if (u && S.runes[u].grade >= 3) while (S.runes[u].lvl < 12 && R.upgradeRune(u));
   if (R.bagSize() > 220) R.recycle(R.massSelection(4, 6).map((r) => r.uid));
 }
+/** Suit l'histoire aussi loin que possible. */
+let chapterDay = 0;
+function follow(day) {
+  for (;;) {
+    if (St.stateOf() === 'offre' && !St.accept()) return;
+    for (const s of St.spots()) St.find(s.i);
+    if (St.guardian()?.ready && fight('gardien', 1)) { chapterDay = day; console.log(`gardien vaincu, jour ${day}, ${S.hero.cls} niveau ${P.heroLevel().lvl}`); }
+    const q = St.finish(); if (!q) return;
+    if (q.id === 'pierres') { console.log(`deuxième classe, jour ${day}, palier ${S.campaign.best}`); if (process.argv[4] === 'portecime') P.setClass('portecime'); }
+  }
+}
 for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
   P.regenEnergy(); Q.rollQuests(); K.rollSeasons();
   I.openChest(); if (I.quick().cost === 0) I.useQuick();
@@ -62,6 +75,7 @@ for (let d = 0; d < days; d++) for (let s = 0; s < per; s++) {
     while (S.dungeons[key] <= 10 && fight(key, S.dungeons[key], type));
     K.sweep(key, Math.min(10, S.dungeons[key] - 1), key === 'runes' ? 6 : 50, { type });
   }
+  follow(d + 1);
   Q.claimAll(); spend();
   if (s === 0 && (d < 5 || d % 5 === 0) || d === 0) {
     const t = P.teamStats(), avg = times.reduce((a, b) => a + b, 0) / times.length; times.length = 0;

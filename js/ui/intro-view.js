@@ -35,7 +35,7 @@ function gift() {
   const h = HEROES[START_CLASS];
   return `<div class="tale gift">${img(heroLook(START_CLASS), false)}<h1>${esc(name)}, ${h.job.toLowerCase()}</h1><p>${h.memory}</p>
       <div class="note"><b>${CLASSES[START_CLASS].label}</b><br>${bonusText(START_CLASS)}</div>
-      <p class="small">Tu ne combats pas : ta classe renforce tes créatures. D'autres s'éveilleront à mesure que tu rallumes les contrées, et tu en changeras quand tu voudras.</p></div>
+      <p class="small">Tu ne combats pas : ta classe renforce tes créatures. Elle progresse à chaque victoire. Tu en trouveras d'autres en chemin, et tu en changeras quand tu voudras.</p></div>
     <div class="intro-foot"><button class="btn line" data-act="introBack">Retour</button><button class="btn main grow" data-act="introEnd">Entrer dans le monde</button></div>`;
 }
 function draw() {

@@ -32,7 +32,7 @@ const VIEWS = {
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
   runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
-  quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests'] },
+  quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
 let current = null;
 const dirtyViews = new Set();
@@ -105,7 +105,7 @@ async function start() {
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle hero', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes quests dungeons upgrades stage idle hero story', (_, topic) => dirtyViews.add(topic));
 
   P.regenEnergy();
   World.init();

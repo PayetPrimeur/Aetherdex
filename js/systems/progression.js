@@ -6,7 +6,7 @@ import * as F from '../core/formulas.js';
 import { RARITY, STATS, NATURES } from '../data/types.js';
 import { byId } from '../data/catalog-provider.js';
 import { ROLES, roleOf } from '../data/skills.js';
-import { HEROES, START_CLASS, unlocked, withHero } from '../data/hero-config.js';
+import { CATCH_UP, HEROES, START_CLASS, TALENT_AT, classCap, classLevel, unlocked, withHero, xpFor } from '../data/hero-config.js';
 
 export const track = (type, n = 1) => {
   S.stats[type] = (S.stats[type] || 0) + n;
@@ -198,7 +198,7 @@ export function teamStatsOf(ids) {
       id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.awk),
       hp: b.hp * (1 + syn.end) * lifeUp, atk: b.atk * (1 + best + syn.dps) * atkUp, def: b.def * lifeUp,
       spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg,
-    }, S.hero.cls);
+    }, S.hero.cls, heroLevel().lvl, S.hero.tal[S.hero.cls]);
     return { ...unit, power: F.powerOf(unit) };
   });
   return { members, gold: syn.gold, loot, idle, syn, power: members.reduce((s, u) => s + u.power, 0) };
@@ -208,14 +208,36 @@ export const teamStats = () => (cache ||= teamStatsOf(S.team));
 export const invalidateTeam = () => { cache = null; };
 
 /* ---------- Classe du héros ---------- */
-const awake = () => Object.keys(HEROES).filter((k) => unlocked(k, S.campaign.best));
+const awake = () => Object.keys(HEROES).filter((k) => unlocked(k, S.story.done));
 export function setClass(cls) {
-  if (!unlocked(cls, S.campaign.best)) return false;
+  if (!unlocked(cls, S.story.done)) return false;
   S.hero.cls = cls; invalidateTeam(); changed('hero', 'team'); emit('key');
   return true;
 }
-/** Fin du récit. Une ancienne partie garde toutes les classes de ses contrées, sans annonce à rattraper. */
-export function firstClass(name) { S.hero = { name, cls: START_CLASS, seen: awake() }; invalidateTeam(); changed('hero', 'team'); }
+/** Fin du récit. Les classes déjà éveillées ne seront pas annoncées une deuxième fois. */
+export function firstClass(name) { S.hero = { ...S.hero, name, cls: START_CLASS, seen: awake() }; invalidateTeam(); changed('hero', 'team'); }
+export const heroLevel = (cls = S.hero.cls) => classLevel(S.hero.xp[cls] || 0, classCap(S.story.bosses));
+/** Expérience de la classe portée. Une classe en retard rattrape plus vite. */
+export function classXp(n) {
+  const k = S.hero.cls;
+  if (!k) return;
+  const cap = classCap(S.story.bosses), before = heroLevel(k).lvl, top = Math.max(...awake().map((c) => heroLevel(c).lvl));
+  S.hero.xp[k] = Math.min(xpFor(cap), (S.hero.xp[k] || 0) + n * (before < top ? CATCH_UP : 1));
+  const { lvl } = heroLevel(k);
+  if (lvl === before) return;
+  const pick = TALENT_AT.some((at) => at > before && at <= lvl) && HEROES[k].talents;
+  emit('toast', { text: `${HEROES[k].job} niveau ${lvl}${pick ? ' : un talent à choisir' : ''}`, rarity: 'legendaire' });
+  invalidateTeam(); changed('hero');
+}
+/** Choisit un talent (0 ou 1) d'un palier. Modifiable librement. */
+export function setTalent(cls, tier, i) {
+  if (!unlocked(cls, S.story.done) || !HEROES[cls].talents?.[tier]?.[i] || heroLevel(cls).lvl < TALENT_AT[tier]) return false;
+  const t = (S.hero.tal[cls] ||= [null, null]);
+  t[tier] = i; invalidateTeam(); changed('hero', 'team'); emit('key');
+  return true;
+}
+/** Nombre de talents à choisir pour la classe portée. */
+export const talentsLeft = (cls = S.hero.cls) => (HEROES[cls]?.talents || []).filter((_, i) => heroLevel(cls).lvl >= TALENT_AT[i] && S.hero.tal[cls]?.[i] == null).length;
 /** Classe éveillée et pas encore annoncée : la renvoie une seule fois. */
 export function freshClass() {
   const k = awake().find((c) => !S.hero.seen.includes(c));

@@ -2,7 +2,7 @@
 
 Une étape à la fois, validée par Romain avant de passer à la suivante.
 
-1. **Base du jeu** (en cours) : monde, campement, carte, ressources, combat automatique 5 contre 5 avec préparation, arrivée dans le monde, classes du héros. Reste : personnages et quêtes sur la carte, boss mondial, multijoueur en différé.
+1. **Base du jeu** (en cours) : monde, campement, carte, ressources, combat automatique 5 contre 5 avec préparation, arrivée dans le monde, classes du héros, chapitre 1 (personnages, quêtes, gardien en solo). Reste : multijoueur en différé (gardien commun, classements), puis rythme de progression du chapitre 1.
 2. **Classes** : pouvoirs uniques, puis leur design.
 3. **Objets et équilibrage** : un premier système (Veines, 60 objets) attend sur la branche `version-0.4`.
 

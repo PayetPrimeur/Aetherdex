@@ -8,8 +8,12 @@ import { RARITY, STATS } from '../data/types.js';
 import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
 import { all, regionList } from '../data/catalog-provider.js';
+import { classOf } from '../data/classes.js';
+import { CHAPTERS } from '../data/story-config.js';
+import { CLASS_XP, classCap } from '../data/hero-config.js';
+import { beaten, guardian } from './story.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
-import { teamStats, playerXp, grant, track } from './progression.js';
+import { classXp, teamStats, playerXp, grant, track } from './progression.js';
 import { createRune, bagFull } from './runes.js';
 import * as B from './battle.js';
 
@@ -18,11 +22,11 @@ export const C = { battle: null, ctx: null, wait: 0 };
 export const regionOf = (stage) => (Math.floor((stage - 1) / 10) % Math.max(1, regionList().length)) + 1;
 
 /* ---------- Rencontres ---------- */
-function foe(sp, slot, mult, boss = false) {
+function foe(sp, slot, mult, boss = false, stage = 999) {
   const st = {};
   for (const k of STATS) st[k] = (sp.base[k] + 10) * (k === 'spe' ? 1 : mult);
   const b = F.battleStats(st);
-  if (boss) { b.hp *= F.BOSS.hp; b.atk *= F.BOSS.atk; }
+  for (const m of [F.foeStart(stage), boss && F.bossMult(stage)]) if (m) { b.hp *= m.hp; b.atk *= m.atk; }
   const u = { ...b, sp, slot, role: roleOf(sp), boss, shiny: false, skill: 1, id: null };
   return { ...u, power: F.powerOf(u) };
 }
@@ -32,10 +36,11 @@ const cache = new Map();
 export function encounter(key, floor, type = null) {
   const id = `${key}/${floor}/${type}`;
   if (cache.has(id)) return cache.get(id);
+  const ch = key === 'gardien' ? CHAPTERS.find((c) => c.id === floor) : null;
   const d = D.DUNGEONS[key], rng = seeded(floor * 7919 + key.length * 131 + (type ? type.charCodeAt(0) * 17 + type.length : 0));
-  const mult = d ? d.mult(floor) : F.foeMult(floor);
-  const boss = key === 'raid' || (d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
-  const region = d ? 1 + (floor % 4) : regionOf(floor);
+  const mult = d ? d.mult(floor) : F.foeMult(ch ? ch.level : floor);
+  const boss = key === 'raid' || !!ch || (d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
+  const region = d ? 1 + (floor % 4) : regionOf(ch ? ch.level : floor);
   const types = type ? [type] : d?.types;
   const from = all().filter((c) => (types ? c.types.some((t) => types.includes(t)) : c.region === region));
   const choose = (ranks, row) => {
@@ -45,13 +50,18 @@ export function encounter(key, floor, type = null) {
   };
   let units;
   const row = (s) => (F.isFront(s) ? 'front' : 'back');
-  if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];
+  if (ch) {
+    // Un gardien porte son propre nom. Son corps vient du catalogue : le plus rare des monstres de sa terre.
+    const pool = all().filter((c) => c.types.includes(ch.type) && !classOf(c)).sort((p, q) => RARITY[q.rarity].rank - RARITY[p.rarity].rank);
+    const sp = { ...(pool[0] || all()[0]), name: ch.boss };
+    units = [foe(sp, 0, mult, true), ...[1, 2, 3, 4].map((s) => foe(choose([1, 2], row(s)), s, mult * 0.75))];
+  } else if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];
   else if (boss) {
     const adds = d || floor >= 20 ? [1, 2, 3, 4] : floor >= 10 ? [2, 4] : [3];
-    units = [foe(choose([2, 3], 'front'), 0, mult, true), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75))];
+    units = [foe(choose([2, 3], 'front'), 0, mult, true, d ? 999 : floor), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75, false, d ? 999 : floor))];
   } else {
     const n = d ? F.TEAM_SIZE : Math.min(F.TEAM_SIZE, floor === 1 ? 2 : 2 + Math.ceil(floor / 3));
-    units = [0, 3, 1, 4, 2].slice(0, n).map((s) => foe(choose(floor > 30 ? [1, 2] : [0, 1], row(s)), s, mult));
+    units = [0, 3, 1, 4, 2].slice(0, n).map((s) => foe(choose(floor > 30 ? [1, 2] : [0, 1], row(s)), s, mult, false, d ? 999 : floor));
   }
   const out = { units, boss, region, power: Math.round(units.reduce((s, u) => s + u.power, 0)) };
   if (cache.size > 300) cache.clear();
@@ -76,6 +86,7 @@ export const triesLeft = () => D.DUNGEONS.raid.tries - S.raid.tries;
 export function blocker(key, floor) {
   if (!teamStats().members.length) return 'Équipe vide';
   if (key === 'campaign') return floor === S.campaign.best ? null : 'Palier déjà franchi';
+  if (key === 'gardien') return beaten(floor) ? 'Gardien déjà vaincu' : guardian()?.ready ? null : 'Quelqu\'un doit d\'abord te parler de lui';
   const d = D.DUNGEONS[key];
   if (!isUnlocked(key)) return `Bats le boss du palier ${d.unlock}`;
   if (key === 'tour' && floor > d.floors) return 'Tour terminée ce mois-ci';
@@ -95,7 +106,7 @@ export function startBattle(key = 'campaign', floor = S.campaign.best, type = nu
   const foes = enc.units.map((u) => ({ ...u }));
   if (key === 'raid') { S.raid.tries++; changed('dungeons'); }
   C.ctx = { key, floor, type, region: enc.region, boss: enc.boss, power: enc.power };
-  C.battle = B.createBattle({ allies: teamStats().members, foes, time: d?.time || 90, endless: !!d?.endless });
+  C.battle = B.createBattle({ allies: teamStats().members, foes, time: d?.time || CHAPTERS.find((c) => key === 'gardien' && c.id === floor)?.time || 90, endless: !!d?.endless });
   C.battle.auto = S.settings.autoUlt;
   C.wait = 0.5;
   emit('battleStart', C);
@@ -127,7 +138,8 @@ function finish() {
   if (win) {
     track('battle');
     if (x.boss && x.key !== 'raid') track('boss');
-    if (x.key === 'campaign') winCampaign(x.floor, loot); else rewards(x.key, x.floor, x.type, loot, b.score);
+    if (x.key === 'campaign') winCampaign(x.floor, loot); else if (x.key === 'gardien') winGuardian(x.floor, loot); else rewards(x.key, x.floor, x.type, loot, b.score);
+    classXp(x.key === 'gardien' ? CLASS_XP.guardian : x.boss ? CLASS_XP.boss : CLASS_XP.win);
   }
   const mvp = b.units.filter((u) => u.side === B.ALLY).sort((p, q) => q.dealt + q.healed - p.dealt - p.healed);
   changed('res', 'dungeons', 'stage');
@@ -141,6 +153,13 @@ function take(loot, reward) {
     if (k === 'essence') for (const [t, n] of Object.entries(v)) loot.essence[t] = (loot.essence[t] || 0) + n;
     else loot[k] += v;
   }
+}
+function winGuardian(chapter, loot) {
+  S.story.bosses.push(chapter);
+  take(loot, CHAPTERS.find((c) => c.id === chapter).reward);
+  playerXp(60);
+  emit('toast', { text: `Tes classes peuvent monter jusqu'au niveau ${classCap(S.story.bosses)}`, rarity: 'mythique' });
+  changed('story');
 }
 function winCampaign(stage, loot) {
   const t = teamStats(), boss = F.isBossStage(stage);
