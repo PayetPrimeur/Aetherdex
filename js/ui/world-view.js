@@ -163,8 +163,20 @@ function reward(n, r) {
 }
 
 /* ---------- Affichage tête haute ---------- */
-/** Petits gestes dessinés dans la bulle. */
-const DO = { talk: '<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 10.5h.1M12 10.5h.1M16 10.5h.1"/>', fight: '<path d="M5 4l10 10M19 4 9 14M7 17l3-3M17 17l-3-3M5 19l2-2M19 19l-2-2"/>', door: '<path d="M6 20V10a6 6 0 0 1 12 0v10ZM14 14v.1"/>', eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>', hand: '<path d="M8 13V6a1.6 1.6 0 0 1 3.200 0v5V4.600a1.600 1.600 0 0 1 3.200 0V11 6.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6c-3 0-4.500-1.500-6.500-5L4 13.500a1.500 1.500 0 0 1 2.500-1.500Z"/>' };
+/** Petits objets peints, posés dans le nuage : ni pastille ni pictogramme (décision de Romain). Trait fin et coloré, lumière en haut à gauche. */
+const paint = (id, a, b, c = b) => `<linearGradient id="${id}" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
+const DO = {
+  // Une plume qui parle
+  talk: `<defs>${paint('dt1', '#cfd6ff', '#8a92e6', '#5e5bbd')}${paint('dt2', '#ffe9b0', '#e2a94f')}</defs><path d="M42 5C27 4 14 14 12 31c9 2 17-1 21-6-2 .3-4 .2-5-.2 5-1 9-4 11-8-2 .5-4 .4-5 0 4-3 7-7 8-11.800Z" fill="url(#dt1)" stroke="#4b4899" stroke-width="1.300"/><path d="M36 11C26 15 17 23 11 36" fill="none" stroke="#eef0ff" stroke-width="1.500"/><path d="M12.500 32 7 43l3.500-1.500L15 33Z" fill="url(#dt2)" stroke="#8a5a22" stroke-width="1"/><path d="M15 43c5-2.500 8 1.500 13-.5s7 .5 11-1.500" fill="none" stroke="#6a66bf" stroke-width="1.800"/>`,
+  // Deux lames croisées
+  fight: `<defs>${paint('df1', '#ffffff', '#bcc8e6', '#8391bd')}${paint('df2', '#ffe6a3', '#d99a3a', '#a5661f')}</defs>${[1, -1].map((m) => `<g transform="translate(24 0) scale(${m} 1) translate(-24 0)"><path d="M41 4c-1 5-3 8-6 11L17 33l-3-3L32 11c3-3 5-5.500 9-7Z" fill="url(#df1)" stroke="#5a6596" stroke-width="1.200"/><path d="M38 7 16 31" stroke="#fff" stroke-width="1" fill="none"/><path d="M10 27c4 1 8 5 10 10l-3 1c-2-4-5-6.500-8-8Z" fill="url(#df2)" stroke="#87521c" stroke-width="1"/><path d="m12.500 33 3 3-6 7c-2 1-5-1.500-4-4Z" fill="#8a4a5c" stroke="#5c2c40" stroke-width="1"/></g>`).join('')}`,
+  // Un passage éclairé
+  door: `<defs>${paint('dd1', '#d9dcf2', '#9aa0c9', '#6d719f')}<radialGradient id="dd2" cy=".75"><stop stop-color="#fffbe0"/><stop offset=".55" stop-color="#ffd479"/><stop offset="1" stop-color="#e08f4a"/></radialGradient></defs><path d="M7 43V22C7 11 14 4 24 4s17 7 17 18v21h-8V23c0-6-3.500-10-9-10s-9 4-9 10v20Z" fill="url(#dd1)" stroke="#565a8c" stroke-width="1.200"/><path d="M15 43V23c0-6 3.500-10 9-10s9 4 9 10v20Z" fill="url(#dd2)"/><path d="M21.500 4.300 23 13M10 13l7 4M38 13l-7 4M7 27h8M33 27h8" stroke="#5f648f" stroke-width="1" fill="none"/><path d="M7 40c3-4 5-1 7-4M41 38c-3-2-4 0-6-3" stroke="#5f9a78" stroke-width="2.600" fill="none"/>`,
+  // Une loupe de laiton
+  eye: `<defs>${paint('de1', '#ffe6a3', '#d99a3a', '#a5661f')}<radialGradient id="de2" cx=".35" cy=".3"><stop stop-color="#fff"/><stop offset=".6" stop-color="#bfe6f5"/><stop offset="1" stop-color="#7fb2dc"/></radialGradient></defs><path d="m29 28 13 12c1.500 3-1.500 5.500-4 4L26 31Z" fill="#8a4a5c" stroke="#5c2c40" stroke-width="1"/><circle cx="19" cy="19" r="14.500" fill="url(#de1)" stroke="#87521c" stroke-width="1.200"/><circle cx="19" cy="19" r="10.800" fill="url(#de2)" stroke="#87521c" stroke-width=".8"/><path d="M12 18c.5-4 3-6 6-6.500" stroke="#fff" stroke-width="2.200" fill="none"/>`,
+  // Un gant de voyageur
+  hand: `<defs>${paint('dh1', '#e6b98a', '#b97a4d', '#8a5236')}${paint('dh2', '#8a92e6', '#5e5bbd')}</defs><path d="M15 33C11 28 7 25 6 21c1-3 4-2.500 6-.5l3 3L13.500 9c.3-3 4-3 4.700 0l1.600 9 .4-12c.4-3 4.400-3 4.800 0l.8 12 2.200-10c.8-2.800 4.300-2.300 4.300.6L31 20l3.500-6.500c1.500-2.300 4.500-.8 3.800 1.800C36.500 22 36 28 32 34Z" fill="url(#dh1)" stroke="#6b3b26" stroke-width="1.200"/><path d="M13.500 32c6 3 13 3.500 19.500 1.500l1 8c-7 2.500-14.500 2-21-.5Z" fill="url(#dh2)" stroke="#4b4899" stroke-width="1.200"/><path d="M14 36c6 2.300 13 2.700 19.500 1" stroke="#ffe0a0" stroke-width="1.400" fill="none"/>`,
+};
 /** La bulle reste collée à ce qu'elle désigne : à droite s'il y a la place, sinon à gauche. */
 function placeBubble() {
   const el = $('#prompt'); if (!near || el.hidden) return;
@@ -181,7 +193,7 @@ function prompt() {
   el.hidden = !near;
   if (!near) return;
   const icon = near.npc ? 'talk' : near.foe ? 'fight' : near.view || near.gate ? 'door' : near.spot ? 'eye' : 'hand', name = near.tag ? '' : near.name;
-  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
+  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
   placeBubble();
 }
 let bannerT = 0;
