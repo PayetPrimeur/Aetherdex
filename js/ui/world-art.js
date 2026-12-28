@@ -22,7 +22,7 @@ function bake(key, w, h, draw) {
   const g = c.getContext('2d');
   g.scale(q, q); g.translate(w / 2, h - 8); g.lineCap = 'round'; g.lineJoin = 'round';
   draw(g);
-  const out = { img: c, w, h };
+  const out = { img: c, w, h, key };
   // Une image déposée dans art/monde/ remplace le dessin, à la même taille et au même ancrage.
   const src = ART[`monde/${NAMES[key[0]] || ''}${key.slice(1)}`];
   if (src) { const im = new Image(); im.onload = () => { out.img = im; }; im.src = src; }

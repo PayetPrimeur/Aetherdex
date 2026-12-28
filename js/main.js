@@ -1,5 +1,5 @@
 // Assemblage : charge le catalogue et la sauvegarde, branche les vues, démarre la boucle.
-import { S, load, save, backup } from './core/state.js';
+import { S, load, save, backup, newSeason } from './core/state.js';
 import { on, emit } from './core/events.js';
 import { startLoop } from './core/loop.js';
 import { fmt, duration } from './core/formulas.js';
@@ -105,8 +105,8 @@ function arrive() {
 }
 
 async function start() {
-  $('#boot-bar').style.transform = 'scaleX(1)';
-  const existing = load(await restore());
+  $('#boot-bar').style.transform = 'scaleX(.25)';
+  const reset = newSeason(), kept = await restore(), existing = load(reset ? '' : kept);
   if (S.migrated) settle();
 
   on('mons team runes gear upgrades hero', P.invalidateTeam);              // à brancher avant toute vue
@@ -135,7 +135,10 @@ async function start() {
   addEventListener('hashchange', route);
   route();
   drawTop();
-  $('#boot').remove();
+  // L'écran de chargement attend le monde en 3D (au plus 25 s), puis s'efface en fondu
+  let bootK = 0.25; const bootT = setInterval(() => { bootK += (0.94 - bootK) * 0.06; $('#boot-bar').style.transform = `scaleX(${bootK})`; }, 120);
+  await Promise.race([World.ready(), new Promise((r) => setTimeout(r, 25000))]); clearInterval(bootT); $('#boot-bar').style.transform = 'scaleX(1)';
+  { const b = $('#boot'); b.classList.add('off'); setTimeout(() => b.remove(), 900); }
   if (S.hero.cls) greet();
   else Prologue.play(() => Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) }));
   action('prologueAgain', () => { closeDialog(); Prologue.play(); });
@@ -170,6 +173,7 @@ async function start() {
   initCloud();
   initPwa();
   emit('ready');
+  setTimeout(() => World.checkGpu(), 6000);
 }
 
 start().catch((err) => {

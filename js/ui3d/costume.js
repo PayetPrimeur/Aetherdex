@@ -3,19 +3,19 @@
 import * as T from '../vendor/three.module.min.js';
 import { hash, lerp, smooth } from './light.js';
 
-const rnd = (k) => hash(k, 3.7), V = (x, y, z) => new T.Vector3(x, y, z), TAU = Math.PI * 2;
+export const rnd = (k) => hash(k, 3.7), V = (x, y, z) => new T.Vector3(x, y, z), TAU = Math.PI * 2;
 /** Assemble des morceaux { p, n, c, i, s } en une seule géométrie. s(x, y, z) → [[os, poids], …] */
-function sew(parts, bone) {
+export function sew(parts, bone) {
   const P = [], N = [], C = [], J = [], W = [], I = [];
   for (const q of parts) { const at = P.length / 3; for (let k = 0; k < q.p.length; k++) { const v = q.p[k], n = q.n[k], c = q.c(v, k); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(c.r, c.g, c.b); const s = q.s(v); for (let j = 0; j < 4; j++) { J.push(s[j] ? bone(s[j][0]) : 0); W.push(s[j] ? s[j][1] : 0); } } for (const i of q.i) I.push(at + i); }
   const g = new T.BufferGeometry(), a = (n, v, k, X = Float32Array) => g.setAttribute(n, new T.BufferAttribute(new X(v), k)); a('position', P, 3); a('normal', N, 3); a('color', C, 3); a('skinIndex', J, 4, Uint8Array); a('skinWeight', W, 4); g.setIndex(I); return g;
 }
 /** Nappe tendue sur une grille u, v. */
-function sheet(nu, nv, f, c, s) { const p = [], i = [], uv = []; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { p.push(f(a / nu, b / nv)); uv.push([a / nu, b / nv]); if (a < nu && b < nv) { const k = b * (nu + 1) + a; i.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2); } }
+export function sheet(nu, nv, f, c, s) { const p = [], i = [], uv = []; for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { p.push(f(a / nu, b / nv)); uv.push([a / nu, b / nv]); if (a < nu && b < nv) { const k = b * (nu + 1) + a; i.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2); } }
   const g = new T.BufferGeometry().setFromPoints(p); g.setIndex(i); g.computeVertexNormals(); const N = g.attributes.normal, n = p.map((_, k) => V(0, 0, 0).fromBufferAttribute(N, k)); return { p, n, i, s, c: (v, k) => c(...uv[k], v) }; }
-function solid(g, c, s, m) { if (m) g.applyMatrix4(m); g.computeVertexNormals?.(); const A = g.attributes, p = [], n = []; for (let k = 0; k < A.position.count; k++) { p.push(V(0, 0, 0).fromBufferAttribute(A.position, k)); n.push(V(0, 0, 0).fromBufferAttribute(A.normal, k)); } return { p, n, i: g.index ? [...g.index.array] : p.map((_, k) => k), c: typeof c === 'function' ? c : () => c, s }; }
-const put = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), V(1, 1, 1));
-const col = (c, k = 1) => new T.Color(c).multiplyScalar(k), mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k);
+export function solid(g, c, s, m) { if (m) g.applyMatrix4(m); g.computeVertexNormals?.(); const A = g.attributes, p = [], n = []; for (let k = 0; k < A.position.count; k++) { p.push(V(0, 0, 0).fromBufferAttribute(A.position, k)); n.push(V(0, 0, 0).fromBufferAttribute(A.normal, k)); } return { p, n, i: g.index ? [...g.index.array] : p.map((_, k) => k), c: typeof c === 'function' ? c : () => c, s }; }
+export const put = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), V(1, 1, 1));
+export const col = (c, k = 1) => new T.Color(c).multiplyScalar(k), mix = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k);
 
 /** Une mèche : un ruban effilé et bombé qui part du crâne et retombe. */
 function lock(d, len, wide, drop, side, tint) {

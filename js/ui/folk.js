@@ -14,3 +14,5 @@ export const FOLK = {
 /** Un Égaré garde toujours la même allure : capuche, teint éteint, carrure tirée de son numéro. */
 const seen = new Map();
 export function foeLook(sp, boss) { const id = `${sp.id}${boss}`; if (!seen.has(id)) { const n = Number(sp.id) || 1; seen.set(id, { corps: n % 2, taille: boss ? 4 : [1, 2, 3, 0][n % 4], carrure: boss ? 2 : [0, 1, 2, 3, 1][n % 5], coiffe: 4, barbe: 0, cheveux: 5, peau: 6, yeux: 3, habit: 1, tenue: [5, 3, 0, 2][n % 4], cape: n % 3 ? 0 : 1 }); } return seen.get(id); }
+/** Personnages d'invocation qui ont leur modèle 3D, d'après leur planche. */
+export const MODELS = { 553: { corps: 1, taille: 3, carrure: 2, coiffe: 1, barbe: 0, cheveux: 11, peau: 7, yeux: 6, habit: 4, tenue: 0, cape: 1, costume: 'liorelle', arme: 1 } };

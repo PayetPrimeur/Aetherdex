@@ -1,0 +1,3 @@
+// Fond plusieurs géométries non indexées de mêmes attributs en une seule.
+import * as T from '../vendor/three.module.min.js';
+export function mergeGeometries(list) { const g = new T.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const len = list.reduce((s, q) => s + q.attributes[k].count * n, 0), a = new Float32Array(len); let at = 0; for (const q of list) { const b = q.attributes[k]; if (b.array instanceof Float32Array && b.itemSize === n && !b.normalized) a.set(b.array.subarray(0, b.count * n), at); else for (let i = 0; i < b.count; i++) for (let j = 0; j < n; j++) a[at + i * n + j] = b.getComponent(i, j); at += b.count * n; } g.setAttribute(k, new T.BufferAttribute(a, n)); } g.computeBoundingSphere(); return g; }

@@ -50,7 +50,7 @@ export function propsIn(x0, y0, x1, y1, fn) {
 }
 
 /* ---------- Déplacement ---------- */
-const fixed = [...W.PLACES.filter((p) => p.r), ...landmarks];
+const fixed = [...W.PLACES.flatMap((p) => W.WALLS[p.id].map(([x, y, r]) => ({ x: p.x + x, y: p.y + y, r }))), ...W.HAMLET.filter((h) => h[5]).map(([, x, y, , , r]) => ({ x: W.CAMP.x + x, y: W.CAMP.y + y, r })), ...landmarks];
 /** Obstacles qui bougent : statues à pousser, piliers des épreuves. Remplis par l'écran d'exploration. */
 export const moving = [];
 const allowed = (x, y) => x > 130 && y > 130 && x < W.WIDTH - 130 && y < W.HEIGHT - 130 && isOpen(zoneAt(x, y));
