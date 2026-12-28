@@ -15,7 +15,7 @@ import { grant, track } from './progression.js';
 import { createGear } from './gear.js';
 import { createRune } from './runes.js';
 
-const { SEEN, OPENABLE, DONE, READ } = X;
+const { SEEN, OPENABLE, DONE } = X, C = X.CELL;
 
 /* ---------- Emplacements, toujours les mêmes ---------- */
 let made = null;
@@ -36,8 +36,8 @@ function build() {
   };
   const sites = {}, glows = [], carve = [];
   for (const s of X.SITES) {
-    const big = s.kind === 'echo' ? 150 : s.kind === 'course' ? 120 : 75, at = spot(s.zone, big, big + 75, big + 60), o = { ...s, ...at };
-    busy.push({ ...at, r: big }); carve.push({ ...at, r: 75 });
+    const big = X.KINDS[s.kind].room, at = spot(s.zone, big, big + 60, big + 50), o = { ...s, ...at };
+    busy.push({ ...at, r: big }); carve.push({ ...at, r: s.kind === 'course' ? 75 : big });
     if (s.kind === 'echo') o.stones = [[-1, -0.55], [1, -0.55], [-1, 0.65], [1, 0.65]].map(([a, b]) => ({ x: at.x + a * 98, y: at.y + b * 98 }));
     if (s.kind === 'course') {
       const { n } = X.LEVEL.course(s.zone), top = World.zoneTop(s.zone); let p = at, a = rng() * 6.28; o.fires = [];
@@ -51,15 +51,12 @@ function build() {
     for (const q of [...(o.stones || []), ...(o.fires || [])]) carve.push({ ...q, r: 48 });
     sites[s.id] = o;
   }
-  // Le trésor d'un billet est enterré ailleurs dans la même zone, à des distances rondes : l'indication est toujours exacte.
-  for (const s of Object.values(sites)) if (s.kind === 'tresor') {
-    const top = World.zoneTop(s.zone);
-    for (let t = 0; t < 2000 && !s.dig; t++) { const dx = (rng() < 0.5 ? -1 : 1) * (10 + Math.floor(rng() * 30)), dy = (rng() < 0.5 ? -1 : 1) * (8 + Math.floor(rng() * 26)), x = s.x + dx * 10, y = s.y + dy * 10; if (x > 100 && x < W.WIDTH - 100 && y > top + 80 && y < top + W.ZONE_H - 70 && (t > 1500 || free(x, y, 20))) s.dig = { x, y, dx, dy }; }
-    busy.push({ ...s.dig, r: 60 }); carve.push({ ...s.dig, r: 60 });
-  }
   W.ZONES.forEach((z, zone) => { for (let i = 0; i < X.GLOWS; i++) { const p = spot(zone, 30, 130); glows.push({ id: `${z.id}-l${i}`, zone, ...p }); busy.push({ ...p, r: 70 }); carve.push({ ...p, r: 30 }); } });
   // Une ressource posée sur un lieu se décale, sans changer d'identifiant.
-  for (const n of nodes) for (const s of Object.values(sites)) if (Math.hypot(n.x - s.x, n.y - s.y) < 70) n.y += n.y > s.y ? 75 : -75;
+  for (const n of nodes) for (const s of Object.values(sites)) {
+    const need = s.kind === 'course' ? 80 : X.KINDS[s.kind].room + 20, d = Math.hypot(n.x - s.x, n.y - s.y) || 1;
+    if (d < need) { n.x = Math.round(Math.min(W.WIDTH - 80, Math.max(80, s.x + (n.x - s.x) / d * need))); n.y = Math.round(s.y + (n.y - s.y) / d * need); }
+  }
   World.carve(carve);
   return { sites, glows };
 }
@@ -72,71 +69,105 @@ export const isDone = (id) => state(id) === DONE;
 /** Lieux des zones ouvertes, pas encore terminés. */
 export const open = () => sites().filter((s) => World.isOpen(s.zone) && !isDone(s.id));
 export function see(id) { if (!(id in S.world.sites)) { S.world.sites[id] = SEEN; changed('world'); } }
-/** Où se trouve le coffre d'un lieu : enterré pour un billet, sur place sinon. */
-export const chestPos = (s) => (s.kind === 'tresor' ? s.dig : { x: s.x, y: s.y + (s.kind === 'echo' ? 0 : 52) });
+export const chestPos = (s) => ({ x: s.x, y: s.y + (s.kind === 'course' ? 52 : 10) });
 
 /* ---------- Règles des puzzles ---------- */
 const rngOf = (s, salt = 0) => seeded([...s.id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 17) + salt);
 /** Suite des pierres d'écho, sans répétition immédiate. */
 export function echoOf(s) { const rng = rngOf(s), out = []; while (out.length < X.LEVEL.echo(s.zone)) { const k = Math.floor(rng() * 4); if (k !== out.at(-1)) out.push(k); } return out; }
 
-/** Dalles : un tableau de booléens. Il est mélangé par de vrais coups, donc toujours soluble. */
-export function press(board, size, i) {
-  const next = [...board], x = i % size, y = Math.floor(i / size);
-  for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (x + a >= 0 && x + a < size && y + b >= 0 && y + b < size) next[(y + b) * size + x + a] = !next[(y + b) * size + x + a];
-  return next;
-}
-export function dallesOf(s, salt = 0) {
-  const { size, mix } = X.LEVEL.dalles(s.zone), rng = rngOf(s, salt), cells = Array.from({ length: size * size }, (_, i) => i);
-  let board = Array(size * size).fill(true);
-  for (let k = 0; k < mix; k++) board = press(board, size, cells.splice(Math.floor(rng() * cells.length), 1)[0]);
-  return board.every(Boolean) ? dallesOf(s, salt + 1) : { size, board };
-}
+/** Case (colonne, ligne) d'un lieu → position sur la carte. La grille est centrée sur le lieu. */
+export const cellPos = (s, w, h, x, y) => ({ x: s.x + (x - (w - 1) / 2) * C, y: s.y + (y - (h - 1) / 2) * C });
 
-// Racines : chaque case est un masque de quatre sorties (1 nord, 2 est, 4 sud, 8 ouest).
-const DIR = [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]], BACK = { 1: 4, 2: 8, 4: 1, 8: 2 };
-export const turn = (m) => ((m << 1) | (m >> 3)) & 15;
-export function canalOf(s, salt = 0) {
-  const n = X.LEVEL.canal(s.zone), rng = rngOf(s, salt), at = (x, y) => y * n + x, goal = at(n - 1, n - 1);
-  // Un chemin au hasard de la source (en haut à gauche) au coffre (en bas à droite) garantit une solution.
-  const seen = new Set([0]), path = [0];
-  while (path.at(-1) !== goal) {
-    const c = path.at(-1), x = c % n, y = Math.floor(c / n), next = DIR.map(([, a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < n && !seen.has(at(a, b)));
-    if (!next.length) { path.pop(); continue; }
-    const [a, b] = pick(next, rng); seen.add(at(a, b)); path.push(at(a, b));
+/** Dalles : chaque dalle une seule fois, de proche en proche. Un vrai parcours est tiré d'abord, donc il existe toujours une solution. */
+export function dallesOf(s) {
+  const { w, h, holes } = X.LEVEL.dalles(s.zone), rng = rngOf(s), want = w * h - holes;
+  for (;;) {
+    const path = [Math.floor(rng() * w * h)];
+    for (;;) {
+      const c = path.at(-1), next = near(c, w, h).filter((k) => !path.includes(k));
+      if (!next.length || path.length === want) break;
+      path.push(pick(next, rng));
+    }
+    if (path.length === want) return { w, h, path, tiles: [...path].sort((a, b) => a - b), start: path[0] };
   }
-  const cells = Array(n * n).fill(0);
-  path.forEach((c, i) => { for (const o of [path[i - 1], path[i + 1]]) if (o != null) for (const [bit, a, b] of DIR) if (o === c + a + b * n) cells[c] |= bit; });
-  for (let i = 0; i < cells.length; i++) if (!cells[i]) cells[i] = pick([5, 3, 3, 7], rng);
-  const mixed = cells.map((m) => { for (let k = Math.floor(rng() * 4); k > 0; k--) m = turn(m); return m; });
-  return lit(mixed, n).has(goal) ? canalOf(s, salt + 1) : { n, cells: mixed, answer: cells };
 }
-/** Cases atteintes par la lumière depuis la source. */
-export function lit(cells, n) {
-  const on = new Set([0]), todo = [0];
-  while (todo.length) {
-    const c = todo.pop(), x = c % n, y = Math.floor(c / n);
-    for (const [bit, a, b] of DIR) { const o = (y + b) * n + x + a; if (cells[c] & bit && x + a >= 0 && x + a < n && y + b >= 0 && y + b < n && !on.has(o) && cells[o] & BACK[bit]) { on.add(o); todo.push(o); } }
+export const near = (c, w, h) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c % w + a, Math.floor(c / w) + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < h).map(([a, b]) => b * w + a);
+
+export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // est, sud, ouest, nord
+const MG = 5;                                              // grille des statues à rayon
+/** Miroirs : une source, des statues à tourner, un cristal. Chaque statue renvoie la lumière là où elle regarde. */
+export function miroirsOf(s) {
+  const n = X.LEVEL.miroirs(s.zone), rng = rngOf(s);
+  for (;;) {
+    const used = new Set(), key = (x, y) => y * MG + x; let x = 0, y = Math.floor(rng() * MG), d = 0; const src = { x, y, d }, list = []; used.add(key(x, y)); let ok = true;
+    for (let k = 0; ok && k <= n; k++) {
+      const len = 1 + Math.floor(rng() * 3); let step = 0;
+      while (step < len) { const a = x + DIRS[d][0], b = y + DIRS[d][1]; if (a < 0 || b < 0 || a >= MG || b >= MG || used.has(key(a, b))) break; x = a; y = b; used.add(key(x, y)); step++; }
+      if (!step) { ok = false; break; }
+      if (k < n) { const turn = rng() < 0.5 ? 1 : 3; d = (d + turn) % 4; list.push({ x, y, good: d }); }
+    }
+    if (!ok) continue;
+    const goal = { x, y }, statues = list.map((m) => ({ x: m.x, y: m.y, d: (m.good + 1 + Math.floor(rng() * 3)) % 4, good: m.good }));
+    if (beam({ src, goal, statues }).hit) continue;
+    return { src, goal, statues };
   }
-  return on;
+}
+/** Trajet du rayon : { cells: [[x, y]…], lit: [indices], hit }. */
+export function beam({ src, goal, statues }) {
+  let { x, y, d } = src; const cells = [[x, y]], lit = [];
+  for (let guard = 0; guard < 60; guard++) {
+    x += DIRS[d][0]; y += DIRS[d][1];
+    if (x < 0 || y < 0 || x >= MG || y >= MG) { cells.push([x - DIRS[d][0] * 0.4, y - DIRS[d][1] * 0.4]); break; }
+    const i = statues.findIndex((m) => m.x === x && m.y === y);
+    cells.push([x, y]);
+    if (x === goal.x && y === goal.y) return { cells, lit, hit: true };
+    if (i >= 0) { if (lit.includes(i)) break; lit.push(i); d = statues[i].d; }
+  }
+  return { cells, lit, hit: false };
+}
+export const MIRROR_GRID = MG;
+
+/** Autel : quatre objets autour, un seul convient. */
+export function offrandeOf(s) {
+  const rng = rngOf(s), good = X.riddleOf(s).item, rest = X.ITEMS.filter((k) => k !== good), list = [good];
+  while (list.length < 4) list.push(rest.splice(Math.floor(rng() * rest.length), 1)[0]);
+  list.sort(() => rng() - 0.5);
+  return list.map((item, i) => ({ item, x: s.x + [-118, 118, -88, 88][i], y: s.y + [-48, -48, 92, 92][i] }));
 }
 
-const plain = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’]/g, '\'').replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(c'est |je suis |tu es )/, '').replace(/^(l'|le |la |les |un |une |des |mon |ton |son |du )/, '').trim();
-export const answer = (s, text) => X.riddleOf(s).answers.some((a) => [a, `${a}s`].includes(plain(text)));
-
-const steps = (n, a, b) => `${Math.abs(n)} pas vers ${n < 0 ? a : b}`;
-/** Texte du billet : toujours exact, puisqu'il est écrit depuis la vraie position. Un pas = dix unités de carte. */
-export function note(s) {
-  const { dx, dy } = s.dig;
-  return `Pars d'ici. ${steps(dy, 'le nord', 'le sud')}, puis ${steps(dx, 'l\'ouest', 'l\'est')}. La terre est encore meuble : on ne la voit que de tout près.`;
+const SG = 5;                                              // terrain des statues à pousser
+/** Peut-on pousser la statue i dans la direction d ? Le terrain est ouvert : on peut en faire le tour. */
+export function canPush(st, i, d) {
+  const b = st.boxes[i], x = b.x + DIRS[d][0], y = b.y + DIRS[d][1];
+  return x >= 0 && y >= 0 && x < SG && y < SG && !st.rocks.some((k) => k.x === x && k.y === y) && !st.boxes.some((k) => k.x === x && k.y === y);
 }
-export function readNote(id) { if (site(id)?.kind !== 'tresor' || (state(id) || 0) !== SEEN) return false; S.world.sites[id] = READ; changed('world'); emit('key'); return true; }
+/** Statues : on part de la solution et on tire les statues en arrière. Une solution existe donc toujours. */
+export function statuesOf(s) {
+  const { boxes, rocks, pushes } = X.LEVEL.statues(s.zone), rng = rngOf(s), cell = () => ({ x: Math.floor(rng() * SG), y: Math.floor(rng() * SG) }), same = (a, b) => a.x === b.x && a.y === b.y;
+  for (;;) {
+    const goals = [], rk = [];
+    while (goals.length < boxes) { const c = { x: 1 + Math.floor(rng() * 3), y: 1 + Math.floor(rng() * 3) }; if (!goals.some((g) => same(g, c))) goals.push(c); }
+    while (rk.length < rocks) { const c = cell(); if (![...goals, ...rk].some((g) => same(g, c))) rk.push(c); }
+    const st = { goals, rocks: rk, boxes: goals.map((g) => ({ ...g })) }, taken = (x, y) => [...rk, ...st.boxes].some((k) => k.x === x && k.y === y);
+    for (let k = 0, t = 0; k < pushes && t < 80; t++) {
+      const b = pick(st.boxes, rng), [a, c] = pick(DIRS, rng), x = b.x + a, y = b.y + c;
+      // Pour tirer d'une case, il faut deux cases libres derrière : celle de la statue et celle du joueur.
+      if (x < 0 || y < 0 || x >= SG || y >= SG || taken(x, y) || taken(x + a, y + c)) continue;
+      b.x = x; b.y = y; k++;
+    }
+    const far = st.boxes.reduce((n, b, i) => n + Math.abs(b.x - goals[i].x) + Math.abs(b.y - goals[i].y), 0);
+    if (far >= boxes * 2 + 1 && st.boxes.every((b) => !goals.some((g) => same(g, b)))) return st;
+  }
+}
+export const solvedStatues = (st) => st.goals.every((g) => st.boxes.some((b) => b.x === g.x && b.y === g.y));
+export const STATUE_GRID = SG;
 
 /* ---------- Réussite, coffres et lucioles ---------- */
 /** Le puzzle est résolu : son coffre apparaît sur la carte. */
 export function solve(id) {
   const s = site(id);
-  if (!s || !World.isOpen(s.zone) || [OPENABLE, DONE].includes(state(id)) || (s.kind === 'tresor' && state(id) !== READ)) return false;
+  if (!s || !World.isOpen(s.zone) || [OPENABLE, DONE].includes(state(id))) return false;
   S.world.sites[id] = OPENABLE;
   track('puzzle'); changed('world'); emit('key');
   return true;
@@ -146,10 +177,10 @@ export function openChest(id) {
   const s = site(id);
   if (!s || state(id) !== OPENABLE) return null;
   const z = s.zone, loot = { gold: Math.round(winGold(Math.max(1, S.campaign.best - 1)) * 2), crystals: 20, cles: 1, eclats: 20 + z * 15, essence: {}, poincons: {}, runes: [], gear: [] };
-  if (s.kind === 'course' || s.kind === 'tresor') loot.armes = 1;
+  if (s.kind === 'course' || s.kind === 'statues') loot.armes = 1;
   for (let i = 0; i < 2; i++) { const k = pick(Object.keys(STATS)); loot.poincons[k] = (loot.poincons[k] || 0) + 1; }
   const { runes, gear, ...plainLoot } = loot; grant(plainLoot);
-  if (['canal', 'enigme'].includes(s.kind)) { const r = createRune({ rarity: { rare: 60, epique: 30 + z * 4, legendaire: 6 + z * 2 } }); if (r) runes.push(r); }
+  if (['miroirs', 'offrande'].includes(s.kind)) { const r = createRune({ rarity: { rare: 60, epique: 30 + z * 4, legendaire: 6 + z * 2 } }); if (r) runes.push(r); }
   for (let i = 0; i < (s.kind === 'dalles' || s.kind === 'echo' ? 2 : 1); i++) { const it = createGear({ rarity: armorRarity(2 + z * 1.4) }); if (it) gear.push(it); }
   S.world.sites[id] = DONE;
   track('explore'); changed('world'); emit('key');

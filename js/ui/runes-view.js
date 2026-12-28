@@ -8,28 +8,27 @@ import { ROLES, roleOf } from '../data/skills.js';
 import { byId } from '../data/catalog-provider.js';
 import * as R from '../systems/runes.js';
 import { ownedList } from '../systems/progression.js';
-import { $, action, ask, esc, icon, openDialog, closeDialog, monCard, costTxt } from './dom.js';
+import { $, action, ask, esc, icon, openDialog, closeDialog, monCard, more, costTxt } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 40, current = null;
 const f = { kind: '', rarity: '', state: '' };
 const mass = { rar: 0 };
 const list = () => R.runeList().filter((r) => (!f.kind || r.kind === f.kind) && (!f.rarity || r.rarity === f.rarity) && (!f.state || (f.state === 'free' ? r.on == null : r.on != null))).sort((a, b) => runeForce(b) - runeForce(a));
-const row = (r, act = 'rune', extra = '') => `<button class="rune" data-rar="${r.rarity}" data-act="${act}" data-id="${r.uid}" ${extra}><span class="gem">${FX[r.kind].label[0]}</span><span><b>${FX[r.kind].label}</b><br><span class="meta">${fxText(r.kind, runeForce(r))}</span>${r.on != null && byId(r.on) ? `<br><span class="meta">Sur ${esc(byId(r.on).name)}</span>` : ''}${r.lock ? '<br><span class="meta">Verrouillée</span>' : ''}</span><span class="lvl">${r.lvl}</span></button>`;
+const tile = (r, act = 'rune', extra = '') => `<button class="tile" data-rar="${r.rarity}" data-act="${act}" data-id="${r.uid}" ${extra} aria-label="${FX[r.kind].label}, ${RARITY[r.rarity].label}, niveau ${r.lvl}">${r.on != null ? '<i class="worn-dot"></i>' : ''}<span class="gem">${FX[r.kind].label[0]}</span><b>${FX[r.kind].label}</b><small class="num">${r.lvl}</small></button>`;
 const sel = (k, label, opts) => `<label class="field">${label}<select id="r-${k}" data-change="runeFilter" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="stack"><div class="row between"><h1>Runes</h1><span class="row" style="gap:5px"><span style="width:18px">${icon.dust}</span><b class="num">${fmt(S.res.dust)}</b> <small>poussière</small></span></div>
-    <p class="small">L'équipement donne la force, les runes donnent un effet en combat. Trois par créature, toutes différentes.</p>
-    <div class="tools">${sel('kind', 'Effet', [['', 'Tous'], ...FX_KEYS.map((k) => [k, FX[k].label])])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('state', 'État', [['', 'Toutes'], ['free', 'Libres'], ['on', 'Équipées']])}</div>
-    <div class="row between"><small>${R.bagSize()} runes sur ${RUNE_CAP}</small><button class="btn line" data-act="mass">Recycler en masse</button></div><div id="rlist"></div></div>`;
+  view.innerHTML = `<div class="stack"><div class="row between"><small>${R.bagSize()} / ${RUNE_CAP}</small><span class="row" style="gap:5px"><span style="width:18px">${icon.dust}</span><b class="num">${fmt(S.res.dust)}</b></span></div><div id="rlist"></div>
+    ${more('runef', `<div class="tools">${sel('kind', 'Effet', [['', 'Tous'], ...FX_KEYS.map((k) => [k, FX[k].label])])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('state', 'État', [['', 'Toutes'], ['free', 'Libres'], ['on', 'Équipées']])}</div><button class="btn line full" data-act="mass">Recycler en masse</button>`, 'Trier et recycler')}
+    ${more('runeh', '<p>L\'équipement donne la force, les runes donnent un effet en combat. Trois par créature, toutes différentes.</p>')}</div>`;
   draw();
 }
 function draw() {
   const l = list();
-  $('#rlist', root).innerHTML = l.length ? `<div class="runes">${l.slice(0, shown).map((r) => row(r)).join('')}</div>${l.length > shown ? `<button class="btn full" style="margin-top:12px" data-act="moreRunes">Afficher la suite (${l.length - shown})</button>` : ''}`
-    : `<div class="empty">${R.bagSize() ? 'Aucune rune ne correspond à ces filtres.' : 'Aucune rune pour l\'instant. Le Donjon de Runes en donne à chaque victoire.'}<br><button class="btn main" data-act="go" data-to="donjons">Voir les donjons</button></div>`;
+  $('#rlist', root).innerHTML = l.length ? `<div class="tilegrid">${l.slice(0, shown).map((r) => tile(r)).join('')}</div>${l.length > shown ? `<button class="btn full" style="margin-top:12px" data-act="moreRunes">Afficher la suite (${l.length - shown})</button>` : ''}`
+    : `<div class="empty">${R.bagSize() ? 'Rien ici.' : 'Aucune rune.'}<br><button class="btn main" data-act="go" data-to="donjons">Voir les donjons</button></div>`;
 }
 export const leave = () => { root = null; };
 
@@ -58,15 +57,15 @@ action('runeOn', ({ id }) => { R.equip(current, Number(id)); sfx.ok(); openDialo
 action('pickRune', ({ slot, mon }) => openDialog(() => {
   const m = S.mons[mon], want = FX_FOR[roleOf(byId(m.id))], on = m.runes.filter(Boolean).map((u) => S.runes[u].kind);
   const l = R.runeList().filter((r) => r.on == null && !on.includes(r.kind)).sort((a, b) => want.includes(b.kind) - want.includes(a.kind) || runeForce(b) - runeForce(a)).slice(0, 40);
-  return `<button class="btn line" data-act="mon" data-id="${m.id}">Revenir à ${esc(byId(m.id).name)}</button><h2>Choisir une rune</h2>${l.length ? `<div class="stack" style="gap:8px">${l.map((r) => row(r, 'runeHere', `data-mon="${m.id}" data-slot="${slot}"`)).join('')}</div>` : '<div class="empty">Aucune rune libre avec un autre effet.<br><button class="btn main" data-act="go" data-to="donjons">Aller au Donjon de Runes</button></div>'}`;
+  return `<button class="btn line" data-act="mon" data-id="${m.id}">Revenir à ${esc(byId(m.id).name)}</button><h2>Choisir une rune</h2>${l.length ? `<div class="tilegrid">${l.map((r) => tile(r, 'runeHere', `data-mon="${m.id}" data-slot="${slot}"`)).join('')}</div>` : '<div class="empty">Aucune rune libre avec un autre effet.<br><button class="btn main" data-act="go" data-to="donjons">Aller au Donjon de Runes</button></div>'}`;
 }));
 action('runeHere', ({ id, mon, slot }) => { R.equip(id, Number(mon), Number(slot)); sfx.ok(); action.run('mon', { id: mon }); });
 
 const massSheet = () => {
   const l = R.massSelection(mass.rar), dust = l.reduce((s, r) => s + recycleValue(r), 0);
-  return `<h2>Recycler en masse</h2><p class="small">Les runes équipées, verrouillées ou déjà améliorées sont gardées.</p>
+  return `<h2>Recycler en masse</h2>
     <label class="field">Jusqu'à la rareté<select id="m-rar" data-change="massSet">${RARITIES.map((r, i) => `<option value="${i}" ${i === mass.rar ? 'selected' : ''}>${RARITY[r].label}</option>`).join('')}</select></label>
-    <button class="btn danger" data-act="massGo" ${l.length ? '' : 'disabled'}>Recycler ${l.length} runes pour ${fmt(dust)} poussière</button>`;
+    <button class="btn danger" data-act="massGo" ${l.length ? '' : 'disabled'}>Recycler ${l.length} runes pour ${fmt(dust)} poussière</button>${more('rmass', '<p>Les runes équipées, verrouillées ou déjà améliorées sont toujours gardées.</p>')}`;
 };
 action('mass', () => openDialog(massSheet));
 action('massSet', ({ value }) => { mass.rar = Number(value); openDialog(massSheet); });

@@ -14,7 +14,7 @@ import { readyCount } from '../systems/quests.js';
 import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
+import { $, action, icon, resName, more, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
 import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
@@ -66,7 +66,7 @@ function things() {
 
 function lamp(z) {
   if (Zones.light(z)) { sfx.reveal(3); haptic('heavy'); return; }
-  openDialog(() => `<h1>Lanterne de zone</h1>${Zones.isLit(z) ? '<p>Elle éclaire de nouveau. La brume ne reviendra pas ici.</p>' : `<p>Réunis ses trois pièces pour la rallumer et faire reculer la brume.</p><ul class="pieces">${Zones.pieces(z).map((k) => `<li class="${k.got ? 'got' : ''}"><b>${k.name[0].toUpperCase() + k.name.slice(1)}</b><small>${k.got ? 'Trouvé' : `À chercher ${k.from}`}</small></li>`).join('')}</ul>`}<button class="btn main full" data-act="close">Continuer</button>`);
+  openDialog(() => `<h1>Lanterne de zone</h1>${Zones.isLit(z) ? '<p>Elle éclaire de nouveau.</p>' : `<ul class="pieces">${Zones.pieces(z).map((k) => `<li class="${k.got ? 'got' : ''}"><b>${k.name[0].toUpperCase() + k.name.slice(1)}</b><small>${k.got ? 'Trouvé' : `À chercher ${k.from}`}</small></li>`).join('')}</ul>`}<button class="btn main full" data-act="close">Continuer</button>`);
 }
 
 /* ---------- Commandes ---------- */
@@ -122,7 +122,7 @@ function update(dt) {
     const r = World.pickNode(n);
     if (r) reward(n, r);
   }
-  Explore.tick(p, dt);
+  Explore.tick(p, dt, { x: dx, y: dy });
   const prev = near?.id;
   near = things().map((t) => [t, Math.hypot(t.x - p.x, t.y - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
@@ -143,7 +143,7 @@ function prompt() {
   shownVerb = near?.verb;
   const el = $('#prompt');
   el.hidden = !near;
-  if (near) el.innerHTML = `<span><b>${esc(near.name)}</b>${near.sub ? `<small>${esc(near.sub)}</small>` : ''}</span><button class="btn main" data-act="interact">${esc(near.verb)}</button>`;
+  if (near) el.innerHTML = `<span><b>${esc(near.name)}</b>${near.sub ? `<small>${esc(near.sub)}</small>` : ''}</span>${near.quiet ? '' : `<button class="btn main" data-act="interact">${esc(near.verb)}</button>`}`;
 }
 let bannerT = 0;
 export function banner(text, sub = '') {
@@ -249,6 +249,7 @@ function draw() {
   }
   teamStats().members.slice(0, 3).forEach((m, i) => { const at = trail[(i + 1) * 7]; if (at) items.push([at.y - 0.5, () => sprite(Art.actor(m.sp, m.shiny), at.x, at.y, 66, at.d, hop(me.step + i * 0.4, me.moving))]); });
   items.push([p.y, () => sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y, 92, -me.dir * -1, hop(me.step, me.moving))]);
+  if (Explore.carried()) items.push([p.y + 1, () => baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 82)]);
   lights.push([p.x, p.y - 30, 210, 0.95]);
   items.sort((a, b) => a[0] - b[0]);
   for (const [, fn] of items) fn();
@@ -312,9 +313,8 @@ function size() {
 /* ---------- Carte ---------- */
 function mapHtml() {
   const y = (v) => (v / W.HEIGHT * 100).toFixed(2), f = World.stagePos(S.campaign.best), dot = (o, c) => `<i class="${c}" style="left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${y(o.y)}%"></i>`;
-  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<button class="mz ${open ? '' : 'off'}" data-act="zoneInfo" data-i="${i}" ${open ? '' : 'disabled'} style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? `${Explore.zoneLine(i)}, ${n} ressource${n > 1 ? 's' : ''} à prendre` : 'Sous la brume'}</small></button>`; }).join('');
-  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${dot(f, 'f')}${dot(S.world, 'me')}</div>
-    <p class="small"><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir</p><button class="btn main full" data-act="goHome">Rentrer au campement</button>`;
+  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<button class="mz ${open ? '' : 'off'}" data-act="zoneInfo" data-i="${i}" ${open ? '' : 'disabled'} style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? Explore.zoneLine(i) : 'Sous la brume'}</small></button>`; }).join('');
+  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${dot(f, 'f')}${dot(S.world, 'me')}</div><button class="btn main full" data-act="goHome">Rentrer au campement</button>${more('map', `<p><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir</p>`, 'Légende')}`;
 }
 
 export function init() {

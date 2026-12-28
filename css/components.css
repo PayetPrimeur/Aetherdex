@@ -226,3 +226,28 @@ dialog::backdrop { background: #071115cc; }
 @media (prefers-reduced-motion: reduce) { .flash-bad { animation: none; } }
 .dlg > .btn.line:first-child { margin-right: 56px; }
 .dlg .gem.big + div .rank-line { text-align: left; justify-content: flex-start; }
+
+/* ---------- Détails et vignettes ---------- */
+.more { border-radius: var(--r-m); }
+.more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: 600; font-size: 15px; list-style: none; cursor: pointer; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+.more[open] > summary::after { transform: rotate(-135deg) translate(-3px, -3px); }
+.more > div { display: grid; gap: 10px; padding-bottom: 8px; font-size: 14.5px; color: var(--ink-2); }
+.more > div b, .more > div .stats, .more > div .btn, .more > div select { color: var(--ink); }
+.more > div .btn.main { color: var(--paper-ink); }
+.tilegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.tile { position: relative; border: 0; background: var(--bg-2); border-radius: var(--r-m); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rar) 45%, transparent); padding: 10px 6px 8px; display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; }
+.tile b { font-size: 13px; line-height: 1.15; text-align: center; min-height: 2.3em; display: grid; align-content: center; }
+.tile small { position: absolute; top: 6px; right: 9px; color: var(--ink); }
+.tile .rank svg { width: 9px; height: 12px; }
+.worn-dot { position: absolute; top: 9px; left: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
+.slotbar { display: grid; grid-template-columns: 1.3fr repeat(8, 1fr); gap: 4px; }
+.slotbar button { border: 0; border-radius: var(--r-s); background: var(--bg-2); min-height: 44px; min-width: 0; padding: 0; display: grid; place-items: center; color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.slotbar svg { width: 21px; height: 21px; }
+.slotbar [aria-pressed='true'] { background: var(--paper); color: var(--paper-ink); }
+.said { font: 600 18px/1.2 var(--display); text-align: center; min-height: 1.2em; }
+.vs { font-size: 19px; }
+.film { position: relative; height: 100dvh; background: #000; }
+.film video { width: 100%; height: 100%; object-fit: cover; }
+.film .btn { position: absolute; right: 16px; bottom: calc(16px + var(--safe-b)); background: #0c1820b8; }

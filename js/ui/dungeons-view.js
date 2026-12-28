@@ -7,7 +7,7 @@ import { DUNGEONS, RUNES_PER_RUN, GEAR_PER_RUN, eclatGain, essenceGain, towerRew
 import { byId, pool } from '../data/catalog-provider.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
-import { action, img, openDialog, rewardTxt, refreshNeeds } from './dom.js';
+import { action, img, more, openDialog, rewardTxt, refreshNeeds } from './dom.js';
 import { lootHtml } from './arena-view.js';
 import { sceneUrl } from './sprites.js';
 import { prepare } from './battle-view.js';
@@ -23,35 +23,32 @@ function card(key) {
   const d = DUNGEONS[key], open = K.isUnlocked(key);
   const face = pool(key === 'raid' ? 'mythique' : 'legendaire', FACE[key])[0];
   const max = K.maxFloor(key), floor = d.sweep ? (o.floor[key] ||= max) : key === 'tour' ? S.tower.floor : 1;
-  let body;
-  if (!open) body = `<p class="small">${d.desc}</p><p>S'ouvre après le boss du palier ${d.unlock}.</p>`;
+  let body, gain = '';
+  if (!open) body = `<p>Palier ${d.unlock}</p>`;
   else {
     const why = K.blocker(key, floor), over = floor > d.floors, clear = K.isCleared(key, floor);
     const foe = over ? 0 : K.encounter(key, floor, typeOf(key)).power, mine = teamStats().power;
-    let gain = '';
     if (key === 'forge') gain = `${GEAR_PER_RUN} pièces, environ ${eclatGain(floor)} éclats, parfois une clé de forge${floor >= 4 ? '. Pièces légendaires possibles' : ''}`;
     if (key === 'runes') gain = `${RUNES_PER_RUN} runes et poussière${floor >= 5 ? ', mythiques possibles' : ''}`;
     if (key === 'eveil') gain = `Environ ${essenceGain(floor)} essences et parfois des fragments`;
     if (key === 'tour' && !over) gain = `Récompense : ${rewardTxt(Object.fromEntries(Object.entries(towerReward(floor)).filter(([, n]) => n)))}`;
     if (key === 'raid') gain = S.raid.best ? `Record : ${fmt(S.raid.best)} dégâts, rang ${raidTier(S.raid.best)}` : 'Pas encore de record';
-    body = `<p class="small">${d.desc}</p>${foe && key !== 'raid' ? `<p>Puissance ennemie ${fmt(foe)}, la tienne <b style="color:var(--${mine >= foe ? 'good' : 'bad'})">${fmt(mine)}</b></p>` : ''}<p class="small">${gain}</p>
+    body = `${foe && key !== 'raid' ? `<p class="vs"><b class="num" style="color:var(--${mine >= foe ? 'good' : 'bad'})">${fmt(mine)}</b> <small>contre</small> <b class="num">${fmt(foe)}</b></p>` : ''}
       ${d.sweep ? `<div class="tools"><label class="field">Étage<select id="d-${key}" data-change="floor" data-k="${key}">${Array.from({ length: max }, (_, i) => max - i).map((n) => `<option value="${n}" ${n === floor ? 'selected' : ''}>${n}${K.isCleared(key, n) ? ', gagné' : ''}</option>`).join('')}</select></label>
       ${d.chooseType ? `<label class="field">Essence<select id="d-type" data-change="dtype">${TYPE_KEYS.map((t) => `<option value="${t}" ${t === typeOf(key) ? 'selected' : ''}>${TYPES[t].label} (${S.res.essence[t] || 0})</option>`).join('')}</select></label>` : ''}</div>` : ''}
-      ${clear ? `<button class="btn main full" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why || `Balayer ×${Math.min(o.runs, K.triesLeft(key))}, reste ${K.triesLeft(key)}`}</button>` : ''}
-      <button class="btn ${clear ? 'line' : 'main'} full" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why && !clear ? why : key === 'tour' ? `Affronter le palier ${floor}` : key === 'raid' ? `Lancer l'assaut (${K.triesLeft()} essais)` : `Combattre, reste ${K.triesLeft(key)}`}</button>`;
+      ${clear ? `<button class="btn main full" data-act="sweep" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why || `Balayer ×${Math.min(o.runs, K.triesLeft(key))}`}</button>` : ''}
+      <button class="btn ${clear ? 'line' : 'main'} full" data-act="enter" data-k="${key}" data-f="${floor}" ${why ? 'disabled' : ''}>${why && !clear ? why : key === 'tour' ? `Étage ${floor}` : `Combattre, ${K.triesLeft(key)} essai${K.triesLeft(key) > 1 ? 's' : ''}`}</button>`;
   }
-  const more = open && K.extraPrice(key);
-  if (more) body += `<button class="btn full" data-act="buyTry" data-k="${key}" data-need="crystals:${more}">Un essai de plus, ${more} cristaux</button>`;
+  const extra = open && K.extraPrice(key);
+  if (extra) body += `<button class="btn full" data-act="buyTry" data-k="${key}" data-need="crystals:${extra}">+1 essai, ${extra} cristaux</button>`;
+  body += more(`d-${key}`, `<p>${d.desc}</p>${gain ? `<p>${gain}.</p>` : ''}`);
   return `<article class="mode ${open ? '' : 'off'}"><div class="mode-top" style='background-image:${sceneUrl(SCENE[key])}'>${img(face)}<h2>${d.label}</h2></div><div class="mode-body">${body}</div></article>`;
 }
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="stack"><h1>Donjons</h1>
-    <section class="stack" style="gap:6px"><p class="small">Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer le combat. Deux essais gratuits par jour et par donjon, puis deux de plus en cristaux. Une défaite ne coûte pas d'essai.</p>
-      
-      <label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire ou mieux</label></section>
-    <div class="modes">${Object.keys(DUNGEONS).map(card).join('')}</div></div>`;
+  view.innerHTML = `<div class="stack">
+    <div class="modes">${Object.keys(DUNGEONS).map(card).join('')}</div>${more('dungeons', `<p>Un étage déjà gagné se balaie : tu reçois les récompenses sans rejouer. Deux essais gratuits par jour et par donjon, puis deux de plus en cristaux. Une défaite ne coûte rien.</p><label class="check"><input type="checkbox" data-change="stopRare" ${o.stopRare ? 'checked' : ''}> Arrêter sur une rune légendaire ou mieux</label>`)}</div>`;
   refreshNeeds();
 }
 export const leave = () => { root = null; };

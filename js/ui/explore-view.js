@@ -8,107 +8,142 @@ import * as World from '../systems/world.js';
 import * as E from '../systems/explore.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, bar, esc, openDialog, closeDialog, dialogOpen, rewardTxt } from './dom.js';
+import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
 import { lootHtml } from './arena-view.js';
 import { toast } from './toasts.js';
 
 const NOTES = ['#8fd8e8', '#ffd98a', '#c9a6ff', '#a6e8a0'];
-let live = null;                                         // épreuve en cours sur la carte : { kind, s, … }
-let board = null;                                        // puzzle ouvert dans une fenêtre
-const clean = (s) => (E.state(s.id) || 0) !== X.OPENABLE;
+let live = null;                                         // épreuve chronométrée ou écoutée : { kind, s, … }
+let hold = null;                                         // objet porté : { s, i, item }
+const play = new Map();                                  // état des puzzles proches, refait à l'identique quand on s'éloigne
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (s, m = 90) => dist(s, S.world) < X.KINDS[s.kind].room + m;
+const board = (s) => { if (!play.has(s.id)) play.set(s.id, { dalles: () => ({ ...E.dallesOf(s), done: [], shake: 0 }), miroirs: () => E.miroirsOf(s), offrande: () => ({ items: E.offrandeOf(s) }), statues: () => ({ ...E.statuesOf(s), slide: null, lean: 0, back: [] }) }[s.kind]()); return play.get(s.id); };
+const boxAt = (s, c) => E.cellPos(s, E.STATUE_GRID, E.STATUE_GRID, c.x, c.y), mirAt = (s, c) => E.cellPos(s, E.MIRROR_GRID, E.MIRROR_GRID, c.x, c.y);
 
 /* ---------- Ce qu'on peut toucher ---------- */
 export function things() {
   const out = [];
   for (const s of E.open()) {
     if (Math.abs(s.y - S.world.y) > 1100) continue;
-    const st = E.state(s.id), k = X.KINDS[s.kind], c = E.chestPos(s);
-    if (st === X.OPENABLE) { out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 80, chest: true, name: 'Un coffre', sub: s.name, verb: 'Ouvrir', run: () => openChest(s) }); continue; }
-    if (s.kind === 'tresor' && st === X.READ && Math.hypot(s.dig.x - S.world.x, s.dig.y - S.world.y) < 78) out.push({ id: 'xd-' + s.id, x: s.dig.x, y: s.dig.y, reach: 62, dig: true, name: 'De la terre remuée', verb: 'Creuser', run: () => { if (E.solve(s.id)) appear(s); } });
-    const busy = live?.s.id === s.id;
-    out.push({ id: 'xs-' + s.id, x: s.x, y: s.y, reach: 72, site: s, name: s.name, sub: busy ? 'Épreuve en cours' : k.label, verb: busy && live.kind === 'echo' ? 'Réécouter' : st === X.READ ? 'Relire' : k.verb, run: () => begin(s) });
+    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 84, chest: true, name: 'Coffre', verb: 'Ouvrir', run: () => openChest(s) }); continue; }
+    if (s.kind === 'echo' || s.kind === 'course') out.push({ id: 'xs-' + s.id, x: s.x, y: s.y, reach: 72, name: s.name, verb: live?.s.id === s.id && s.kind === 'echo' ? 'Réécouter' : X.KINDS[s.kind].verb, run: () => begin(s) });
+    if (!near(s)) continue;
+    if (s.kind === 'miroirs') board(s).statues.forEach((m, i) => { const p = mirAt(s, m); out.push({ id: `xm-${s.id}-${i}`, ...p, reach: 58, name: s.name, verb: 'Tourner', run: () => rotate(s, i) }); });
+    if (s.kind === 'offrande') {
+      if (hold?.s.id === s.id || !hold) out.push({ id: 'xa-' + s.id, x: s.x, y: s.y, reach: hold ? 82 : 66, name: `« ${X.riddleOf(s).text} »`, verb: hold ? 'Déposer' : 'Écouter', quiet: !hold, run: () => (hold ? offer(s) : sfx.tone(1)) });
+      if (!hold) board(s).items.forEach((o, i) => out.push({ id: `xo-${s.id}-${i}`, x: o.x, y: o.y, reach: 50, name: ITEM_NAME[o.item], verb: 'Porter', run: () => { hold = { s, i, item: o.item }; sfx.ok(); haptic(); } }));
+    }
+    if (s.kind === 'statues' && board(s).back.length) out.push({ id: 'xr-' + s.id, x: s.x, y: s.y + 190, reach: 70, name: s.name, verb: 'Recommencer', run: () => { play.delete(s.id); sfx.skill(); } });
   }
   return out;
 }
-export const reserved = () => E.sites().flatMap((s) => [s, ...(s.stones || []), ...(s.dig ? [s.dig] : [])]);
+const ITEM_NAME = { souche: 'Une souche', feu: 'Une flamme', fleur: 'Une fleur', cairn: 'Un cairn', lanterne: 'Une lanterne', cle: 'Une clé' };
+export const reserved = () => E.sites().flatMap((s) => [s, ...(s.stones || [])]);
 
 function begin(s) {
   E.see(s.id);
-  if (s.kind === 'echo') { live = { kind: 'echo', s, seq: E.echoOf(s), at: 0, t: -0.4, playing: true, on: null, glow: null }; toast('Écoute la suite, puis marche sur les pierres dans le même ordre.'); return; }
-  if (s.kind === 'course') { live = { kind: 'course', s, left: s.time, got: new Set() }; sfx.skill(); toast(`${s.fires.length} feux à rattraper, en ${s.time} secondes.`); return; }
-  if (s.kind === 'dalles') { if (board?.id !== s.id) board = { id: s.id, s, ...E.dallesOf(s), moves: 0 }; return openDialog(dalles); }
-  if (s.kind === 'canal') { if (board?.id !== s.id) board = { id: s.id, s, ...E.canalOf(s) }; return openDialog(canal); }
-  if (s.kind === 'enigme') { if (board?.id !== s.id) board = { id: s.id, s, tries: 0, said: '' }; return openDialog(enigme); }
-  if (s.kind === 'tresor') { E.readNote(s.id); board = { id: s.id, s }; return openDialog(() => `<div class="talk"><h1>${esc(s.name)}</h1><p class="say paper">${esc(E.note(s))}</p><p class="small">Ta distance au billet s'affiche en haut de l'écran pendant la recherche.</p><button class="btn main full" data-act="close">Je pars chercher</button></div>`); }
+  if (s.kind === 'echo') live = { kind: 'echo', s, seq: E.echoOf(s), at: 0, t: -0.4, playing: true, on: null, glow: null };
+  else { live = { kind: 'course', s, left: s.time, got: new Set() }; sfx.skill(); }
 }
-/** Un puzzle est réussi : le coffre apparaît sur la carte. */
-function appear(s) {
-  if (dialogOpen()) closeDialog();
-  live = null; board = null; sfx.reveal(3); haptic('heavy');
-  toast(`${s.name} : un coffre apparaît`, 'legendaire');
+function finish(s) {
+  if (!E.solve(s.id)) return;
+  live = null; play.delete(s.id); sfx.reveal(3); haptic('heavy');
+  toast('Un coffre apparaît', 'legendaire');
 }
-const finish = (s) => { if (E.solve(s.id)) appear(s); };
 function openChest(s) {
   const l = E.openChest(s.id);
   if (!l) return;
   sfx.reveal(3); haptic('medium');
   const p = E.progress(s.zone), n = Object.values(l.poincons).reduce((a, b) => a + b, 0);
-  openDialog(() => `<h1>${esc(s.name)}</h1>${lootHtml(l)}<p class="small">Et ${n} poinçons pour la Forge.</p><div class="note"><b>${esc(W.ZONES[s.zone].name)} explorée à ${pct(p.ratio)}</b>${bar(p.ratio)}</div><button class="btn main full" data-act="close">Continuer</button>`);
+  openDialog(() => `<h1>${esc(s.name)}</h1>${lootHtml({ ...l, punches: n })}<div class="row between"><small>${esc(W.ZONES[s.zone].name)}</small><b class="num">${pct(p.ratio)}</b></div>${bar(p.ratio)}<button class="btn main full" data-act="close">Prendre</button>`);
+}
+/* ---------- Miroirs, autel, statues ---------- */
+function rotate(s, i) {
+  const m = board(s); m.statues[i].d = (m.statues[i].d + 1) % 4; sfx.tone(m.statues[i].d); haptic();
+  if (E.beam(m).hit) setTimeout(() => finish(s), 550);
+}
+function offer(s) {
+  const ok = hold.item === X.riddleOf(s).item; hold = null;
+  if (ok) finish(s); else { sfx.no(); haptic('heavy'); bump = { s, t: 0.5 }; }
+}
+let bump = null;
+function push(s, p, dt, dir) {
+  const st = board(s);
+  if (st.slide) { st.slide.t += dt / 0.2; if (st.slide.t >= 1) { st.slide = null; if (E.solvedStatues(st)) finish(s); } return; }
+  if (Math.hypot(dir.x, dir.y) < 0.3) { st.lean = 0; return; }
+  const d = Math.abs(dir.x) > Math.abs(dir.y) ? (dir.x > 0 ? 0 : 2) : dir.y > 0 ? 1 : 3, [vx, vy] = E.DIRS[d];
+  const i = st.boxes.findIndex((b) => { const q = boxAt(s, b), ex = q.x - p.x, ey = q.y - p.y, along = ex * vx + ey * vy, side = Math.abs(ex * vy) + Math.abs(ey * vx); return along > 8 && along < 50 && side < 24; });
+  if (i < 0 || !E.canPush(st, i, d)) { st.lean = 0; return; }
+  if ((st.lean += dt) < 0.12) return;
+  const b = st.boxes[i]; st.lean = 0; st.back.push(1); st.slide = { i, x: b.x, y: b.y, t: 0 }; b.x += vx; b.y += vy; haptic(); sfx.push();
+}
+function walk(s, p, dt) {
+  const st = board(s); st.shake = Math.max(0, st.shake - dt);
+  const i = st.tiles.find((c) => { const q = E.cellPos(s, st.w, st.h, c % st.w, Math.floor(c / st.w)); return Math.abs(q.x - p.x) < 25 && Math.abs(q.y - p.y) < 25; });
+  if (i == null || i === st.done.at(-1)) return;
+  const ok = st.done.length ? !st.done.includes(i) && E.near(st.done.at(-1), st.w, st.h).includes(i) : i === st.start;
+  if (ok) { st.done.push(i); sfx.tone(st.done.length % 4); haptic(); if (st.done.length === st.tiles.length) finish(s); }
+  else if (st.done.length) { st.done = i === st.start ? [i] : []; st.shake = 0.35; sfx.no(); }
 }
 
-/* ---------- Épreuves jouées en marchant ---------- */
-export function tick(p, dt) {
-  for (const g of E.glows()) if (Math.abs(g.y - p.y) < 40 && Math.hypot(g.x - p.x, g.y - p.y) < 40 && E.glowFree(g)) {
-    const r = E.takeGlow(g); sfx.ok(); haptic(); toast(`Luciole perdue ${r.n} sur ${X.GLOWS} : ${rewardTxt(r.reward)}`, 'rare');
+/* ---------- À chaque image ---------- */
+export function tick(p, dt, dir) {
+  for (const g of E.glows()) if (Math.abs(g.y - p.y) < 40 && dist(g, p) < 40 && E.glowFree(g)) {
+    const r = E.takeGlow(g); sfx.ok(); haptic(); toast(`Luciole ${r.n}/${X.GLOWS}`, 'rare');
   }
-  for (const s of E.open()) if (E.state(s.id) == null && Math.hypot(s.x - p.x, s.y - p.y) < 260) E.see(s.id);
-  if (live?.kind === 'echo') echo(p, dt);
-  else if (live?.kind === 'course') course(p, dt);
-  hud(p);
+  World.moving.length = 0;
+  for (const s of E.open()) {
+    if (E.state(s.id) == null && dist(s, p) < 260) E.see(s.id);
+    if (E.state(s.id) === X.OPENABLE) continue;
+    if (!near(s, 160)) { if (hold?.s.id !== s.id) play.delete(s.id); continue; }
+    if (s.kind === 'dalles') walk(s, p, dt);
+    if (s.kind === 'miroirs') for (const m of board(s).statues) World.moving.push({ ...mirAt(s, m), r: 13 });
+    if (s.kind === 'statues') { push(s, p, dt, dir); if (!play.has(s.id)) continue; const st = board(s); for (const b of st.boxes) World.moving.push({ ...boxAt(s, b), r: 21 }); for (const k of st.rocks) World.moving.push({ ...boxAt(s, k), r: 21 }); }
+  }
+  if (hold && dist(hold.s, p) > 420) hold = null;
+  if (bump && (bump.t -= dt) <= 0) bump = null;
+  if (live?.kind === 'echo') echo(p, dt); else if (live?.kind === 'course') course(p, dt);
+  hud();
 }
 function echo(p, dt) {
   const L = live;
-  if (Math.hypot(L.s.x - p.x, L.s.y - p.y) > 330) { live = null; return; }
+  if (dist(L.s, p) > 330) { live = null; return; }
   if (L.glow && (L.glow.t -= dt) <= 0) L.glow = null;
+  const under = () => L.s.stones.findIndex((q) => dist(q, p) < 34);
   if (L.playing) {
     L.t += dt;
     if (L.t >= 0.75 || (L.at === 0 && L.t >= 0 && !L.started)) {
       L.started = true; L.t = 0;
-      if (L.at >= L.seq.length) { L.playing = false; L.at = 0; L.on = E.site(L.s.id).stones.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) < 34); return; }
+      if (L.at >= L.seq.length) { L.playing = false; L.at = 0; L.on = under(); return; }
       const k = L.seq[L.at++]; L.glow = { k, t: 0.5 }; sfx.tone(k);
     }
     return;
   }
-  const k = L.s.stones.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) < 34);
+  const k = under();
   if (k === L.on) return;
   L.on = k;
   if (k < 0) return;
   L.glow = { k, t: 0.5 }; sfx.tone(k); haptic();
-  if (k !== L.seq[L.at]) { sfx.no(); toast('La suite se brise. Les pierres recommencent.'); Object.assign(L, { playing: true, at: 0, t: -1.1, started: false }); return; }
+  if (k !== L.seq[L.at]) { sfx.no(); Object.assign(L, { playing: true, at: 0, t: -1.1, started: false }); return; }
   if (++L.at === L.seq.length) finish(L.s);
 }
 function course(p, dt) {
   const L = live;
   L.left -= dt;
-  L.s.fires.forEach((f, i) => { if (!L.got.has(i) && Math.hypot(f.x - p.x, f.y - p.y) < 46) { L.got.add(i); sfx.tone(i % 4); haptic(); } });
+  L.s.fires.forEach((f, i) => { if (!L.got.has(i) && dist(f, p) < 46) { L.got.add(i); sfx.tone(i % 4); haptic(); } });
   if (L.got.size === L.s.fires.length) return finish(L.s);
-  if (L.left <= 0) { live = null; sfx.no(); toast('La flamme s\'est éteinte. Rallume-la pour réessayer.'); }
+  if (L.left <= 0) { live = null; sfx.no(); }
 }
-/** Pastille d'aide : chrono de la course, étape des pierres, ou distance au billet. */
-function hud(p) {
-  const el = $('#hunt');
-  let t = '';
-  if (live?.kind === 'course') t = `${live.got.size} sur ${live.s.fires.length} feux, ${Math.ceil(live.left)} s`;
-  else if (live?.kind === 'echo') t = live.playing ? 'Écoute la suite' : `À toi : ${live.at} sur ${live.seq.length}`;
-  else {
-    const s = E.open().filter((k) => k.kind === 'tresor' && E.state(k.id) === X.READ).map((k) => [k, Math.hypot(k.x - p.x, k.y - p.y)]).sort((a, b) => a[1] - b[1])[0];
-    if (s && s[1] < 620) { const dy = Math.round((p.y - s[0].y) / 10), dx = Math.round((p.x - s[0].x) / 10); t = `${Math.abs(dy)} ${dy < 0 ? 'nord' : 'sud'}, ${Math.abs(dx)} ${dx < 0 ? 'ouest' : 'est'} du billet`; }
-  }
+function hud() {
+  const el = $('#hunt'), t = live?.kind === 'course' ? `${live.got.size}/${live.s.fires.length}   ${Math.ceil(live.left)} s` : live?.kind === 'echo' && !live.playing ? `${live.at}/${live.seq.length}` : '';
   if (el.hidden !== !t) el.hidden = !t;
   if (el.textContent !== t) el.textContent = t;
 }
+export const carried = () => hold?.item || null;
 
 /* ---------- Dessin ---------- */
+const slab = (g, x, y, w, h, top, side) => { g.fillStyle = side; g.beginPath(); g.roundRect(x - w / 2, y - h / 2 + 5, w, h, 7); g.fill(); g.fillStyle = top; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 7); g.fill(); };
 export function draw({ g, items, lights, inside, clock, calm, baked, mark }) {
   const wave = (k) => (calm ? 0 : Math.sin(clock * 2 + k));
   for (const q of E.glows()) if (inside(q.x, q.y) && E.glowFree(q)) {
@@ -116,68 +151,68 @@ export function draw({ g, items, lights, inside, clock, calm, baked, mark }) {
     items.push([q.y, () => { g.globalAlpha = 0.35; g.fillStyle = '#d9ffb0'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#f7ffe2'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }]);
     lights.push([x, y, 48, 0.7]);
   }
-  for (const t of things()) {
-    if (!inside(t.x, t.y, 220)) continue;
-    if (t.chest) { items.push([t.y, () => { baked(Art.nodeArt('coffre'), t.x, t.y, 1.5); mark(t.x, t.y - 76); }]); lights.push([t.x, t.y - 20, 150, 0.95]); continue; }
-    if (t.dig) { items.push([t.y, () => { g.fillStyle = '#6b5140'; g.beginPath(); g.ellipse(t.x, t.y, 27, 11, 0, 0, 7); g.fill(); g.fillStyle = '#846650'; g.beginPath(); g.ellipse(t.x, t.y - 5, 18, 8, 0, 0, 7); g.fill(); }]); continue; }
-    const s = t.site, mine = live?.s.id === s.id;
-    items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (E.state(s.id) !== X.READ && !mine) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }]);
-    lights.push([s.x, s.y - 30, 135, 0.8]);
+  for (const s of E.open()) {
+    if (!inside(s.x, s.y, 330)) continue;
+    const mine = live?.s.id === s.id;
+    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); items.push([c.y, () => { baked(Art.nodeArt('coffre'), c.x, c.y, 1.6); mark(c.x, c.y - 80); }]); lights.push([c.x, c.y - 20, 170, 1]); continue; }
+    if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }]); lights.push([s.x, s.y - 30, 135, 0.8]); }
     if (s.stones) s.stones.forEach((q, i) => {
       const on = mine && live.glow?.k === i;
-      items.push([q.y - 14, () => { g.fillStyle = '#4b5562'; g.beginPath(); g.ellipse(q.x, q.y + 3, 33, 15, 0, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.42; g.fillStyle = NOTES[i]; g.beginPath(); g.ellipse(q.x, q.y - 1, 25, 11, 0, 0, 7); g.fill(); g.globalAlpha = 1; }]);
-      if (on) lights.push([q.x, q.y, 130, 1]); else lights.push([q.x, q.y, 54, 0.55]);
+      items.push([q.y - 60, () => { g.fillStyle = '#39424e'; g.beginPath(); g.ellipse(q.x, q.y + 5, 34, 16, 0, 0, 7); g.fill(); g.fillStyle = '#5a6574'; g.beginPath(); g.ellipse(q.x, q.y, 34, 16, 0, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.45; g.fillStyle = NOTES[i]; g.beginPath(); g.ellipse(q.x, q.y - 1, 23, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; }]);
+      lights.push([q.x, q.y, on ? 130 : 54, on ? 1 : 0.55]);
     });
     if (mine && s.fires) s.fires.forEach((f, i) => { if (live.got.has(i)) return; const y = f.y - 20 + wave(i) * 5; items.push([f.y, () => { g.globalAlpha = 0.4; g.fillStyle = '#7fe0ff'; g.beginPath(); g.arc(f.x, y, 17, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(f.x, y, 7.5, 0, 7); g.fill(); }]); lights.push([f.x, y, 120, 1]); });
+    if (s.kind === 'dalles') {
+      const st = board(s), jolt = st.shake && !calm ? Math.sin(clock * 60) * 3 : 0;
+      for (const c of st.tiles) { const q = E.cellPos(s, st.w, st.h, c % st.w, Math.floor(c / st.w)), on = st.done.includes(c), last = st.done.at(-1) === c, first = !st.done.length && c === st.start;
+        items.push([s.y - 400, () => { slab(g, q.x + jolt, q.y, 54, 52, st.shake ? '#8a5252' : on ? '#cfe6f5' : '#5b6675', on ? '#7fa3ba' : '#363f4b'); if (first) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }]);
+        if (on || first) lights.push([q.x, q.y, 62, 0.9]); }
+      lights.push([s.x, s.y, 190, 0.75]);
+    }
+    if (s.kind === 'miroirs') {
+      const st = board(s), b = E.beam(st), P = (c) => mirAt(s, { x: c[0], y: c[1] }), a = P([st.src.x, st.src.y]), z = P([st.goal.x, st.goal.y]);
+      items.push([s.y + 1000, () => { g.lineCap = g.lineJoin = 'round'; for (const [w, c, o] of [[15, '#ffe9a8', 0.28], [5, '#fff6d6', 0.95]]) { g.globalAlpha = o; g.lineWidth = w; g.strokeStyle = c; g.beginPath(); b.cells.forEach((k, i) => { const q = P(k); g[i ? 'lineTo' : 'moveTo'](q.x, q.y - 34); }); g.stroke(); } g.globalAlpha = 1; }]);
+      items.push([a.y, () => baked(Art.siteArt('source'), a.x, a.y)]); items.push([z.y, () => baked(Art.siteArt(b.hit ? 'cristalOn' : 'cristal'), z.x, z.y)]);
+      st.statues.forEach((m, i) => { const q = mirAt(s, m); items.push([q.y, () => { baked(Art.siteArt('veilleur'), q.x, q.y); const [vx, vy] = E.DIRS[m.d]; g.fillStyle = b.lit.includes(i) ? '#fff0b8' : '#9fe3e6'; g.beginPath(); g.moveTo(q.x + vx * 25, q.y - 34 + vy * 25); g.lineTo(q.x + vx * 11 - vy * 9, q.y - 34 + vy * 11 + vx * 9); g.lineTo(q.x + vx * 11 + vy * 9, q.y - 34 + vy * 11 - vx * 9); g.closePath(); g.fill(); }]); lights.push([q.x, q.y - 20, b.lit.includes(i) ? 100 : 60, 0.8]); });
+      lights.push([a.x, a.y - 30, 130, 1], [z.x, z.y - 30, b.hit ? 180 : 90, 0.9], [s.x, s.y, 210, 0.5]);
+    }
+    if (s.kind === 'offrande') {
+      const st = board(s), dx = bump?.s.id === s.id && !calm ? Math.sin(clock * 50) * 4 : 0;
+      items.push([s.y, () => { baked(Art.siteArt('autel'), s.x + dx, s.y); mark(s.x, s.y - 74, '#9fe3e6'); }]); lights.push([s.x, s.y - 20, 190, 0.85]);
+      st.items.forEach((o, i) => { if (hold?.s.id === s.id && hold.i === i) return; items.push([o.y, () => baked(Art.siteArt('i_' + o.item), o.x, o.y)]); lights.push([o.x, o.y - 14, 70, 0.85]); });
+    }
+    if (s.kind === 'statues') {
+      const st = board(s), n = E.STATUE_GRID;
+      items.push([s.y - 400, () => { slab(g, s.x, s.y, n * X.CELL + 12, n * X.CELL + 12, '#3d4752', '#262e37'); g.strokeStyle = '#4c5866'; g.lineWidth = 2; for (let i = 1; i < n; i++) { const o = (i - n / 2) * X.CELL, h = n * X.CELL / 2; g.beginPath(); g.moveTo(s.x + o, s.y - h); g.lineTo(s.x + o, s.y + h); g.moveTo(s.x - h, s.y + o); g.lineTo(s.x + h, s.y + o); g.stroke(); } }]);
+      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); items.push([s.y - 399, () => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.55 + wave(k.x) * 0.15; g.beginPath(); g.ellipse(q.x, q.y, 25, 21, 0, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.ellipse(q.x, q.y, 16, 13, 0, 0, 7); g.fill(); }]); lights.push([q.x, q.y, 75, 0.9]); }
+      for (const k of st.rocks) { const q = boxAt(s, k); items.push([q.y, () => baked(Art.prop('rocher', 1), q.x, q.y + 14, 0.72)]); }
+      st.boxes.forEach((b, i) => { let q = boxAt(s, b); if (st.slide?.i === i) { const o = boxAt(s, st.slide), k = st.slide.t; q = { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k }; } items.push([q.y + 6, () => baked(Art.siteArt('dormeur'), q.x, q.y + 20)]); });
+      lights.push([s.x, s.y, 230, 0.85]);
+    }
   }
 }
 /** Pendant la course, la boussole montre le feu le plus proche. */
 export function target(p) {
   if (live?.kind !== 'course') return null;
-  const f = live.s.fires.filter((_, i) => !live.got.has(i)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-  return f && { ...f, text: 'Le feu le plus proche' };
+  const f = live.s.fires.filter((_, i) => !live.got.has(i)).sort((a, b) => dist(a, p) - dist(b, p))[0];
+  return f && { ...f, text: `${live.got.size}/${live.s.fires.length}` };
 }
-
-/* ---------- Puzzles en fenêtre ---------- */
-const frame = (s, body) => `<h1>${esc(s.name)}</h1><p class="small">${X.KINDS[s.kind].how}</p>${body}`;
-const dalles = () => frame(board.s, `<div class="tiles" style="--n:${board.size}">${board.board.map((on, i) => `<button id="tile-${i}" data-act="xTile" data-i="${i}" class="${on ? 'on' : ''}" aria-label="Dalle ${i + 1}, ${on ? 'allumée' : 'éteinte'}"></button>`).join('')}</div><button class="btn line full" data-act="xReset">Remettre au départ</button>`);
-const stub = (m) => [[1, 'M20 20V0'], [2, 'M20 20H40'], [4, 'M20 20V40'], [8, 'M20 20H0']].filter(([b]) => m & b).map(([, d]) => `<path d="${d}"/>`).join('');
-function canal() {
-  const { cells, n } = board, on = E.lit(cells, n);
-  return frame(board.s, `<div class="tiles roots" style="--n:${n}">${cells.map((m, i) => `<button id="tile-${i}" data-act="xTurn" data-i="${i}" class="${on.has(i) ? 'on' : ''} ${i === 0 ? 'from' : i === n * n - 1 ? 'goal' : ''}" aria-label="Racine ${i + 1}${on.has(i) ? ', éclairée' : ''}"><svg viewBox="0 0 40 40" aria-hidden="true">${stub(m)}<circle cx="20" cy="20" r="${i === 0 || i === n * n - 1 ? 9 : 4}"/></svg></button>`).join('')}</div><p class="small">La source est en haut à gauche, le coffre en bas à droite.</p><button class="btn line full" data-act="xReset">Remettre au départ</button>`);
-}
-const enigme = () => `<div class="talk"><h1>${esc(board.s.name)}</h1><p class="say">${esc(X.riddleOf(board.s).riddle)}</p>
-  ${board.tries ? `<p class="small" role="status">« ${esc(board.said)} » ? Non, souffle la voix.${board.tries >= 2 ? ` <b>Indice :</b> ${esc(X.riddleOf(board.s).hint)}` : ''}${board.tries >= 4 ? ` Le mot commence par « ${X.riddleOf(board.s).answers[0][0].toUpperCase()} » et compte ${X.riddleOf(board.s).answers[0].length} lettres.` : ''}</p>` : ''}
-  <label class="field">Ta réponse<input id="riddle" type="text" maxlength="30" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label><button class="btn main full" data-act="xSay">Répondre</button></div>`;
-const redraw = (fn) => { const d = $('#dialog'), y = d.scrollTop, id = document.activeElement?.id; openDialog(fn); d.scrollTop = y; if (id) document.getElementById(id)?.focus({ preventScroll: true }); };
-/** Laisse voir la solution un instant avant de refermer. */
-const win = (s) => { sfx.ok(); board.won = true; setTimeout(() => { if (board?.id === s.id) finish(s); }, 650); };
-action('xTile', ({ i }) => { if (!board?.board || board.won) return; board.board = E.press(board.board, board.size, Number(i)); sfx.tone(Number(i) % 4); redraw(dalles); if (board.board.every(Boolean)) win(board.s); });
-action('xTurn', ({ i }) => { if (!board?.cells || board.won) return; board.cells = board.cells.map((m, k) => (k === Number(i) ? E.turn(m) : m)); haptic(); redraw(canal); if (E.lit(board.cells, board.n).has(board.n ** 2 - 1)) win(board.s); });
-action('xReset', () => { if (!board || board.won) return; const s = board.s, flat = s.kind === 'dalles'; board = { id: s.id, s, ...(flat ? E.dallesOf(s) : E.canalOf(s)) }; redraw(flat ? dalles : canal); });
-action('xSay', () => {
-  const v = $('#riddle').value.trim();
-  if (!v || !board) return;
-  if (E.answer(board.s, v)) return finish(board.s);
-  board.tries++; board.said = v; sfx.no(); openDialog(enigme); $('#riddle')?.focus();
-});
-addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'riddle') { e.preventDefault(); action.run('xSay'); } });
 
 /* ---------- Carte et complétion ---------- */
 /** Points à montrer sur la carte : lieux déjà vus et pas encore terminés. */
-export const mapDots = () => E.open().filter((s) => E.state(s.id) != null).map((s) => (clean(s) ? s : { ...s, ...E.chestPos(s), chest: true }));
-export const zoneLine = (i) => `Explorée à ${pct(Math.floor(E.progress(i).ratio * 100) / 100)}`;
+export const mapDots = () => E.open().filter((s) => E.state(s.id) != null).map((s) => ({ ...s, chest: E.state(s.id) === X.OPENABLE }));
+export const zoneLine = (i) => `${pct(Math.floor(E.progress(i).ratio * 100) / 100)}`;
 export const mapPip = () => E.prizesReady() > 0;
 function zoneSheet(i) {
   const z = W.ZONES[i], p = E.progress(i), next = E.nextPrize(i), got = E.claimed(i);
-  return `<button class="btn line" data-act="map">Revenir à la carte</button><h1>${esc(z.name)}</h1><div class="row between"><b>Explorée à ${pct(Math.floor(p.ratio * 100) / 100)}</b><small>${p.n} sur ${p.of}</small></div>
+  return `<button class="btn line" data-act="map">Revenir à la carte</button><h1>${esc(z.name)}</h1><div class="row between"><b>${pct(Math.floor(p.ratio * 100) / 100)}</b><small>${p.n} sur ${p.of}</small></div>
     <div class="prize-bar">${bar(p.ratio)}${X.PRIZES.map((k, n) => `<i class="${n < got ? 'got' : p.ratio >= k.at ? 'ready' : ''}" style="left:${k.at * 100}%"></i>`).join('')}</div>
     <ul class="subs">${p.rows.map((r) => `<li class="${r.n === r.of ? 'full' : ''}"><span>${r.label}</span><b class="num">${r.n} sur ${r.of}</b></li>`).join('')}</ul>
     ${X.PRIZES.map((k, n) => `<div class="act"><div><h3>${k.at === 1 ? 'Zone complète' : pct(k.at)}</h3><p class="cost">${rewardTxt(k.reward)}</p></div><button class="btn ${next?.i === n && next.ready ? 'main' : ''}" data-act="xPrize" data-i="${i}" ${next?.i === n && next.ready ? '' : 'disabled'}>${n < got ? 'Reçu' : 'Réclamer'}</button></div>`).join('')}`;
 }
 export function worldLine() {
   const t = E.total();
-  return `<div class="row between"><span>Monde exploré à <b>${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div><p class="small">Toutes les zones complètes : ${rewardTxt(X.WORLD_PRIZE)}. Touche une zone pour voir ce qu'il y reste.</p>`;
+  return `<div class="row between"><span>Monde <b>${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div>`;
 }
 action('zoneInfo', ({ i }) => openDialog(() => zoneSheet(Number(i))));
 action('xPrize', ({ i }) => { const r = E.claimPrize(Number(i)); if (r) { sfx.reveal(3); toast(`+${rewardTxt(r)}`, 'legendaire'); openDialog(() => zoneSheet(Number(i))); } });

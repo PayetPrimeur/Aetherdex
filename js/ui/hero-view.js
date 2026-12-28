@@ -6,12 +6,12 @@ import { HEROES, TALENT_AT, bonusText, classCap, effectText, released, unlocked 
 import { NPCS, QUESTS } from '../data/story-config.js';
 import { freshClass, heroLevel, setClass, setTalent, talentsLeft } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { action, bar, closeDialog, esc, img, openDialog, refreshDialog } from './dom.js';
+import { action, bar, closeDialog, esc, img, more, openDialog, refreshDialog } from './dom.js';
 import { heroLook } from './world-art.js';
 
 const card = (k) => {
   const h = HEROES[k], open = unlocked(k, S.story.done), l = heroLevel(k), q = QUESTS.find((x) => x.id === h.quest);
-  return `<button class="hero" id="hero-${k}" role="radio" aria-checked="${S.hero.cls === k}" data-act="heroClass" data-k="${k}" ${open ? '' : 'disabled'}>${img(heroLook(k), false)}<span><b>${h.job}</b><em>${open ? `Niveau <span class="num">${l.lvl}</span>` : CLASSES[k].label}</em><small>${bonusText(k, l.lvl)}</small>${open ? bar(l.ratio) : `<small class="wake">S'éveille avec ${esc(NPCS[q.npc].name)}, à mi-chemin du chapitre</small>`}</span></button>`;
+  return `<button class="hero" id="hero-${k}" role="radio" aria-checked="${S.hero.cls === k}" data-act="heroClass" data-k="${k}" ${open ? '' : 'disabled'}>${img(heroLook(k), false)}<span><b>${h.job}</b><em>${open ? `Niveau <span class="num">${l.lvl}</span>` : CLASSES[k].label}</em><small>${bonusText(k, l.lvl)}</small>${open ? bar(l.ratio) : `<small class="wake">Avec ${esc(NPCS[q.npc].name)}</small>`}</span></button>`;
 };
 function talents() {
   const k = S.hero.cls, h = HEROES[k], { lvl } = heroLevel(k);
@@ -20,10 +20,9 @@ function talents() {
     return `<div class="tier" role="radiogroup" aria-label="Talent du niveau ${TALENT_AT[i]}"><small>${open ? `Niveau ${TALENT_AT[i]} : choisis-en un` : `Au niveau ${TALENT_AT[i]}`}</small>${pair.map((t, j) => `<button class="tal" id="tal-${i}${j}" role="radio" aria-checked="${open && S.hero.tal[k]?.[i] === j}" data-act="talent" data-i="${i}" data-j="${j}" ${open ? '' : 'disabled'}><b>${t.name}</b><small>${effectText(t)}</small></button>`).join('')}</div>`;
   }).join('')}`;
 }
-const sheet = () => `<h1>Ta classe</h1><p class="small">La classe portée progresse à chaque victoire. Change de classe ou de talent quand tu veux.</p>
-  <div class="heroes" role="radiogroup" aria-label="Classe">${released().map(card).join('')}</div>
+const sheet = () => `<h1>Ta classe</h1>  <div class="heroes" role="radiogroup" aria-label="Classe">${released().map(card).join('')}</div>
   ${HEROES[S.hero.cls]?.talents ? talents() : ''}
-  <p class="small">Niveau maximum : ${classCap(S.story.bosses)}. Chaque gardien vaincu le relève de 5.</p>`;
+  ${more('hero', `<p>La classe portée progresse à chaque victoire. Change de classe ou de talent quand tu veux. Niveau maximum : ${classCap(S.story.bosses)}, relevé de 5 par chaque gardien vaincu.</p>`)}`;
 export const openClasses = () => openDialog(sheet);
 /** Bouton « classe actuelle », réutilisé par la Lanterne et la préparation. */
 export const classChip = () => { const k = S.hero.cls; return k ? `<button class="class-chip" data-act="classes"><b>${HEROES[k].job} <span class="num">${heroLevel(k).lvl}</span></b><span>${talentsLeft(k) ? 'Un talent à choisir' : bonusText(k, heroLevel(k).lvl)}</span></button>` : ''; };

@@ -65,7 +65,7 @@ export function lootHtml(l) {
   const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank);
   const gear = [...(l.gear || [])].sort((a, b) => RARITY[tplOf(b).rarity].rank - RARITY[tplOf(a).rarity].rank);
   const gems = [...gear.map((i) => [i.uid, 'gear', tplOf(i).rarity, slotIcon[tplOf(i).slot], tplOf(i).name, !!S.gear[i.uid]]), ...runes.map((r) => [r.uid, 'rune', r.rarity, FX[r.kind].label[0], `Rune ${FX[r.kind].label}`, !!S.runes[r.uid]])];
-  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${['cles', 'armes', 'aube', 'larmes'].map((k) => line(k, resLabel(k, l[k] || 0), l[k] || 0)).join('')}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${line('eclats', 'éclats', l.eclats)}${ess}</ul>
+  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${['cles', 'armes', 'aube', 'larmes'].map((k) => line(k, resLabel(k, l[k] || 0), l[k] || 0)).join('')}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${line('eclats', 'éclats', l.eclats)}${line('punches', 'poinçons', l.punches)}${ess}</ul>
     ${gems.length ? `<div class="gems">${gems.slice(0, 12).map(([id, act, rar, glyph, name, still]) => `<button class="gem-btn" data-rar="${rar}" data-act="${act}" data-id="${esc(id)}" ${still ? '' : 'disabled'} aria-label="${esc(name)}, ${RARITY[rar].label}"><span class="gem">${glyph}</span><small>${esc(name)}</small></button>`).join('')}${gems.length > 12 ? `<small>et ${gems.length - 12} autres</small>` : ''}</div>` : ''}`;
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }
@@ -75,7 +75,7 @@ function showChest(l, title) {
   if (!l) return toast('Le coffre est presque vide : reviens dans une minute.');
   sfx.reveal(2); haptic('medium');
   addLog(`Coffre ouvert : +${F.fmt(l.gold)} or`, 'legendaire');
-  openDialog(() => `<h1>${title}</h1><p class="small">${F.duration(l.sec)} de récolte${l.full ? ', coffre plein' : ''}</p>${lootHtml(l)}<button class="btn main full" data-act="close">Continuer</button>`);
+  openDialog(() => `<h1>${title}</h1><p class="small">${F.duration(l.sec)}</p>${lootHtml(l)}<button class="btn main full" data-act="close">Continuer</button>`);
 }
 
 on('upgrades', drawUps);

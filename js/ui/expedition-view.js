@@ -10,7 +10,7 @@ import { effectText } from '../data/hero-config.js';
 import * as Exp from '../systems/expedition.js';
 import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
-import { action, ask, closeDialog, esc, img, openDialog, rewardTxt } from './dom.js';
+import { action, ask, closeDialog, esc, img, openDialog, more, rewardTxt } from './dom.js';
 import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
@@ -19,19 +19,19 @@ const LABEL = { combat: 'Un passage gardé', elite: 'Un ennemi redoutable', repo
 
 function gate() {
   const c = EXTRAS[zone].expedition, top = Exp.best(zone), first = tier > top;
-  return `<h1>${esc(c.name)}</h1><p>${EXPED.steps} étapes, puis plus de retour. Tes créatures gardent leurs blessures d'un combat à l'autre, et tu peux remplacer celles qui tombent.</p>
+  return `<h1>${esc(c.name)}</h1>
     ${top ? `<div class="row between"><button class="btn" data-act="exTier" data-d="-1" ${tier > 1 ? '' : 'disabled'} aria-label="Moins profond">−</button><b>Profondeur <span class="num">${tier}</span></b><button class="btn" data-act="exTier" data-d="1" ${tier <= top ? '' : 'disabled'} aria-label="Plus profond">+</button></div>` : ''}
     <div class="note"><b>Au bout</b><br>${rewardTxt(expedReward(tier))}, deux pièces d'équipement et une rune${first ? `<br>Première fois : ${rewardTxt(expedFirst(tier))}${tier === 1 && c.piece ? `, et ${PIECES[c.piece].name} de la lanterne` : ''}` : ''}</div>
-    <p class="small">Aucune limite : tu peux recommencer autant que tu veux.</p>
-    <button class="btn main full" data-act="exStart" ${S.team.some(Boolean) ? '' : 'disabled'}>${S.team.some(Boolean) ? 'Descendre' : 'Il te faut une équipe'}</button>`;
+    <button class="btn main full" data-act="exStart" ${S.team.some(Boolean) ? '' : 'disabled'}>${S.team.some(Boolean) ? 'Descendre' : 'Il te faut une équipe'}</button>
+    ${more('exped', `<p>${EXPED.steps} étapes. Les blessures restent d'un combat à l'autre, et tu peux remplacer une créature tombée. Aucune limite : recommence autant que tu veux.</p>`)}`;
 }
 function team() {
   return `<ul class="ex-team" aria-label="État de l'équipe">${S.team.filter(Boolean).map((id) => { const hp = Exp.hpOf(id), sp = byId(id); return `<li class="${hp <= 0 ? 'down' : ''}" aria-label="${esc(sp.name)}, ${Math.round(hp * 100)} % de ses PV">${img(sp, S.mons[id].shiny)}<span class="hpb ${hp < 0.35 ? 'low' : ''}"><i style="transform:scaleX(${hp})"></i></span></li>`; }).join('')}</ul>`;
 }
 function door(d, i) {
   let sub;
-  if (d.kind === 'repos') sub = `Rend ${Math.round(EXPED.rest * 100)} % des PV et relève les créatures à terre`;
-  else if (d.kind === 'tresor') sub = 'De l\'or et de la poussière, sans combat';
+  if (d.kind === 'repos') sub = `+${Math.round(EXPED.rest * 100)} % PV`;
+  else if (d.kind === 'tresor') sub = 'Or et poussière';
   else {
     const e = K.encounter('exped', i, Exp.token(i)), types = [...new Set(e.units.map((u) => u.sp.types[0]))].slice(0, 4);
     sub = `Puissance <span class="num">${fmt(e.power)}</span><br><span class="types">${types.map((t) => `<i class="dot" style="background:${TYPES[t].color}"></i>${TYPES[t].label}`).join(' ')}</span>${d.kind === 'elite' ? '<br>Or, fragments et poussière' : ''}${e.trait ? `<br>${esc(traitText(e.trait))}` : ''}`;

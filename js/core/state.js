@@ -162,7 +162,7 @@ export function hydrate(raw) {
   s.exped.run = expedRun(obj(r.exped).run, s);
   const w = obj(r.world);
   s.world = { x: num(w.x), y: num(w.y), nodes: {}, sites: {}, glows: [], prizes: {} };
-  for (const k of SITES) if (Object.hasOwn(obj(w.sites), k.id)) s.world.sites[k.id] = int(w.sites[k.id], 0, 0, 3);
+  for (const k of SITES) if (Object.hasOwn(obj(w.sites), k.id)) s.world.sites[k.id] = int(w.sites[k.id], 0, 0, 2);
   s.world.glows = [...new Set((Array.isArray(w.glows) ? w.glows : []).filter((k) => typeof k === 'string' && ZONES.some((z) => k.startsWith(z.id + '-l')) && /-l[0-9]$/.test(k) && Number(k.at(-1)) < GLOWS))];
   for (const z of ZONES) { const n = int(obj(w.prizes)[z.id], 0, 0, PRIZES.length); if (n) s.world.prizes[z.id] = n; }
   if (obj(w.prizes).monde) s.world.prizes.monde = 1;

@@ -4,14 +4,14 @@ import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, TYPE_KEYS, RARITY, RARITIES, STATS, STAT_LABEL, NATURES } from '../data/types.js';
 import { CLASSES, classOf } from '../data/classes.js';
-import { FX, fxText, runeForce } from '../data/runes-config.js';
+import { FX } from '../data/runes-config.js';
 import { GEAR_SETS, SLOTS, STATS as GSTATS, statText, tplOf } from '../data/gear-config.js';
 import { all, byId, regionList } from '../data/catalog-provider.js';
 import * as P from '../systems/progression.js';
 import { autoEquip } from '../systems/runes.js';
 import { autoGear, autoTeamGear } from '../systems/gear.js';
 import { ROLES, STATUS, TYPE_KIT, roleOf } from '../data/skills.js';
-import { action, esc, img, monCard, typeTag, rankTxt, costTxt, icon, refreshNeeds, openDialog, ask, slotIcon, $ } from './dom.js';
+import { action, esc, img, monCard, typeTag, rankTxt, costTxt, icon, refreshNeeds, openDialog, ask, more, slotIcon, $ } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 60, openId = null;
@@ -40,8 +40,7 @@ function formation() {
     if (!m || !byId(m.id)) return `<button class="slot ${on}" data-act="place" data-i="${i}">Libre</button>`;
     return monCard(m, { act: 'place', extra: `data-i="${i}"`, tag: ROLES[roleOf(byId(m.id))].label }).replace('class="card', `class="card ${on}`);
   };
-  return `<div class="formation"><p class="small">Ligne avant, protège l'arrière</p><div class="line">${[0, 1].map(cell).join('')}</div><p class="small">Ligne arrière</p><div class="line back">${[2, 3, 4].map(cell).join('')}</div>
-    <p class="small">${picked == null ? 'Touche deux places pour les échanger.' : 'Touche une autre place, ou la même pour ouvrir la fiche.'}</p></div>`;
+  return `<div class="formation"><p class="small">Avant</p><div class="line">${[0, 1].map(cell).join('')}</div><p class="small">Arrière</p><div class="line back">${[2, 3, 4].map(cell).join('')}</div></div>`;
 }
 action('place', ({ i }) => {
   i = Number(i);
@@ -75,10 +74,10 @@ export function render(view) {
   root = view;
   const n = P.ownedList().length, t = P.teamStats(), wasOpen = view.querySelector('details')?.open;
   view.innerHTML = `<div class="stack">
-    <div class="row between"><h1>Équipe</h1><span><b>${F.fmt(t.power)}</b> <small>puissance</small></span></div>
+    <div class="row between"><span></span><span><b>${F.fmt(t.power)}</b> <small>puissance</small></span></div>
     ${formation()}
     <div class="row"><button class="btn main grow" data-act="autoTeam">Meilleure équipe</button></div>
-    ${P.resonanceLevel() > 1 ? `<div class="note"><b>Résonance niveau ${P.resonanceLevel()}.</b> Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leur rang.</div>` : ''}
+    ${P.resonanceLevel() > 1 ? more('reso', '<p>Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leur rang.</p>', `Résonance niveau ${P.resonanceLevel()}`) : ''}
     <details class="panel" ${wasOpen ? 'open' : ''}><summary><b>Synergies et presets</b></summary><div class="stack" style="margin-top:12px">${synBlock()}${presetBlock()}</div></details>
     <div class="row between"><h2>Collection</h2><small>${n} sur ${all().length} espèces</small></div>
     ${P.breakSurplus().n ? `<button class="btn full" data-act="breakAll">Briser les doublons courants (${P.breakSurplus().n})</button>` : ''}
@@ -109,7 +108,7 @@ function gearBlock(m, c) {
   const sum = Object.entries(t.stats).filter(([, v]) => Math.abs(v) > 1e-6).map(([k, v]) => `<li><span>${GSTATS[k].label}</span><b class="num ${v < 0 ? 'neg' : ''}">${statText(k, v)}</b></li>`).join('');
   return `<div class="row between"><h2>Équipement</h2>${up > 0.005 ? `<small>puissance +${Math.round(up * 100)} %</small>` : ''}</div>
     <div class="worn">${m.gear.map((u, i) => { const it = S.gear[u]; return it ? `<button class="rslot" data-rar="${tplOf(it).rarity}" data-act="gearOf" data-id="${it.uid}" data-mon="${m.id}" aria-label="${SLOTS[i].label} : ${esc(tplOf(it).name)}, niveau ${it.lvl}">${slotIcon[i]}<small>niv. ${it.lvl}</small></button>` : `<button class="rslot empty-slot" data-act="pickGear" data-slot="${i}" data-mon="${m.id}" aria-label="${SLOTS[i].label}, vide">${slotIcon[i]}<small>${SLOTS[i].label}</small></button>`; }).join('')}</div>
-    <div class="rune3">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rune" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}"><span class="gem">${FX[r.kind].label[0]}</span><span><b>${FX[r.kind].label}</b><br><span class="meta">${fxText(r.kind, runeForce(r))}</span></span><span class="lvl">${r.lvl}</span></button>` : `<button class="rune" data-act="pickRune" data-slot="${i}" data-mon="${m.id}"><span class="gem void">+</span><span class="meta">Rune ${i + 1}, libre</span></button>`; }).join('')}</div>
+    <div class="rune3">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rune" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}"><span class="gem">${FX[r.kind].label[0]}</span><span><b>${FX[r.kind].label}</b></span><span class="lvl">${r.lvl}</span></button>` : `<button class="rune" data-act="pickRune" data-slot="${i}" data-mon="${m.id}"><span class="gem void">+</span><span class="meta">Rune ${i + 1}, libre</span></button>`; }).join('')}</div>
     <button class="btn main full" data-act="autoAll" data-id="${m.id}">Équiper le meilleur</button>
     ${sum || t.sets.length ? `<details class="panel"><summary><b>Total de l'équipement</b></summary><ul class="subs" style="margin-top:8px">${sum}</ul><p class="small">Ces points s'ajoutent à la base de la créature, puis grandissent avec son niveau.</p>${t.sets.filter((s) => s.n >= 2).map((s) => `<p class="small"><b>${esc(GEAR_SETS[s.id].label)}</b>, ${s.n} pièces</p>`).join('')}</details>` : ''}`;
 }
@@ -120,7 +119,6 @@ function sheet() {
   return `<div class="mon-hero ${fu.max ? 'dawn' : ''}" data-rar="${sp.rarity}">${img(sp, m.shiny, sp.name)}<h1>${esc(sp.name)}</h1>
       <p><span class="rar">${RARITY[sp.rarity].label}</span> ${sp.types.map(typeTag).join(' ')} ${m.shiny ? '<span class="shiny-mark">✦ Chromatique</span>' : ''}</p><p class="rank-line">${rankTxt(m.rank)} <b>${F.RANKS[m.rank]}</b></p></div>
     <div class="row between"><div><span class="figure">${F.fmt(P.monPower(m))}</span> <small>puissance</small></div><div style="text-align:right"><b>${role.label}</b><br><small>${cls ? cls.label : 'Monstre'}, ligne ${role.row === 'front' ? 'avant' : 'arrière'}</small></div></div>
-    ${cls ? `<p class="lore">${cls.desc}</p>` : ''}
     <div class="row"><button class="btn ${inTeam ? 'line' : 'main'} grow" data-act="toggleTeam" data-id="${m.id}">${inTeam ? 'Retirer de l\'équipe' : 'Ajouter à l\'équipe'}</button><button class="btn line" data-act="fav" data-id="${m.id}" aria-pressed="${m.fav}">${m.fav ? 'Favori ✓' : 'Favori'}</button></div>
     <div>
       <div class="act"><div><h3>Niveau ${m.lvl} sur ${cap}${real > m.lvl ? ` <small>(${real} par résonance)</small>` : ''}</h3><p class="cost">${m.lvl >= cap ? (fu.max ? 'Niveau maximal' : 'Fusionne pour aller plus haut') : costTxt(lvlCost)}</p></div>
@@ -132,13 +130,13 @@ function sheet() {
       ${m.copies ? `<div class="act"><div><h3>${m.copies} doublon${m.copies > 1 ? 's' : ''} en réserve</h3><p class="cost">${frag} fragments chacun, pour monter des niveaux</p></div><button class="btn" data-act="break" data-id="${m.id}">Briser 1</button></div>` : ''}
     </div>
     ${gearBlock(m, c)}
-    <div class="stack" style="gap:8px"><h2>Compétences</h2>
+    ${more('skills', `${cls ? `<p class="lore">${cls.desc}</p>` : ''}
       <p><b>${kit.ult}</b> <small>(ultime)</small><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p>
       <p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>
-      <p><small>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</small></p></div>
-    <div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
+      <p><small>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</small></p>`, 'Compétences')}
+    ${more('stats', `<div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
       <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}
-      <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`;
+      <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`, 'Statistiques')}`;
 }
 export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet); }
 

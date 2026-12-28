@@ -24,11 +24,11 @@ export function render(view) {
   root = view;
   const ready = Q.readyCount(), done = Q.dailyDone(), b = Q.DAILY_BONUS;
   view.innerHTML = `<div class="stack">
-    <div class="row between"><h1>Quêtes</h1><button class="btn main" data-act="claimAll" ${ready ? '' : 'disabled'}>Tout réclamer${ready ? ` (${ready})` : ''}</button></div>
+    <div class="row between"><span></span><button class="btn main" data-act="claimAll" ${ready ? '' : 'disabled'}>Tout réclamer${ready ? ` (${ready})` : ''}</button></div>
     ${story()}
-    ${activeEvents().map((e) => `<div class="event"><b>${e.label}</b><br><small>${e.desc}, encore ${e.daysLeft} jour${e.daysLeft > 1 ? 's' : ''}</small></div>`).join('')}
+    ${activeEvents().map((e) => `<div class="event"><b>${e.label}</b><br><small>${e.daysLeft} jour${e.daysLeft > 1 ? 's' : ''}</small></div>`).join('')}
     <div class="arena-cols">
-    <section><div class="row between"><h2>Aujourd'hui</h2><small>Nouvelles quêtes dans ${duration(secondsToMidnight())}</small></div><ul>${Q.DAILY.map((q) => quest('daily', q)).join('')}
+    <section><div class="row between"><h2>Aujourd'hui</h2><small>${duration(secondsToMidnight())}</small></div><ul>${Q.DAILY.map((q) => quest('daily', q)).join('')}
       ${line({ label: `Réclamer ${b.need} quêtes du jour`, n: done, goal: b.need, reward: b.reward, done: S.quests.dailyBonus, ready: !S.quests.dailyBonus && done >= b.need, act: 'claimBonus' })}</ul></section>
     <section><h2>Cette semaine</h2><ul>${Q.WEEKLY.map((q) => quest('weekly', q)).join('')}</ul></section></div>
     <section><h2>Succès</h2><ul>${Q.ACHIEVEMENTS.map((a) => { const s = Q.achState(a); return line({ label: a.label, n: s.value, goal: s.goal || a.tiers.at(-1), reward: Q.achReward(s.tier), done: !s.goal, ready: s.ready, act: 'claimAch', attrs: `data-id="${a.id}"` }); }).join('')}</ul></section></div>`;

@@ -11,6 +11,7 @@ Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et rep
 - **Un lieu, pas des pages** : le monde occupe tout l'écran. Chaque fonction est un endroit du campement.
 - **Déplacement simple** : un rond pour marcher, ou toucher une destination. Des petites interactions à toucher sur la carte. Pas d'action en temps réel dans le monde.
 - **Carte par paliers** : 6 contrées, ouvertes aux paliers 1, 6, 11, 21, 36 et 51. Le prochain combat attend sur le sentier et recule à chaque victoire.
+- **Peu de texte** : icônes et chiffres. Les explications sont derrière « Détails ».
 - **Ressources** : or, poussière, essences et fragments repoussent après 6 à 12 h ; les coffres sont uniques.
 - **Combat** : automatique, sur un écran à part.
 
@@ -23,6 +24,21 @@ Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et rep
 | Le Graveur de runes | Runes |
 | L'Arche des profonds | Donjons, tour, raid |
 | Le Mur des promesses | Quêtes |
+
+## Exploration (`js/data/explore-config.js`, `js/systems/explore.js`)
+
+Chaque zone a son pourcentage de complétion : 6 lieux à résoudre, 8 lucioles perdues, 2 coffres cachés, plus les détours, l'expédition et la lanterne quand elle en a.
+
+| Lieu | À faire |
+|---|---|
+| Pierres d'écho | Écouter une suite, puis marcher sur les pierres dans le même ordre |
+| Feux follets | Rattraper tous les feux avant la fin du temps |
+| Dalles de lune | Allumer toutes les dalles, chacune retourne ses voisines |
+| Racines de lumière | Tourner les racines pour relier la source au coffre |
+| Énigme | Trouver un mot, avec un indice après deux erreurs |
+| Billet | Suivre des distances exactes jusqu'à la terre remuée |
+
+Résoudre fait apparaître un coffre sur la carte. La difficulté monte de zone en zone. Récompenses à 35 %, 70 % et 100 % d'une zone, puis une dernière quand toute la carte est complète. Aucune limite d'essais ni de temps, rien n'est raté définitivement.
 
 ## Trame longue (décidée par Romain)
 

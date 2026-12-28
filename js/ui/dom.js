@@ -52,6 +52,7 @@ const FLAME = (on) => `<svg viewBox="0 0 12 16" class="${on ? 'on' : ''}" aria-h
 export const rankTxt = (n) => `<span class="rank" aria-label="Rang ${RANKS[n]}, ${n} sur ${MAX_RANK}">${Array.from({ length: MAX_RANK }, (_, i) => FLAME(i < n)).join('')}</span>`;
 const KEYI = (c, d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a6 6 0 1 0 5 9.300L16 15.300V18h3v3h3v-4L13.700 8.700A6 6 0 0 0 8 3ZM7 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" fill="${c}"/><path d="M13.700 8.700 22 17v2L13 10Z" fill="${d}"/></svg>`;
 Object.assign(icon, {
+  punches: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8v6l-2 2v7l-2 5-2-5v-7L8 8Z" fill="#dcb76c"/><path d="M12 2h4v6l-2 2v7l-2 5Z" fill="#a8854a"/></svg>',
   eclats: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15 9 3 14 8 10 18Z" fill="#b9c7d1"/><path d="M9 3 14 8 10 18Z" fill="#8fa1ae"/><path d="M14 20 17 11 21 15 19 22Z" fill="#dbe5eb"/></svg>',
   cles: KEYI('#dfe8ee', '#9fb3c2'), armes: KEYI('#e39a5c', '#a8602f'), aube: KEYI('#ffd257', '#f08fb0'),
   larmes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C15 8 20 11 20 16a8 8 0 0 1-16 0C4 11 9 8 12 1Z" fill="#ffd9a0"/><path d="M12 1C13 8 16 12 16 16a5 5 0 0 1-4 5Z" fill="#ff9fc0"/></svg>',
@@ -83,6 +84,11 @@ export function refreshNeeds() {
     if (el.tagName === 'BUTTON') { if (el.disabled === ok) el.disabled = !ok; } else el.classList.toggle('no', !ok);
   }
 }
+
+/* ---------- Détails : tout texte explicatif se range ici, fermé par défaut ---------- */
+const opened = new Set();
+export const more = (key, html, label = 'Détails') => `<details class="more" data-more="${key}" ${opened.has(key) ? 'open' : ''}><summary>${label}</summary><div>${html}</div></details>`;
+document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; if (k) { if (e.target.open) opened.add(k); else opened.delete(k); } }, true);
 
 /* ---------- Fenêtre unique ---------- */
 let render = null;

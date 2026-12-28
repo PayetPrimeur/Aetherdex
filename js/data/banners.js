@@ -27,6 +27,8 @@ export const BANNERS = {
     desc: 'L\'arme vedette est garantie au plus tard au 80ᵉ tirage. Toutes les créatures peuvent la porter.',
   },
 };
+/** Cinématiques d'invocation : chemin d'une vidéo par meilleure rareté du tirage, ou null. base sert quand la rareté n'a pas la sienne. Voir docs/CINEMATIQUE.md. */
+export const FILMS = { base: null, epique: null, legendaire: null, mythique: null };
 export const TEN_MIN_RANK = 2;                               // un ×10 contient au moins une épique
 
 /** Vedette de chaque bannière, renouvelée chaque lundi. pool = catalogue complet. */

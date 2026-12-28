@@ -82,11 +82,13 @@ export function carve(points) {
 
 /* ---------- Déplacement ---------- */
 const solids = () => (map().solids ||= [...map().props.filter((p) => W.PROP_R[p.kind]).map((p) => ({ x: p.x, y: p.y, r: W.PROP_R[p.kind] * p.s })), ...W.PLACES.filter((p) => p.r)]);
+/** Obstacles qui bougent : statues à pousser, piliers des épreuves. Remplis par l'écran d'exploration. */
+export const moving = [];
 /** Déplace un point en glissant contre les obstacles. Renvoie la distance réellement parcourue. */
 export function move(p, dx, dy) {
   const ox = p.x, oy = p.y;
   let x = p.x + dx, y = p.y + dy;
-  for (const o of solids()) {
+  for (const o of moving.length ? [...solids(), ...moving] : solids()) {
     const ex = x - o.x, ey = (y - o.y) * 1.35, need = o.r + 13, d = Math.hypot(ex, ey);
     if (d >= need) continue;
     if (d < 0.01) { x += need; continue; }

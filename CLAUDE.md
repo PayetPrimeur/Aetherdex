@@ -19,6 +19,8 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par créature).
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
+- **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.
+- Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, détours (`js/data/explore-config.js`).
 - Pas de travail visuel poussé sans demande.
 
 ## Architecture
