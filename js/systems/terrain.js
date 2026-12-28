@@ -69,6 +69,8 @@ function make() {
   });
   main.forEach((pts, zone) => { trails.push({ zone, pts, w: 62, main: true }); });
   trails.push({ zone: -1, w: 62, main: true, pts: curve([{ x: W.CAMP.x, y: W.CAMP.y + 60 }, { x: W.CAMP.x + 90, y: W.CAMP.y - 420 }, main[0][0]]) });
+  const glades = Object.entries(W.GLADES).map(([key, [x, y, r, bend]]) => ({ key, x: W.CAMP.x + x, y: W.CAMP.y + y, r, bend }));
+  for (const g of glades) if (g.key !== 'place') { const a = { x: W.CAMP.x, y: W.CAMP.y + 60 }, d = dist(a, g) || 1, n = { x: -(g.y - a.y) / d, y: (g.x - a.x) / d }; trails.push({ zone: -1, w: 44, spur: g.key, pts: curve([a, { x: a.x + (g.x - a.x) * 0.36 + n.x * g.bend, y: a.y + (g.y - a.y) * 0.36 + n.y * g.bend }, { x: a.x + (g.x - a.x) * 0.72 - n.x * g.bend * 0.5, y: a.y + (g.y - a.y) * 0.72 - n.y * g.bend * 0.5 }, { x: g.x, y: g.y }]) }); }
   const along = (zone, t) => { const l = main[zone], k = Math.min(l.length - 1.001, Math.max(0, t * (l.length - 1))), i = Math.floor(k), f = k - i; return { x: l[i].x + (l[i + 1].x - l[i].x) * f, y: l[i].y + (l[i + 1].y - l[i].y) * f }; };
   /** Point au bord du sentier principal, à d du milieu. */
   const beside = (zone, t, d) => { const a = along(zone, t - 0.02), b = along(zone, t + 0.02), p = along(zone, t), n = dist(a, b) || 1; return { x: Math.round(p.x - (b.y - a.y) / n * d), y: Math.round(p.y + (b.x - a.x) / n * d) }; };
@@ -173,7 +175,7 @@ function make() {
   });
   for (const d of ponds) for (let k = 0; k < 5; k++) splat(d.x + Math.cos(k * 1.3) * d.r * 0.35, d.y + Math.sin(k * 1.3) * d.r * 0.35, d.r * 0.75);
   for (const t of trails) t.pts.forEach((p, i) => splat(p.x, p.y, t.w * (1 + 0.22 * Math.sin(i * 0.7 + p.x / 90))));
-  for (const d of discs) for (let k = 0; k < 7; k++) { const a = k * 0.9, o = k ? d.r * 0.22 : 0; splat(d.x + Math.cos(a) * o, d.y + Math.sin(a) * o, d.r * (k ? 0.86 : 1)); }
+  for (const d of [...discs.filter((q) => q.key !== 'camp'), ...glades]) for (let k = 0; k < 7; k++) { const a = k * 0.9, o = k ? d.r * 0.22 : 0; splat(d.x + Math.cos(a) * o, d.y + Math.sin(a) * o, d.r * (k ? 0.86 : 1)); }
   for (const s of Object.values(slots)) for (const f of s.fires || []) splat(f.x, f.y, 66);
 
   /* ---------- Végétation ---------- */
@@ -190,7 +192,7 @@ function make() {
     else if (roll < 0.24) kind = weighted(v.field, rng);
     if (!kind) continue;
     // Les lieux restent praticables : rien au milieu, mais une couronne de verdure qui les cache.
-    const spot = discs.find((d) => dist(d, { x, y }) < d.r + 20);
+    const spot = discs.find((d) => d.key !== 'camp' && dist(d, { x, y }) < d.r + 20) || (glades.some((d) => dist(d, { x, y }) < d.r + 20) ? { ...glades.find((d) => dist(d, { x, y }) < d.r + 20), key: 'camp' } : null);
     if (spot && (dist(spot, { x, y }) < spot.r * 0.86 || W.PROP_R[kind])) { if (spot.key !== 'camp' || W.PROP_R[kind] || rng() < 0.5) continue; }
     if (W.PROP_R[kind] && o > -26) continue;
     if (bridges.some((b) => b.pts.some((q) => dist(q, { x, y }) < b.w + 24))) continue;

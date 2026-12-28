@@ -147,7 +147,7 @@ export const carried = () => hold?.item || null;
 
 /* ---------- Dessin ---------- */
 const slab = (g, x, y, w, h, top, side) => { g.fillStyle = side; g.beginPath(); g.roundRect(x - w / 2, y - h / 2 + 5, w, h, 7); g.fill(); g.fillStyle = top; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 7); g.fill(); };
-export function draw({ g, items, floors, overs, lights, inside, clock, calm, baked, mark, project }) {
+export function draw({ g, items, floors, overs, lights, inside, clock, calm, baked, mark, project, place = null }) {
   const wave = (k) => (calm ? 0 : Math.sin(clock * 2 + k));
   for (const q of E.glows()) if (inside(q.x, q.y) && E.glowFree(q)) {
     const x = q.x + wave(q.x) * 9, y = q.y - 26 + wave(q.y * 2) * 6;
@@ -163,6 +163,7 @@ export function draw({ g, items, floors, overs, lights, inside, clock, calm, bak
     if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine && wake > 0.6) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }, s.x]); }
     if (s.stones) s.stones.forEach((q, i) => {
       const on = mine && live.glow?.k === i;
+      if (place) { place(`note${i}${on || (wake > 0.6 && mine) ? 'On' : ''}`, q.x, q.y, 1, i); if (on) lights.push([q.x, q.y, 130, 1]); return; }
       floors.push([() => { g.fillStyle = '#2c3c3a'; g.beginPath(); g.arc(q.x, q.y + 6, 34, 0, 7); g.fill(); g.fillStyle = '#4d5f5a'; g.beginPath(); g.arc(q.x, q.y, 33, 0, 7); g.fill(); g.fillStyle = '#54804f'; g.beginPath(); g.arc(q.x - 19, q.y + 14, 12, 0, 7); g.arc(q.x + 22, q.y - 12, 9, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.06 + wake * (mine ? 0.5 : 0.24); g.fillStyle = NOTES[i]; g.beginPath(); g.arc(q.x, q.y - 1, 23, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]);
       if (on) lights.push([q.x, q.y, 130, 1]);
     });
@@ -170,6 +171,7 @@ export function draw({ g, items, floors, overs, lights, inside, clock, calm, bak
     if (s.kind === 'dalles') {
       const st = board(s), jolt = st.shake && !calm ? Math.sin(clock * 60) * 3 : 0;
       for (const c of st.tiles) { const q = E.cellPos(s, st.w, st.h, c % st.w, Math.floor(c / st.w)), on = st.done.includes(c), last = st.done.at(-1) === c, first = !st.done.length && c === st.start;
+        if (place) { place(st.shake ? 'dalleKo' : on ? 'dalleOn' : first && wake > 0 ? 'dalleBut' : 'dalle', q.x + jolt, q.y, 1.04, 0); continue; }
         floors.push([() => { const t = c * 7 % 5 - 2; slab(g, q.x + jolt + t, q.y - t, 53 - (c * 3 % 4), 51 - (c * 5 % 5), st.shake ? '#8a5252' : on ? '#cfe6f5' : ['#4c5c58', '#53635d', '#475751'][c % 3], on ? '#7fa3ba' : '#2c3a38'); if (!on) { g.fillStyle = '#54804f'; g.beginPath(); g.arc(q.x + (c * 13 % 40) - 20, q.y + (c * 29 % 38) - 19, 8 + c % 4, 0, 7); g.fill(); } if (first && wake > 0) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }, q.x, q.y]);
         if (on || (first && wake)) lights.push([q.x, q.y, 62, 0.9 * (on ? 1 : wake)]); }
     }
@@ -188,8 +190,8 @@ export function draw({ g, items, floors, overs, lights, inside, clock, calm, bak
     if (s.kind === 'statues') {
       const st = board(s), n = E.STATUE_GRID;
       // Une dalle par case : chacune suit exactement la perspective.
-      for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) { const q = boxAt(s, { x: cx, y: cy }); floors.push([() => { const k = cx * 7 + cy * 11; g.fillStyle = ['#44554f', '#4a5b54', '#3f504b', '#48584f'][k % 4]; g.beginPath(); g.roundRect(q.x - X.CELL / 2 + 2, q.y - X.CELL / 2 + 2, X.CELL - 4 - k % 3, X.CELL - 4 - k % 4, 9); g.fill(); g.fillStyle = '#54804f'; g.globalAlpha = 0.8; g.beginPath(); g.arc(q.x + k % 40 - 20, q.y + k * 3 % 40 - 20, 5 + k % 8, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]); }
-      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); floors.push([() => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.16 + wake * (0.42 + wave(k.x) * 0.15); g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); }, q.x, q.y]); if (wake) lights.push([q.x, q.y, 75, 0.9 * wake]); }
+      for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) { const q = boxAt(s, { x: cx, y: cy }); if (place) { const go = st.goals.find((k) => k.x === cx && k.y === cy); place(go ? (st.boxes.some((b) => b.x === cx && b.y === cy) ? 'dalleOk' : 'dalleBut') : 'dalle', q.x, q.y, X.CELL / 50 * 0.98); continue; } floors.push([() => { const k = cx * 7 + cy * 11; g.fillStyle = ['#44554f', '#4a5b54', '#3f504b', '#48584f'][k % 4]; g.beginPath(); g.roundRect(q.x - X.CELL / 2 + 2, q.y - X.CELL / 2 + 2, X.CELL - 4 - k % 3, X.CELL - 4 - k % 4, 9); g.fill(); g.fillStyle = '#54804f'; g.globalAlpha = 0.8; g.beginPath(); g.arc(q.x + k % 40 - 20, q.y + k * 3 % 40 - 20, 5 + k % 8, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]); }
+      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); if (place) continue; floors.push([() => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.16 + wake * (0.42 + wave(k.x) * 0.15); g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); }, q.x, q.y]); if (wake) lights.push([q.x, q.y, 75, 0.9 * wake]); }
       for (const k of st.rocks) { const q = boxAt(s, k); items.push([q.y, () => baked(Art.prop('rocher', 1), q.x, q.y + 14, 0.72), q.x]); }
       st.boxes.forEach((b, i) => { let q = boxAt(s, b); if (st.slide?.i === i) { const o = boxAt(s, st.slide), k = st.slide.t; q = { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k }; } items.push([q.y + 6, () => baked(Art.siteArt('dormeur'), q.x, q.y + 20), q.x]); });
     }

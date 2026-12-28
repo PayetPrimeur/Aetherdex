@@ -2,7 +2,7 @@
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { sfx } from '../core/audio.js';
-import { firstClass } from '../systems/progression.js';
+import { firstClass, obtain } from '../systems/progression.js';
 import { CLASSES } from '../data/classes.js';
 import { HEROES, START_CLASS, PROLOGUE, NAME_MAX, bonusText, cleanName } from '../data/hero-config.js';
 import { haptic } from '../platform/platform.js';
@@ -13,6 +13,8 @@ import { sceneOf } from './sprites.js';
 let step = 0, name = '', edit = false, done = null;
 /** Image et cadrage de chaque moment du récit. */
 const PICS = [[4, ''], [5, 'haut'], [5, 'lueur'], [1, 'titan'], [5, 'lanterne'], [5, '']];
+/** Bêta : Liorelle est offerte au départ, pour juger son modèle 3D et son illustration. */
+const TEST_GIFT = 553;
 const NAME = PROLOGUE.length, GIFT = NAME + 1;
 
 /** first : récit complet. Sinon, on change seulement le nom. */
@@ -68,6 +70,7 @@ action('introName', submitName);
 action('introCancel', () => $('#intro').close());
 action('introEnd', () => {
   firstClass(name);
+  if (!S.mons[TEST_GIFT]) obtain(TEST_GIFT);
   emit('key');
   sfx.reveal(3); haptic('heavy');
   $('#intro').close();

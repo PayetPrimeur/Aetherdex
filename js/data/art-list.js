@@ -11,6 +11,8 @@ export const ART = {
  "intro/scene-3": "art/intro/scene-3.webp",
  "intro/scene-4": "art/intro/scene-4.webp",
  "intro/scene-5": "art/intro/scene-5.webp",
+ "lieux/chargement": "art/lieux/chargement.webp",
+ "lieux/sanctuaire": "art/lieux/sanctuaire.webp",
  "personnages/eolan-buste": "art/personnages/eolan-buste.webp",
  "personnages/eolan": "art/personnages/eolan.webp",
  "personnages/liorelle-buste": "art/personnages/liorelle-buste.webp",

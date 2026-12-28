@@ -18,6 +18,7 @@ import * as C from './camera.js';
 import * as Land from './horizon.js';
 import * as Duel from './duel.js';
 import * as Alive from './alive.js';
+import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
 import { $, action, icon, resName, openDialog, closeDialog, esc } from './dom.js';
 import { prepare } from './battle-view.js';
@@ -261,27 +262,38 @@ function air() {
 /* ---------- Rendu 3D : le décor et les gens. L'interface reste dessinée ici, par-dessus ---------- */
 let three = null, was = null;
 /** Se charge pendant l'écran titre. En cas d'échec, l'ancien rendu 2D continue. */
-async function wake3d() { try { const m = await import('../ui3d/world3d.js'); m.start($('#world3d')); m.size(VW, VH); three = m; } catch (e) { console.warn('3D indisponible', e); $('#world3d').remove(); } }
+const waking = Promise.withResolvers ? Promise.withResolvers() : (() => { let r; const promise = new Promise((k) => { r = k; }); return { promise, resolve: r }; })();
+export const ready = () => waking.promise;
+export const health = () => three?.health();
+/** Prévient une fois si le navigateur dessine sans la carte graphique : c'est la cause des jeux saccadés sur un bon ordinateur. */
+export function checkGpu() { const h = three?.health(); if (!h?.software || document.querySelector('dialog[open]')) { if (h?.software) setTimeout(checkGpu, 8000); return; } openDialog(() => `<h1>Carte graphique éteinte</h1><p>Ton navigateur calcule l'image sans elle : le jeu sera lent et flou.</p><p><b>Chrome et Edge.</b> Réglages, Système, active « Accélération graphique », puis relance le navigateur.</p><p><b>Firefox.</b> Paramètres, Général, Performances, active l'accélération matérielle.</p><button class="btn main full" data-act="close">Compris</button>`); }
+async function wake3d() { try { const m = await import('../ui3d/world3d.js'); m.start($('#world3d')); m.size(VW, VH); three = m; waking.resolve(true); } catch (e) { waking.resolve(false); console.warn('3D indisponible', e); $('#world3d').remove(); } }
 const STILL = new Set(['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore', 'voute']);
+/** Chaque lieu se tourne un peu vers le centre du camp. */
+const FACE = { cercle: 0.5, tente: -0.45, forge: 0.35, arche: 0.55, tableau: -0.4 };
 function draw3d(dt) {
+  /** Même appel que le dessin 2D, mais l'objet est posé dans le décor 3D (visible à l'image suivante). */
+  const solid = (art, x, y, k = 1) => { if (!three.place(art.key, x, y, k)) baked(art, x, y, k); };
   const p = S.world, items = [], floors = [], overs = [], lights = [], tags = [], folk = [];
   const inside = (x, y, m = 130) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -40 && q.y < VH + 260 * q.s; };
   // Le héros : son regard suit ses pas
   const mx = was ? p.x - was.x : 0, my = was ? p.y - was.y : 0, go = Math.hypot(mx, my), jump = Alive.air(); if (go > 0.4) me.face = Math.atan2(mx, my); was = { x: p.x, y: p.y };
   const sp = speech(); if (sp && sp.who) me.face = Math.atan2(sp.x - p.x, sp.y - p.y);
   folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
-  World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.board(`deco${q.x},${q.y}`, Art.prop(q.kind, q.v), q.x, q.y, q.s); });
-  for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.board('n' + n.id, Art.nodeArt(n.kind), n.x, n.y, 1.1, Math.abs(Math.sin(clock * 2 + n.x)) * 3);
-  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.board('m' + l.id, Art.markArt(l.id), l.x, l.y, 1.05);
-  Alive.scene(g, items, floors); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
+  World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.place('p' + q.kind, q.x, q.y, q.s, (q.x % 7) * 0.12 - 0.4); });
+  for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
+  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.place('m' + l.id, l.x, l.y, 1.05);
+  Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, mark, project: C.project });
+  for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
+  for (const v of Villagers.tick(dt, p, three.health().level > 2 ? 4 : 8)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0) tags.push(t);
     const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
-    if (t.view) { three.board('lieu' + t.id, Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.x, t.y, t.id === 'lanterne' ? 210 : 96); }
-    else if (t.gate) { three.board(t.id, Art.placeArt('arche'), t.x, t.y, 0.72); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
-    else if (t.lamp) { three.board(t.id, Art.placeArt('lanterne'), t.x, t.y, 0.6); if (t.ready) pin(t.x, t.y, 168); }
+    if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.x, t.y, t.id === 'lanterne' ? 210 : 96); }
+    else if (t.gate) { three.place('barche', t.x, t.y, 0.8); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
+    else if (t.lamp) { three.place('blanterne', t.x, t.y, 0.7); if (t.ready) pin(t.x, t.y, 168); }
     else if (t.npc) { folk.push({ id: t.id, key: t.id, look: FOLK[t.npc], idle: 'Idle_Talking_Loop', x: t.x, y: t.y, face: near }); if (t.sign && !sp) pin(t.x, t.y, 118, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }
     else if (t.spot) { floors.push([() => { g.globalAlpha = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(t.x, t.y, 25, 0, 7); g.stroke(); g.globalAlpha = 1; }, t.x, t.y]); pin(t.x, t.y, 30, '#ffe7ac'); }
     else if (t.foe) { const us = t.foe.units, lead = us.find((u) => u.boss) || us[0]; [lead, ...us.filter((u) => u !== lead).slice(0, 2)].forEach((u, i) => { const look = foeLook(u.sp, !!u.boss); folk.push({ id: t.id + i, key: `${u.sp.id}${!!u.boss}`, look, x: t.x + [0, -66, 66][i], y: t.y - (i ? 26 : 0), face: near, tall: u.boss ? 1.55 : 1 }); }); if (far < 420) pin(t.x, t.y, lead.boss ? 190 : 124, '#ff9a85'); }
@@ -296,7 +308,7 @@ function draw3d(dt) {
   row.sort((a, b) => b.q.v - a.q.v);
   for (const o of row) { if (o.puff) { g.setTransform(dpr, 0, 0, dpr, 0, 0); Land.puff(o.q, o.i, clock, Math.min(0.96, o.puff)); } else { C.stand(g, dpr, o.x, o.y, o.q); o.fn(); } }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); for (const fn of overs) fn(); Alive.over(g);
-  if (Explore.carried()) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 104); g.setTransform(dpr, 0, 0, dpr, 0, 0); } }
+  if (Explore.carried()) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); three.place('xi_' + Explore.carried(), p.x, p.y, 0.8, 0, 108); } }
   hud(p, tags);
 }
 

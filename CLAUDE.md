@@ -43,6 +43,12 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, matières de `css/atelier.css`, ressources en icônes (`resIco`).
 - Images : une autre IA les fournit, dossier `art/`, règles dans `docs/ART.md`. `node tools/build.mjs` met la liste à jour.
 
+- **Hameau** (décision de Romain) : lieu de vie naturel, pas un rond de bâtiments. Place sous l'arbre-lanterne, clairières au bout de sentiers (`GLADES`, `HAMLET` dans `world-config.js`), habitants qui se promènent (`js/ui/villagers.js`), maisons décoratives bienvenues.
+- **Rien de plat dans le monde** : tout objet a son modèle dans `js/ui3d/decor.js` (une fabrique par clé). Matières peintes (`brush`, `bark`), jamais lisses.
+- **Invocation** : on entre dans un sanctuaire immense (`js/ui/hall.js`). Légendaires et mythiques entrent un par un, en grand.
+- **Finesse automatique** : cinq paliers dans `world3d.js` ; contrôle des écrans avec `hold(0)`.
+- **Remise à zéro générale** : seulement si Romain la demande, `SEASON` + 1 dans `state.js`.
+
 ## Architecture
 - Un système (`js/systems`) n'importe jamais `js/ui`. `battle.js` reste pur.
 - Les chiffres vivent dans `js/core/formulas.js` et `js/data/`.
