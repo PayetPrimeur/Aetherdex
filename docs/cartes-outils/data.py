@@ -21,7 +21,7 @@ D='''501|towering broad-shouldered woman in her fifties, strong build, long silv
 520|petite young messenger, brown twin tails, cream hooded cape far too long, huge letter satchel, wings embroidered on her boots, a small paper lantern on a stick; out of breath, smiling
 521|massive dwarf blacksmith, very dark skin, shaved head, soot-black beard with embers inside, dark goggles on the forehead; thick leather apron, a glowing furnace door used as a shield; arms crossed, stubborn
 522|severe elegant woman, brown skin, sharp black bob, porcelain mask covering the lower half of her face; ash-grey mourning kimono-like coat with burning hem, a ring of small funeral flames around her hands; silent
-523|dancer in full spin, warm brown skin, very long red ponytail, thin golden flame crown; layered crimson silk skirts turning into fire, two curved fans-blades, gold ankle bells; magnetic, smiling with closed eyes
+523|tall dancer, warm brown skin, very long red ponytail, thin golden flame crown; layered crimson silk skirts turning into fire, two curved fans-blades, gold ankle bells; magnetic, smiling with closed eyes
 524|imposing king-like warrior in his forties, pale, long dark-red hair and beard, two broken black horns; torn royal cloak with burning edges, dark steel and rose-gold armor missing its crest, a great sword of cooling lava; tragic, proud
 525|small explosive young woman, very pale with freckles, wild spiky red hair, cracked safety glasses; scorched lab coat, belt of powder flasks, a storm of sparks exploding between her palms; delighted, slightly mad
 526|clumsy thin young copyist, short ginger hair, crooked glasses, ink on the cheek; brown scholar robe with burnt holes, arms full of smoking books, one pen on fire behind the ear; panicked smile
@@ -51,7 +51,7 @@ D='''501|towering broad-shouldered woman in her fifties, strong build, long silv
 550|tall blind watchman, very dark skin, long grey hair and beard, white cloth over his eyes; worn monk coat, long staff with a lantern of violet flame that casts light only for others; head tilted, listening
 551|powerful golden-tan woman, thick blond braids, sunrise-shaped crown; white and warm-gold plate armor, a tall shield like a stained-glass sunrise; steady, radiant
 552|dignified old man, dark skin, bald, white beard, thin broken halo; cream and gold reliquary coat covered in tiny glass doors, a floating ring of ancient relics; benevolent
-553|luminous warrior woman, very pale, long straight blond hair, no crown; short ivory and pink battle dress, a colossal crescent blade made of dawn; fearless
+553|tall powerful warrior woman, strong arms and thighs, short scar on the chin, very pale, long straight blond hair, no crown; short ivory and pink battle dress, a colossal crescent blade made of dawn; fearless
 554|honest young knight, light skin, wavy brown hair; simple well-kept white armor with one blue ribbon, longsword held upright in front of his face, light on the blade; earnest
 555|small eccentric man, very dark skin, ginger curls, prism glasses; coat of many soft colors, hands splitting a ray of light into a rainbow, crystal pendants; child-like wonder
 556|refined scholar woman, dark skin, black high bun with golden pins, constellation halo; deep-blue and gold gown embroidered with star maps, writing on the air with light, floating open book; focused

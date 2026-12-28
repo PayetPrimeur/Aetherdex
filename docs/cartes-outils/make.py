@@ -2,6 +2,7 @@ import json,subprocess,html
 from data import *
 from pose import Q
 from tenue import W
+from geste import H
 C={c['id']:c for c in json.loads(subprocess.run(['node','-e',"import('/home/claude/aetherdex/js/data/characters.js').then(m=>console.log(JSON.stringify(m.CHARACTERS.map(c=>({id:c.id,name:c.name,title:c.title,el:c.types[0],cls:c.cls,rarity:c.rarity})))))"],capture_output=True,text=True).stdout)}
 L=[l.split('|',1) for l in D.strip().split('\n')]; assert len(L)==60 and all(int(i) in C for i,_ in L)
 STYLE="Original fantasy character illustration for a mobile game. Technique: hand-painted digital gouache, flat soft shapes, subtle painterly texture, very thin colored lines, muted palette, soft cool shadows, luminous clean face, expressive eyes, stylized adult anatomy, never chibi. No text, no logo, no signature, no frame."
@@ -11,7 +12,7 @@ P=[]
 def add(sec,t,sub,p,f): P.append(dict(s=sec,t=t,b=sub,p=p,f=f))
 MAG='bright magenta (#FF00FF)'; GRE='bright green (#00FF00)'
 KEY=lambda c: MAG if c['el'] in('terre','air','eau') or c['id']==559 else GRE
-RR.update(commun='Simple everyday clothes with one memorable object.',rare='Well-made practical outfit with one unusual accessory.',epique='Striking outfit with one spectacular magical element.',legendaire='Unforgettable outfit built around one single big idea, powerful presence.',mythique='The most impressive image of the collection: one single monumental idea, overwhelming presence, pushed to the extreme.')
+RR.update(commun='Simple everyday clothes with one memorable object.',rare='Well-made practical outfit with one unusual accessory.',epique='Striking outfit with one spectacular magical element.',legendaire='Unforgettable outfit built around one single big idea, powerful presence.',mythique='The most impressive image of the collection: one single monumental idea, overwhelming presence, solemn and majestic.')
 PEUPLE={}
 for ids,t in (("508 558 516","slender elf with long pointed ears"),("513 556","very tall dark-skinned elf with long pointed ears"),("543 549","shadow elf, ashen or black skin, long sharp ears"),
  ("521 536","dwarf man, 4 heads tall, extremely broad, huge beard"),("505 525","dwarf woman, 4 heads tall, sturdy and curvy, strong arms"),("531 512","dwarf, 4 heads tall, barrel body, thick neck"),
@@ -21,21 +22,21 @@ for ids,t in (("508 558 516","slender elf with long pointed ears"),("513 556","v
  ("545 546","horned night folk, curved horns, claws, humanoid"),("522 523","ember folk, humanoid, small horns, glowing cracks on the skin"),("532 538","sea folk, humanoid, gills, scales on the temples, fin-shaped ears"),
  ("506 560 550","very old thin human, wrinkled, bony, bent"),("509","root folk, humanoid, bark on the shoulders, small branches in the hair"),("553 552","dawn folk, humanoid, skin with luminous golden lines")):
     for q in ids.split(): PEUPLE[int(q)]=t
-def body(t): z=[x.strip() for x in t.split(';')]; return z[0].split(', layered')[0]+(', '+z[-1] if len(z)>2 else '')
+def body(t): return t.split(';')[0]
 def char(i):
     c=C[int(i)]; e=EL[c['el']]; p=Q[int(i)]
-    return f"""Create a completely NEW character. The attached image is only a reference for the painting technique: do not reuse any pose, face, costume or shape from it or from earlier images in this conversation.
+    return f"""Create a completely NEW character. The attached image is only a reference for the painting technique: do not reuse any face, body, costume or shape from it or from earlier images in this conversation.
 
 PEOPLE AND BODY (most important, exaggerate it): {PEUPLE.get(c['id'],"human, ordinary imperfect body, not a model")}.
-POSE AND CAMERA (most important): {p[0]}.
-SILHOUETTE: {p[1]}. It must be recognizable as a solid black shape.
+POSE: calm presentation pose, standing still with both feet on the ground, body in slight three-quarter view, camera at waist height, looking toward the viewer; {H.get(c['id'],'')}. No running, no jumping, no falling, no action, clothes and hair at rest. Every character of the collection shares this same calm framing.
+SILHOUETTE: comes only from the body type, the outfit and the object; recognizable as a solid black shape.
 FACE: {p[2]}.
 OUTFIT AND OBJECT (exactly this, nothing added): {W.get(c['id'],'')}.
 CHARACTER: {c['name']}, {'an' if CL[c['cls']][0] in 'aeiou' else 'a'} {CL[c['cls']]} of {e[0]}. {body(dict(L)[i])}.
 OWN COLORS: {p[3]}. {RR[c['rarity']]}
 
 If two details contradict each other, follow PEOPLE, POSE, SILHOUETTE, FACE, OUTFIT and OWN COLORS.
-Forbidden: robe, gown, long coat reaching the ground, layered skirts, hanging fabric panels, cape (unless OUTFIT names one). Avoid, unless written above: calm standing three-quarter pose, one arm hanging down, gold trim everywhere, crown, floating ribbons, jewel on the chest, wide sleeves, long flowing hair, horns, model-like face.
+Forbidden: robe, gown, long coat reaching the ground, layered skirts, hanging fabric panels, cape (unless OUTFIT names one). Avoid, unless written above: gold trim everywhere, crown, floating ribbons, jewel on the chest, wide sleeves, long flowing hair, horns, model-like face.
 
 {STYLE}
 
@@ -46,7 +47,7 @@ S=sorted(L,key=key); FR={'commun':'Commun','rare':'Rare','epique':'Épique','leg
 for k,e in EL.items(): add('5. Fonds (déjà faits)','Fond '+EF[k],'Sans personnage. Il servira à toutes les cartes de cet élément.',f"Same painting style as the reference image. Original fantasy background, hand-painted digital gouache, flat soft shapes, subtle painterly texture, no black outlines. No character, no creature, no text, no frame.\n\nPortrait format 2:3. The center stays calmer and lighter so a character can stand in front; the richest details are on the sides, the top and the bottom. Strong depth with clear foreground, middle ground and background.\n\nScene, theme of {e[0]}: {e[2]}.\nColors: {e[1]}. Grand, mysterious, immersive.",'fond-'+k)
 n=0
 FAIT={501,518,524,539,546}
-assert set(W)|FAIT==set(int(i) for i,_ in L) and not set(W)&FAIT
+assert set(W)==set(H) and set(W)|FAIT==set(int(i) for i,_ in L) and not set(W)&FAIT
 for i,_ in S:
     if int(i) in FAIT: continue
     c=C[int(i)]; add('1. Personnages '+FR[c['rarity']].lower()+'s',c['name'],f"{c['title']} · {EF[c['el']]}",char(i),'carte-'+i)
@@ -62,9 +63,9 @@ body=''.join(f"<section><h2>{html.escape(s)}</h2>"+''.join(f"<article data-f='{p
 open('AetherDex script des cartes.html','w').write("""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AetherDex, script des cartes</title><style>
 body{margin:0;background:#16292d;color:#f3ead6;font:16px/1.5 system-ui,sans-serif}main{max-width:640px;margin:auto;padding:24px 16px 80px}h1{font-size:26px;margin:0 0 8px}h2{font-size:19px;margin:32px 0 10px;color:#f0c880}p,li{color:#d3dccf}
 article{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff1f}label{display:flex;gap:12px;align-items:center}input{width:22px;height:22px;accent-color:#f0c880;flex:none}b,small{display:block}small{color:#a9bdb4}button{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#f0c880;color:#2b1d10;font:600 15px system-ui}button.ok{background:#9ccf9a}details{grid-column:1/-1}summary{color:#a9bdb4;font-size:14px;padding:4px 0}pre{white-space:pre-wrap;font:14px/1.5 system-ui;background:#0e1d20;padding:12px;border-radius:8px;user-select:all;-webkit-user-select:all}article:has(input:checked) b{opacity:.5;text-decoration:line-through}
-</style></head><body><main><h1>AetherDex, script des cartes</h1><ol><li>Ouvre une <b style='display:inline'>nouvelle conversation</b> dans ChatGPT, et recommence une conversation neuve tous les 3 ou 4 personnages.</li><li>Joins seulement le <b style='display:inline'>fond de l’élément</b> du personnage (Terre, Air, Feu…). Ne joins plus Orsalde ni aucun autre personnage.</li><li>Touche « Copier », colle, enregistre l’image.</li><li>Le fond vert vif est voulu : il sert à découper.</li><li>Si la pose est encore sage, réponds : « Same character, but follow the POSE exactly, much more extreme ».</li></ol>"""+body+"""</main><script>
-const K='aetherdex-cartes-2';let done=[];try{done=JSON.parse(localStorage.getItem(K)||'[]')}catch{}
+</style></head><body><main><h1>AetherDex, script des cartes</h1><ol><li>Ouvre une <b style='display:inline'>nouvelle conversation</b> dans ChatGPT, et recommence une conversation neuve tous les 3 ou 4 personnages.</li><li>Joins seulement le <b style='display:inline'>fond de l’élément</b> du personnage (Terre, Air, Feu…). Ne joins plus Orsalde ni aucun autre personnage.</li><li>Touche « Copier », colle, enregistre l’image.</li><li>Le fond vert vif est voulu : il sert à découper.</li><li>Si le personnage bouge, réponds : « Same character, standing still in a calm pose, both feet on the ground ».</li></ol>"""+body+"""</main><script>
+const K='aetherdex-cartes-3';let done=[];try{done=JSON.parse(localStorage.getItem(K)||'[]')}catch{}
 document.querySelectorAll('article').forEach(a=>{const c=a.querySelector('input'),b=a.querySelector('button'),t=a.querySelector('pre');c.checked=done.includes(a.dataset.f);c.onchange=()=>{done=done.filter(x=>x!==a.dataset.f);if(c.checked)done.push(a.dataset.f);try{localStorage.setItem(K,JSON.stringify(done))}catch{}};
 b.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(t.textContent);ok=true}catch{const x=document.createElement('textarea');x.value=t.textContent;document.body.append(x);x.select();try{ok=document.execCommand('copy')}catch{}x.remove()}if(!ok)a.querySelector('details').open=true;b.textContent=ok?'Copié':'Copie-le';b.className=ok?'ok':'';setTimeout(()=>{b.textContent='Copier';b.className=''},1600)}})
 </script></body></html>""")
-print(len(P),{s:len(l) for s,l in sec.items()}); print([p['p'] for p in P if p['t']=='Ambrun'][0])
+print(len(P),{s:len(l) for s,l in sec.items()}); print([p['p'] for p in P if p['t']=='Liorelle'][0])

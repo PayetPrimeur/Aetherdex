@@ -2,7 +2,7 @@
 P2='''501|seen from the front, sitting heavily on a boulder like a throne, both forearms resting on top of her planted shield|massive square block, wider than tall|square jaw, deep wrinkles, broken nose, heavy eyelids|slate grey, moss green, a touch of amber
 502|seen from the side, walking slowly bent forward, spade on the shoulder, looking at the ground|short hunched comma shape, very small|round weathered face, big nose, bags under the eyes|earth brown, off-white, rust
 503|jumping over a wheat sheaf, scythe swinging behind, one hand holding the hat|light diagonal, very thin limbs, giant hat|long freckled face, gap-toothed grin|straw yellow, faded blue linen, terracotta
-504|roaring, crouched low, both hands ripping the sword out of the cracked ground|wide triangle, enormous shoulders and arms|broad face, flat nose, teeth clenched|burnt orange, black skin-tight leather, bone white
+504|roaring, crouched low, both hands ripping the sword out of the cracked ground|wide triangle, enormous shoulders and arms|broad face, flat nose, big jaw|burnt orange, black skin-tight leather, bone white
 505|kneeling at an invisible potter's wheel, sleeves rolled up, looking up with one raised eyebrow|round and compact, circle shape|full cheeks, double chin, dimples|ochre, cobalt blue, cream
 506|seen from the back in three-quarter, turning his head, reaching up to a floating stone page|very tall thin vertical line, extremely tall, stooped neck|extremely long face, hollow cheeks, bushy eyebrows|striped sand, brick, charcoal like rock layers
 507|hanging upside down by the knees from a branch, dropping an apple|tiny compact ball with legs up, very small|round face, huge laughing eyes, missing tooth|leaf green, cherry red, patched denim blue
@@ -18,13 +18,13 @@ P2='''501|seen from the front, sitting heavily on a boulder like a throne, both 
 517|sprinting straight at the viewer, one fist very close to the camera, strong foreshortening|sharp lightning zigzag, compact|half mask, one wild visible eye|black, neon turquoise, no fabric floating
 518|seen strictly in profile, kneeling on one knee, drawing an arrow of light straight up to the sky|vertical line of light with a quiet kneeling body|ageless, blindfolded by his own hair, tiny smile|almost entirely white with one jade line, no gold, short tunic and bare legs, no long robe
 519|dancing on tiptoe, arms wide open, pan-flute flying on its cord, skirt in a full circle|big spinning flower|curly hair hiding one eye, wide mouth laughing|rainbow wool stripes, terracotta, sky blue
-520|stumbling forward at the end of a run, letters escaping from the satchel, one boot half off|small cone, cape much too big, very small|blushing round face, tongue out from effort|cream, letterbox red, navy
+520|stumbling forward at the end of a run, letters escaping from the satchel, one boot half off|small cone, cape much too big, very small|blushing round face, rosy nose|cream, letterbox red, navy
 521|arms crossed, legs wide, seen from slightly below, furnace door on his back like a turtle shell|perfect cube, very short, no neck|enormous beard, scowling brow, burnt eyebrow|soot black, iron grey, glowing orange
 522|standing very straight and strictly frontal, symmetrical, both palms open at the waist holding small flames|narrow symmetrical column|porcelain half mask, thin eyebrows, unreadable eyes|ash white, black, a single coral line
 523|deep backbend while dancing on one leg, arms and fans forming a ring of fire|open circle, spiral|closed eyes, beauty mark, radiant smile|crimson, saffron, bare brown skin
 524|sitting slumped on a broken throne, one leg stretched, chin on his fist, sword planted beside him|heavy asymmetrical throne shape|scarred tired king, white streak in the beard|dark steel, dried-blood red, rose gold
 525|thrown backward by her own explosion, sitting in the air, laughing, palms open|exploding star, coat in rags|round freckled face, soot around the eyes|lab-coat white, chartreuse, hot red
-526|on all fours trying to blow out a burning pile of books, bottom up, glasses sliding|awkward low arch|long nose, sweating, horrified eyes|brown tweed, ink blue, small orange flames
+526|on all fours trying to blow out a burning pile of books, bottom up, glasses sliding|awkward low arch|long nose, worried eyes|brown tweed, ink blue, small orange flames
 527|crouched on a beam like a cat, one hand on the ground, dagger held backwards, seen from above|compact black triangle, smoke tail|only two pale eyes visible|matt black, ember red only on the blades
 528|leaning far back to aim very high, one foot on a mooring post|elegant bow-shaped curve|square face, sunburnt nose, focused|navy jacket, brass, tomato red
 529|kneeling, cupping a tiny flower with both huge hands, looking only at it|large rounded dome|soft wide face, half covered by a burn scar|coral, warm grey, off-white, very simple cloth
@@ -51,7 +51,7 @@ P2='''501|seen from the front, sitting heavily on a boulder like a throne, both 
 550|sitting on a milestone, chin on his staff, head tilted, listening to a moth on his finger|thin seated triangle|white cloth over the eyes, deeply lined smile|worn grey wool, faded indigo, one violet flame
 551|charging shoulder first behind her shield, seen from the front, only one eye above the shield|round sun disc with powerful legs|broad freckled face, war paint, fierce|warm white, stained-glass orange and red
 552|strictly frontal, arms open, dozens of small glass doors of his coat opening with light|wide symmetrical cabinet shape|bald, long white beard, moist kind eyes|cream, old rose, dark walnut wood
-553|falling head first from the sky like a comet, blade above her, hair forming a long trail|vertical comet|fierce warrior face, short scar on the chin, eyes of pure light|dawn pink, ivory, short battle skirt and bare arms, no robe
+553|falling head first from the sky like a comet, blade above her, hair forming a long trail|vertical comet|fierce warrior face, short scar on the chin, golden eyes|dawn pink, ivory, steel white
 554|kneeling on one knee, forehead against his sword, eyes closed|quiet compact triangle|ordinary young face, stubble, sincere|plain white steel, single sky-blue ribbon, brown leather, no ornament
 555|standing on one leg, stretched to catch a rainbow between two fingers|tiny crooked flamingo shape, 4.very small|big nose, huge prism glasses, open mouth in wonder|patchwork of soft pastel squares
 556|sitting on a floating ring reading, back very straight, drawing a constellation with one finger|clean circle with a seated figure|high bun, small precise mouth, monocle|ink blue, constellations in white, copper
