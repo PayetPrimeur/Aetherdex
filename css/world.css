@@ -79,3 +79,28 @@ body { position: fixed; inset: 0; }
 .pieces { display: grid; gap: 8px; }
 .pieces li { padding: 10px 14px; border-radius: var(--r-m); background: var(--surface); }
 .pieces small { display: block; } .pieces .got { box-shadow: inset 4px 0 var(--gilt); }
+
+/* ---------- Exploration ---------- */
+#hunt { position: fixed; z-index: 20; top: calc(env(safe-area-inset-top, 0px) + 100px); left: 8px; height: 36px; display: flex; align-items: center; padding: 0 14px; border-radius: 18px; background: #16353dea; box-shadow: inset 0 0 0 1.5px #9fe3e680; font: 600 15px/1 var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+#hunt[hidden], .panel #hunt { display: none; }
+#map-btn { position: relative; }
+#map-btn.ready::after { content: ''; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--gilt); box-shadow: 0 0 0 2px #0c1820; }
+button.mz { border: 0; width: 100%; text-align: left; color: inherit; align-items: flex-start; }
+.x { background: #9fe3e6; } .x.c { background: #ffd257; }
+.wmap i { pointer-events: none; } .wmap i.x { width: 10px; height: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 7px; width: min(100%, 340px); margin: 4px auto; }
+.tiles button { aspect-ratio: 1; border: 0; border-radius: 10px; background: #0f2027; box-shadow: inset 0 0 0 2px var(--line); min-width: 0; padding: 0; transition: background .15s; touch-action: manipulation; }
+.tiles button.on { background: #cfe6f5; box-shadow: 0 0 14px #cfe6f588; }
+.roots { gap: 2px; }
+.roots button, .roots button.on { background: #12262d; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+.roots svg { width: 100%; height: 100%; display: block; fill: none; stroke: #6a5648; stroke-width: 8; stroke-linecap: round; }
+.roots circle { fill: #6a5648; stroke: none; }
+.roots .on svg { stroke: #a6e8a0; } .roots .on circle { fill: #a6e8a0; }
+.roots .from circle { fill: #f7ffe2; } .roots .goal circle { fill: var(--gilt); }
+.paper { background: var(--paper); color: var(--paper-ink); border-radius: 6px; padding: 14px 16px; }
+.prize-bar { position: relative; padding: 5px 0; }
+.prize-bar > i { position: absolute; top: 50%; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2.5px var(--bg-2); }
+.prize-bar > i:last-child { translate: -100% -50%; }
+.prize-bar > i.ready { background: var(--gilt); } .prize-bar > i.got { background: var(--good); }
+.subs li.full b { color: var(--good); }
+@media (max-height: 460px) { #hunt { top: calc(env(safe-area-inset-top, 0px) + 58px); left: 230px; } }

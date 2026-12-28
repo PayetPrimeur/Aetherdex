@@ -27,6 +27,8 @@ import * as H from '../js/data/hero-config.js';
 import * as St from '../js/systems/story.js';
 import * as Exp from '../js/systems/expedition.js';
 import * as Zn from '../js/systems/zones.js';
+import * as Ex from '../js/systems/explore.js';
+import * as Xc from '../js/data/explore-config.js';
 import { BLESSINGS, DETOURS, EXPED, EXTRAS, MINIBOSS, SHELL, traitText } from '../js/data/zones-config.js';
 import { expedition, explore } from './auto.mjs';
 import { CHAPTERS, GUARDIANS_TOTAL, NPCS, QUESTS } from '../js/data/story-config.js';
@@ -428,6 +430,36 @@ await test('anciennes étoiles : converties en rang, niveau conservé, échos re
   const h = hydrate(old); assert.equal(h.mons[c].rank, 5); assert.equal(h.mons[c].lvl, 60); assert.equal(h.mons[l].rank, 3); assert.equal(h.mons[l].lvl, 38); assert.equal(h.mons[l].copies, 3);
   assert.equal(h.pity.perso, 59); assert.equal(h.res.crystals, 450); assert.equal(h.res.cles, 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
   const bad = JSON.parse(JSON.stringify(h)); bad.pity = { perso: 9999, aube: 'x' }; bad.res.aube = 'x'; bad.mons[l].rank = 99; const b = hydrate(bad); assert.equal(b.pity.perso, 79); assert.equal(b.pity.aube, 0); assert.equal(b.res.aube, 0); assert.equal(b.mons[l].rank, 5);
+});
+const allOpen = () => { S.campaign.best = 75; S.zones.lit = ['lisiere']; };
+await test('exploration : 36 lieux et 48 lucioles, à l\'écart les uns des autres, tous accessibles à pied', () => {
+  newGame(); allOpen(); const s = Ex.sites(), g = Ex.glows(); assert.equal(s.length, 36); assert.equal(g.length, 48); assert.equal(new Set(s.map((x) => x.name)).size, 36);
+  const others = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map((k) => ({ k, ...St.npcPos(k) })), ...DETOURS.map((d) => ({ k: d.id, ...Zn.detourPos(d) })), ...Object.keys(EXTRAS).flatMap((z) => [{ k: 'expédition', ...Zn.expedPos(z) }, { k: 'lanterne', ...Zn.lampPos(z) }])];
+  s.forEach((a, i) => { assert.equal(Wd.zoneAt(a.y), a.zone); for (const b of [...s.slice(i + 1), ...others]) assert(Math.hypot(a.x - b.x, a.y - b.y) > 110, `${a.id} trop près de ${b.id || b.k}`); });
+  const reach = (t, r) => { for (const from of [{ x: Wd.pathX(t.y), y: t.y }, { x: Wd.pathX(t.y + 160), y: t.y + 160 }, { x: Wd.pathX(t.y - 160), y: Math.max(Wd.fogY() + 60, t.y - 160) }]) { const a = { ...from }; for (let i = 0; i < 900; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; if (d < r) return true; Wd.move(a, dx / d * 3, dy / d * 3); } } return false; };
+  for (const a of s) { assert(reach(a, 60), a.id); for (const q of a.stones || []) assert(reach(q, 28), a.id + ' pierre'); for (const q of a.fires || []) assert(reach(q, 40), a.id + ' feu'); if (a.dig) { assert(reach(a.dig, 50), a.id + ' trésor'); assert.equal(Wd.zoneAt(a.dig.y), a.zone); } }
+  for (const x of g) assert(reach(x, 36), x.id);
+});
+await test('exploration : tous les puzzles ont une solution, la course se gagne en marchant, le billet dit vrai', () => {
+  for (const s of Ex.sites()) {
+    if (s.kind === 'echo') { const e = Ex.echoOf(s); assert(e.length >= 3 && e.length <= 6 && e.every((k, i) => k >= 0 && k < 4 && k !== e[i - 1])); assert.deepEqual(e, Ex.echoOf(s)); }
+    if (s.kind === 'dalles') { const { size, board } = Ex.dallesOf(s); assert(!board.every(Boolean)); let best = null; for (let m = 0; m < 2 ** (size * size) && !best; m++) { let b = 0; for (let i = 0; i < size * size; i++) if (m >> i & 1) { let k = 0; Ex.press(Array(size * size).fill(false), size, i).forEach((v, j) => { if (v) k |= 1 << j; }); b ^= k; } if (board.every((v, j) => v !== !!(b >> j & 1))) best = m || 1; } assert(best, s.id); }
+    if (s.kind === 'canal') { const { n, cells, answer } = Ex.canalOf(s); assert(!Ex.lit(cells, n).has(n * n - 1)); assert(Ex.lit(answer, n).has(n * n - 1)); cells.forEach((m, i) => assert([0, 1, 2, 3].some((k) => { let x = m; for (let j = 0; j < k; j++) x = Ex.turn(x); return x === answer[i]; }))); }
+    if (s.kind === 'enigme') { const r = Xc.riddleOf(s); for (const a of r.answers) for (const f of [a, a.toUpperCase(), `L'${a}`, ` une ${a} ! `, `C'est le ${a}`]) assert(Ex.answer(s, f), `${s.id} ${f}`); for (const f of ['', 'lanterne', '<b>']) assert(!Ex.answer(s, f)); assert(!r.answers.some((a) => r.riddle.toLowerCase().includes(a))); }
+    if (s.kind === 'tresor') { const [, a, ns, b, eo] = Ex.note(s).match(/(\d+) pas vers le (nord|sud), puis (\d+) pas vers l'(ouest|est)/); assert.equal(s.y + a * (ns === 'nord' ? -10 : 10), s.dig.y); assert.equal(s.x + b * (eo === 'ouest' ? -10 : 10), s.dig.x); }
+    if (s.kind === 'course') { assert(s.fires.length >= 5, s.id); const p = { x: s.x, y: s.y + 40 }; let t = 0; for (const f of s.fires) for (let i = 0; i < 900 && Math.hypot(f.x - p.x, f.y - p.y) > 44; i++) { const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy); Wd.move(p, dx / d * Wc.SPEED * 0.05, dy / d * Wc.SPEED * 0.05); t += 0.05; } assert(t < s.time * 0.75, `${s.id} : ${t.toFixed(1)} s sur ${s.time}`); }
+  }
+});
+await test('exploration : coffres et lucioles une seule fois, zones fermées refusées, paliers réclamés dans l\'ordre, sauvegarde fidèle', () => {
+  newGame(); S.res.cles = 10; G.pull('perso', 10); const s = Ex.site('lisiere-dalles'), t = Ex.site('lisiere-tresor'), far = Ex.site('gue-echo');
+  assert(!Ex.solve(far.id)); assert(!Ex.solve('constructor')); assert.equal(Ex.openChest(s.id), null); const c = S.res.cles; assert(Ex.solve(s.id)); assert(!Ex.solve(s.id)); const l = Ex.openChest(s.id); assert(l.gear.length === 2 && S.res.cles === c + 1); assert.equal(Ex.openChest(s.id), null); assert(!Ex.solve(s.id));
+  assert(!Ex.solve(t.id), 'billet pas encore lu'); assert(Ex.readNote(t.id)); assert(!Ex.readNote(t.id)); assert(Ex.solve(t.id)); assert(Ex.openChest(t.id));
+  const g = Ex.glows()[0]; assert(Ex.takeGlow(g)); assert.equal(Ex.takeGlow(g), null); assert.equal(Ex.takeGlow(Ex.glows().at(-1)), null);
+  assert.equal(Ex.progress(0).n, 3); assert.equal(Ex.claimPrize(0), null);
+  strong(); S.campaign.best = 5; K.rollSeasons(); fight('campaign', 5); explore(fight); for (const x of Ex.sites().filter((k) => k.zone === 0)) { Ex.readNote(x.id); Ex.solve(x.id); Ex.openChest(x.id); } Ex.glows().filter((x) => x.zone === 0).forEach(Ex.takeGlow); Wd.map().nodes.filter((n) => n.zone === 0).forEach((n) => Wd.pickNode(n));
+  assert.equal(Ex.progress(0).ratio, 1, JSON.stringify(Ex.progress(0).rows)); for (const p of Xc.PRIZES) assert.deepEqual(Ex.claimPrize(0), p.reward); assert.equal(Ex.claimPrize(0), null); assert(Ex.total() < 1 && !Ex.claimWorld());
+  assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).world, S.world); const bad = JSON.parse(JSON.stringify(S)); bad.world.sites = { 'lisiere-echo': 99, '<b>': 1 }; bad.world.glows = ['<b>', 'lisiere-l3', 'lisiere-l3', 'lisiere-l9', 5]; bad.world.prizes = { lisiere: 50, x: 1 }; const h = hydrate(bad).world; assert.deepEqual(h.sites, { 'lisiere-echo': 3 }); assert.deepEqual(h.glows, ['lisiere-l3']); assert.deepEqual(h.prizes, { lisiere: 3 });
+  S.upgrades.train = S.upgrades.guard = 0; newGame();
 });
 assert(State.SAVE_VERSION === 5);
 console.log(`${n} tests réussis`);

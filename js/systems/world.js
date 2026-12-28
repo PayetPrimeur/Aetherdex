@@ -73,6 +73,13 @@ function build() {
 let made = null;
 export const map = () => (made ||= build());
 
+/** Retire les décors posés sur des lieux d'exploration. Appelé une seule fois, par explore.js. */
+export function carve(points) {
+  const m = map();
+  m.props = m.props.filter((p) => !points.some((q) => Math.abs(q.x - p.x) < q.r + W.PROP_R[p.kind] && Math.abs(q.y - p.y) < q.r + W.PROP_R[p.kind]));
+  m.solids = null;
+}
+
 /* ---------- Déplacement ---------- */
 const solids = () => (map().solids ||= [...map().props.filter((p) => W.PROP_R[p.kind]).map((p) => ({ x: p.x, y: p.y, r: W.PROP_R[p.kind] * p.s })), ...W.PLACES.filter((p) => p.r)]);
 /** Déplace un point en glissant contre les obstacles. Renvoie la distance réellement parcourue. */

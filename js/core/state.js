@@ -4,6 +4,7 @@ import { emit } from './events.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
 import { ZONES } from '../data/world-config.js';
+import { GLOWS, PRIZES, SITES } from '../data/explore-config.js';
 import { byId } from '../data/catalog-provider.js';
 import { mirror } from '../platform/platform.js';
 import { BANNERS } from '../data/banners.js';
@@ -40,7 +41,7 @@ function fresh() {
     tries: { day: '', forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
     exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
-    world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
+    world: { x: 0, y: 0, nodes: {}, sites: {}, glows: [], prizes: {} },   // position, ressources prises {id: date}, lieux d'exploration {id: état}, lucioles, paliers de complétion réclamés
     story: { done: [], on: null, found: [], bosses: [] },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre)
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
@@ -160,7 +161,11 @@ export function hydrate(raw) {
   for (const k of Object.keys(EXTRAS)) { const n = int(obj(obj(r.exped).best)[k], 0, 0, 999); if (n) s.exped.best[k] = n; }
   s.exped.run = expedRun(obj(r.exped).run, s);
   const w = obj(r.world);
-  s.world = { x: num(w.x), y: num(w.y), nodes: {} };
+  s.world = { x: num(w.x), y: num(w.y), nodes: {}, sites: {}, glows: [], prizes: {} };
+  for (const k of SITES) if (Object.hasOwn(obj(w.sites), k.id)) s.world.sites[k.id] = int(w.sites[k.id], 0, 0, 3);
+  s.world.glows = [...new Set((Array.isArray(w.glows) ? w.glows : []).filter((k) => typeof k === 'string' && ZONES.some((z) => k.startsWith(z.id + '-l')) && /-l[0-9]$/.test(k) && Number(k.at(-1)) < GLOWS))];
+  for (const z of ZONES) { const n = int(obj(w.prizes)[z.id], 0, 0, PRIZES.length); if (n) s.world.prizes[z.id] = n; }
+  if (obj(w.prizes).monde) s.world.prizes.monde = 1;
   for (const [k, v] of Object.entries(obj(w.nodes)).slice(0, 400)) if (/^[a-z0-9-]{3,40}$/.test(k)) s.world.nodes[k] = Math.min(now, num(v));
   const q = obj(r.quests);
   const prog = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 40).map(([k, v]) => [k, { n: num(v?.n), done: !!v?.done }]));

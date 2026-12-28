@@ -29,10 +29,11 @@
 <canvas id="world" aria-label="Le monde : glisse le doigt ou utilise les flèches pour te déplacer"></canvas>
 <div class="hud">
   <div class="res" id="res" aria-label="Ressources"></div>
-  <button class="round" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
+  <button class="round" id="map-btn" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
   <button class="round" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
 </div>
 <div id="compass"><i></i><span></span></div>
+<div id="hunt" role="status" hidden></div>
 <nav id="quick-nav" aria-label="Accès rapide" hidden></nav>
 <div id="banner" aria-live="polite"></div>
 <div id="prompt" hidden></div>

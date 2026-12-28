@@ -21,6 +21,7 @@ import * as Exp from '../systems/expedition.js';
 import { EXTRAS, DETOURS } from '../data/zones-config.js';
 import { openExpedition } from './expedition-view.js';
 import { talk, look } from './talk-view.js';
+import * as Explore from './explore-view.js';
 import { toast } from './toasts.js';
 
 let cv, g, dark, dg, VW = 0, VH = 0, zoom = 1, dpr = 1;
@@ -57,6 +58,7 @@ function things() {
     list.push({ id: 'exp-' + z, gate: true, ...Zones.expedPos(z), reach: 115, name: c.name, sub: mine ? `Étape ${Exp.run().step + 1} en cours` : Exp.best(z) ? `Profondeur ${Exp.best(z)} atteinte` : 'Expédition', verb: mine ? 'Reprendre' : 'Entrer', run: () => openExpedition(z) });
     list.push({ id: 'lamp-' + z, lamp: true, lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
   }
+  list.push(...Explore.things());
   // Les compagnons qui ne suivent pas le Veilleur se reposent au campement.
   teamStats().members.slice(3).forEach((m, i) => list.push({ id: 'm' + m.id, x: W.CAMP.x + [-105, -40, 78][i], y: W.CAMP.y + [98, 142, 104][i], reach: 62, mon: m, name: m.sp.name, verb: 'Parler', run: () => action.run('mon', { id: m.id }) }));
   return list;
@@ -120,9 +122,10 @@ function update(dt) {
     const r = World.pickNode(n);
     if (r) reward(n, r);
   }
+  Explore.tick(p, dt);
   const prev = near?.id;
   near = things().map((t) => [t, Math.hypot(t.x - p.x, t.y - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
-  if (near?.id !== prev) prompt();
+  if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.y);
   if (z !== lastZone) { lastZone = z; $('#quick-nav').hidden = z < 0; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
@@ -135,7 +138,9 @@ function reward(n, r) {
 }
 
 /* ---------- Affichage tête haute ---------- */
+let shownVerb = null;
 function prompt() {
+  shownVerb = near?.verb;
   const el = $('#prompt');
   el.hidden = !near;
   if (near) el.innerHTML = `<span><b>${esc(near.name)}</b>${near.sub ? `<small>${esc(near.sub)}</small>` : ''}</span><button class="btn main" data-act="interact">${esc(near.verb)}</button>`;
@@ -148,7 +153,7 @@ export function banner(text, sub = '') {
   clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 3400);
 }
 function compass() {
-  const f = Story.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
+  const f = Explore.target(S.world) || Story.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
   el.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx) * 57.3 + 90}deg)`;
   const t = f.text; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
 }
@@ -178,7 +183,7 @@ function baked(a, x, y, s = 1) { g.drawImage(a.img, x - a.w * s / 2, y - (a.h - 
 
 /** Un décor posé sur un personnage ou un lieu de quête n'est pas dessiné. */
 let spotsKept = null;
-const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)])]);
+const kept = () => (spotsKept ||= [...Object.keys(NPCS).map(Story.npcPos), ...QUESTS.filter((q) => q.kind === 'find').flatMap(Story.spotsOf), ...DETOURS.map(Zones.detourPos), ...Object.keys(EXTRAS).flatMap((z) => [Zones.expedPos(z), Zones.lampPos(z)]), ...Explore.reserved()]);
 let trails = null;
 const sides = () => (trails ||= [...DETOURS.filter((d) => !d.hidden).map(Zones.detourPos), ...Object.keys(EXTRAS).map(Zones.expedPos)]);
 const hides = (q) => kept().some((k) => Math.abs(k.x - q.x) < 62 && k.y - q.y < 26 && q.y - k.y < 95);
@@ -216,6 +221,7 @@ function draw() {
   const items = [], lights = [], inside = (x, y, m = 130) => x > left - m && x < right + m && y > top - 20 && y < bot + 220;
   for (const q of World.map().props) if (inside(q.x, q.y) && !hides(q)) items.push([q.y, () => baked(Art.prop(q.kind, q.v), q.x, q.y, q.s)]);
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1)]); lights.push([n.x, n.y - 16, 62, 0.75]); }
+  Explore.draw({ g, items, lights, inside, clock, calm: calm.matches, baked, mark });
   const full = chest().full, quests = readyCount();
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
@@ -306,15 +312,15 @@ function size() {
 /* ---------- Carte ---------- */
 function mapHtml() {
   const y = (v) => (v / W.HEIGHT * 100).toFixed(2), f = World.stagePos(S.campaign.best), dot = (o, c) => `<i class="${c}" style="left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${y(o.y)}%"></i>`;
-  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<div class="mz ${open ? '' : 'off'}" style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? `${n} ressource${n > 1 ? 's' : ''} à prendre${EXTRAS[z.id] ? `, lanterne ${Zones.isLit(z.id) ? 'allumée' : 'éteinte'}` : ''}` : 'Sous la brume'}</small></div>`; }).join('');
-  return `<h1>Carte</h1><div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${dot(f, 'f')}${dot(S.world, 'me')}</div>
-    <p class="small"><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne</p><button class="btn main full" data-act="goHome">Rentrer au campement</button>`;
+  const zones = W.ZONES.map((z, i) => { const open = World.isOpen(i), n = World.map().nodes.filter((k) => k.zone === i && World.isReady(k)).length; return `<button class="mz ${open ? '' : 'off'}" data-act="zoneInfo" data-i="${i}" ${open ? '' : 'disabled'} style="top:${y(World.zoneTop(i))}%;height:${y(W.ZONE_H)}%;--g:${z.ground}"><b>${z.name}</b><small>${open ? `${Explore.zoneLine(i)}, ${n} ressource${n > 1 ? 's' : ''} à prendre` : 'Sous la brume'}</small></button>`; }).join('');
+  return `<h1>Carte</h1>${Explore.worldLine()}<div class="wmap">${zones}<div class="mz" style="top:${y(W.HEIGHT - W.CAMP_H)}%;height:${y(W.CAMP_H)}%;--g:#2d3f3a"><b>Le Campement</b></div>${dot(W.CAMP, 'l')}${Explore.mapDots().map((s) => dot(s, s.chest ? 'x c' : 'x')).join('')}${dot(f, 'f')}${dot(S.world, 'me')}</div>
+    <p class="small"><span class="key me"></span> toi, <span class="key f"></span> prochain combat, <span class="key l"></span> la Lanterne, <span class="key x"></span> lieu à résoudre, <span class="key x c"></span> coffre à ouvrir</p><button class="btn main full" data-act="goHome">Rentrer au campement</button>`;
 }
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
   World.place(); size(); quickNav();
-  setInterval(() => { if (!document.hidden && lastZone >= 0) pips(); }, 2000);
+  setInterval(() => { if (document.hidden) return; if (lastZone >= 0) pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   trail = Array.from({ length: 24 }, (_, i) => ({ x: S.world.x, y: S.world.y + i * 6, d: 1 }));
   addEventListener('resize', size);

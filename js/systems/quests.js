@@ -34,6 +34,8 @@ export const ACHIEVEMENTS = [
   { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
   { id: 'runes',   label: 'Runes au niveau 10',        tiers: [1, 5, 15, 30], value: () => Object.values(S.runes).filter((r) => r.lvl >= 10).length },
   { id: 'gear',    label: 'Pièces au niveau 30',       tiers: [1, 8, 20, 40], value: () => Object.values(S.gear).filter((i) => i.lvl >= 30).length },
+  { id: 'secrets', label: 'Puzzles et énigmes résolus', tiers: [3, 8, 16, 26, 36], value: () => Object.values(S.world.sites).filter((n) => n === 2).length },
+  { id: 'glows',   label: 'Lucioles ramenées',         tiers: [5, 15, 30, 48], value: () => S.world.glows.length },
   { id: 'aube',    label: 'Créatures au rang Aube',     tiers: [1, 3, 5, 10], value: () => ownedList().filter((m) => m.rank >= 5).length },
   { id: 'tower',   label: 'Meilleur palier de tour',   tiers: [10, 25, 50, 75, 100], value: () => S.tower.best },
 ];
