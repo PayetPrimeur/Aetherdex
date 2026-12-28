@@ -26,6 +26,7 @@ export const PLACES = [
   { id: 'cercle',   name: 'Le Cercle d\'appel',   verb: 'Invoquer',      view: 'spheres',    x: -235, y: -105, r: 0 },
   { id: 'tente',    name: 'La Grande Tente',      verb: 'Voir l\'équipe', view: 'collection', x: 250,  y: -95,  r: 56 },
   { id: 'graveur',  name: 'Le Graveur de runes',  verb: 'Graver',        view: 'runes',      x: 265,  y: 130,  r: 46 },
+  { id: 'forge',    name: 'La Forge',             verb: 'Forger',        view: 'equipement', x: -150, y: 262,  r: 46 },
   { id: 'arche',    name: 'L\'Arche des profonds', verb: 'Descendre',     view: 'donjons',    x: -270, y: 120,  r: 44 },
   { id: 'tableau',  name: 'Le Mur des promesses', verb: 'Lire',          view: 'quetes',     x: 118,  y: 235,  r: 30 },
 ].map((p) => ({ ...p, x: CAMP.x + p.x, y: CAMP.y + p.y }));

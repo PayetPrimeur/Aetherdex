@@ -18,7 +18,9 @@ export const DAILY_BONUS = { need: 4, reward: { cles: 1 } };
 export const WEEKLY = [
   { id: 'battle',  type: 'battle',  goal: 40,   label: 'Gagner 40 combats',           reward: { cles: 3 } },
   { id: 'dungeon', type: 'dungeon', goal: 14,   label: 'Terminer 14 donjons',         reward: { cles: 3 } },
-  { id: 'runeUp',  type: 'runeUp',  goal: 30,   label: 'Réussir 30 améliorations de rune', reward: { dust: 500 } },
+  { id: 'runeUp',  type: 'runeUp',  goal: 8,    label: 'Améliorer des runes 8 fois', reward: { dust: 400 } },
+  { id: 'gearUp',  type: 'gearUp',  goal: 40,   label: 'Renforcer des pièces 40 fois', reward: { armes: 3 } },
+  { id: 'forge',   type: 'forge',   goal: 10,   label: 'Frapper 10 poinçons à la forge', reward: { armes: 2 } },
   { id: 'pull',    type: 'pull',    goal: 20,   label: 'Faire 20 invocations',        reward: { frags: 60 } },
   { id: 'raid',    type: 'raid',    goal: 6,    label: 'Affronter 6 fois le raid',    reward: { aube: 1 } },
 ];
@@ -30,7 +32,8 @@ export const ACHIEVEMENTS = [
   { id: 'kills',   label: 'Combats gagnés',            tiers: [10, 50, 200, 600, 2000], value: () => S.stats.battle || 0 },
   { id: 'pulls',   label: 'Invocations',               tiers: [10, 50, 150, 400, 1000], value: () => S.stats.pull || 0 },
   { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
-  { id: 'runes',   label: 'Runes à +15',               tiers: [1, 6, 18, 36], value: () => Object.values(S.runes).filter((r) => r.lvl >= 15).length },
+  { id: 'runes',   label: 'Runes au niveau 10',        tiers: [1, 5, 15, 30], value: () => Object.values(S.runes).filter((r) => r.lvl >= 10).length },
+  { id: 'gear',    label: 'Pièces au niveau 30',       tiers: [1, 8, 20, 40], value: () => Object.values(S.gear).filter((i) => i.lvl >= 30).length },
   { id: 'aube',    label: 'Créatures au rang Aube',     tiers: [1, 3, 5, 10], value: () => ownedList().filter((m) => m.rank >= 5).length },
   { id: 'tower',   label: 'Meilleur palier de tour',   tiers: [10, 25, 50, 75, 100], value: () => S.tower.best },
 ];

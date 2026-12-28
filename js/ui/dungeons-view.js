@@ -3,7 +3,7 @@ import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { TYPES, TYPE_KEYS } from '../data/types.js';
-import { DUNGEONS, runeGrades, essenceGain, towerReward, raidTier } from '../data/dungeons.js';
+import { DUNGEONS, RUNES_PER_RUN, GEAR_PER_RUN, eclatGain, essenceGain, towerReward, raidTier } from '../data/dungeons.js';
 import { byId, pool } from '../data/catalog-provider.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
@@ -14,9 +14,9 @@ import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
-const o = { runs: 2, stopRare: true, floor: { runes: 0, eveil: 0 }, type: null };
-const SCENE = { runes: 1, eveil: 2, tour: 3, raid: 4 };
-const FACE = { runes: ['roche', 'acier'], eveil: ['fee', 'plante'], tour: ['glace', 'combat'], raid: ['dragon'] };
+const o = { runs: 2, stopRare: true, floor: { forge: 0, runes: 0, eveil: 0 }, type: null };
+const SCENE = { forge: 3, runes: 1, eveil: 2, tour: 3, raid: 4 };
+const FACE = { forge: ['acier', 'feu'], runes: ['roche', 'acier'], eveil: ['fee', 'plante'], tour: ['glace', 'combat'], raid: ['dragon'] };
 const typeOf = (key) => (DUNGEONS[key].chooseType ? (o.type ||= byId(S.team.find(Boolean))?.types[0] || 'feu') : null);
 
 function card(key) {
@@ -29,7 +29,8 @@ function card(key) {
     const why = K.blocker(key, floor), over = floor > d.floors, clear = K.isCleared(key, floor);
     const foe = over ? 0 : K.encounter(key, floor, typeOf(key)).power, mine = teamStats().power;
     let gain = '';
-    if (key === 'runes') { const g = runeGrades(floor); gain = `Rune ${g[0]} à ${g[1]} étoiles et poussière`; }
+    if (key === 'forge') gain = `${GEAR_PER_RUN} pièces, environ ${eclatGain(floor)} éclats, parfois une clé de forge${floor >= 4 ? '. Pièces légendaires possibles' : ''}`;
+    if (key === 'runes') gain = `${RUNES_PER_RUN} runes et poussière${floor >= 5 ? ', mythiques possibles' : ''}`;
     if (key === 'eveil') gain = `Environ ${essenceGain(floor)} essences et parfois des fragments`;
     if (key === 'tour' && !over) gain = `Récompense : ${rewardTxt(Object.fromEntries(Object.entries(towerReward(floor)).filter(([, n]) => n)))}`;
     if (key === 'raid') gain = S.raid.best ? `Record : ${fmt(S.raid.best)} dégâts, rang ${raidTier(S.raid.best)}` : 'Pas encore de record';

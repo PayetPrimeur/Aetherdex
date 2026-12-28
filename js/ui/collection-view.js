@@ -4,12 +4,14 @@ import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, TYPE_KEYS, RARITY, RARITIES, STATS, STAT_LABEL, NATURES } from '../data/types.js';
 import { CLASSES, classOf } from '../data/classes.js';
-import { SETS } from '../data/runes-config.js';
+import { FX, fxText, runeForce } from '../data/runes-config.js';
+import { GEAR_SETS, SLOTS, STATS as GSTATS, statText, tplOf } from '../data/gear-config.js';
 import { all, byId, regionList } from '../data/catalog-provider.js';
 import * as P from '../systems/progression.js';
 import { autoEquip } from '../systems/runes.js';
+import { autoGear, autoTeamGear } from '../systems/gear.js';
 import { ROLES, STATUS, TYPE_KIT, roleOf } from '../data/skills.js';
-import { action, esc, img, monCard, typeTag, rankTxt, costTxt, icon, refreshNeeds, openDialog, ask, $ } from './dom.js';
+import { action, esc, img, monCard, typeTag, rankTxt, costTxt, icon, refreshNeeds, openDialog, ask, slotIcon, $ } from './dom.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 60, openId = null;
@@ -101,6 +103,16 @@ const lockedCard = (sp) => `<button class="card locked" data-rar="${sp.rarity}" 
 export const leave = () => { root = null; picked = null; };
 
 /* ---------- Fiche ---------- */
+/** Équipement et runes : huit pièces, trois effets, puis ce que tout cela apporte. */
+function gearBlock(m, c) {
+  const t = c.gear, naked = P.monStats(m, []).battle, up = F.powerOf(c.battle) / F.powerOf(naked) - 1;
+  const sum = Object.entries(t.stats).filter(([, v]) => Math.abs(v) > 1e-6).map(([k, v]) => `<li><span>${GSTATS[k].label}</span><b class="num ${v < 0 ? 'neg' : ''}">${statText(k, v)}</b></li>`).join('');
+  return `<div class="row between"><h2>Équipement</h2>${up > 0.005 ? `<small>puissance +${Math.round(up * 100)} %</small>` : ''}</div>
+    <div class="worn">${m.gear.map((u, i) => { const it = S.gear[u]; return it ? `<button class="rslot" data-rar="${tplOf(it).rarity}" data-act="gearOf" data-id="${it.uid}" data-mon="${m.id}" aria-label="${SLOTS[i].label} : ${esc(tplOf(it).name)}, niveau ${it.lvl}">${slotIcon[i]}<small>niv. ${it.lvl}</small></button>` : `<button class="rslot empty-slot" data-act="pickGear" data-slot="${i}" data-mon="${m.id}" aria-label="${SLOTS[i].label}, vide">${slotIcon[i]}<small>${SLOTS[i].label}</small></button>`; }).join('')}</div>
+    <div class="rune3">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rune" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}"><span class="gem">${FX[r.kind].label[0]}</span><span><b>${FX[r.kind].label}</b><br><span class="meta">${fxText(r.kind, runeForce(r))}</span></span><span class="lvl">${r.lvl}</span></button>` : `<button class="rune" data-act="pickRune" data-slot="${i}" data-mon="${m.id}"><span class="gem void">+</span><span class="meta">Rune ${i + 1}, libre</span></button>`; }).join('')}</div>
+    <button class="btn main full" data-act="autoAll" data-id="${m.id}">Équiper le meilleur</button>
+    ${sum || t.sets.length ? `<details class="panel"><summary><b>Total de l'équipement</b></summary><ul class="subs" style="margin-top:8px">${sum}</ul><p class="small">Ces points s'ajoutent à la base de la créature, puis grandissent avec son niveau.</p>${t.sets.filter((s) => s.n >= 2).map((s) => `<p class="small"><b>${esc(GEAR_SETS[s.id].label)}</b>, ${s.n} pièces</p>`).join('')}</details>` : ''}`;
+}
 function sheet() {
   const m = S.mons[openId], sp = byId(openId), c = P.monStats(m), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = TYPE_KIT[sp.types[0]], alt = STATUS[kit.status], real = P.levelOf(m);
   const cap = F.levelCap(m.rank), fu = P.fuseCheck(m), inTeam = S.team.includes(m.id), frag = RARITY[sp.rarity].frags;
@@ -119,15 +131,13 @@ function sheet() {
         <button class="btn main" data-act="fuse" data-id="${m.id}" ${fu.ok ? '' : 'disabled'}>Fusionner</button></div>`}
       ${m.copies ? `<div class="act"><div><h3>${m.copies} doublon${m.copies > 1 ? 's' : ''} en réserve</h3><p class="cost">${frag} fragments chacun, pour monter des niveaux</p></div><button class="btn" data-act="break" data-id="${m.id}">Briser 1</button></div>` : ''}
     </div>
-    <div class="row between"><h2>Runes</h2><button class="btn" data-act="autoRunes" data-id="${m.id}">Équiper les meilleures</button></div>
-    <div class="wheel">${m.runes.map((u, i) => { const r = S.runes[u]; return r ? `<button class="rslot" data-rar="${r.rarity}" data-act="rune" data-id="${r.uid}">+${r.lvl}<small>${SETS[r.set].label.slice(0, 7)}</small></button>` : `<button class="rslot" data-act="pickRune" data-slot="${i + 1}" data-mon="${m.id}" aria-label="Emplacement ${i + 1} vide">${i + 1}</button>`; }).join('')}</div>
-    ${c.bonus.sets.length ? `<p class="small">Sets actifs : ${c.bonus.sets.map((s) => `${SETS[s].label} (${SETS[s].desc})`).join(', ')}</p>` : ''}
+    ${gearBlock(m, c)}
     <div class="stack" style="gap:8px"><h2>Compétences</h2>
       <p><b>${kit.ult}</b> <small>(ultime)</small><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p>
       <p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>
       <p><small>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</small></p></div>
     <div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])} <small>+${m.iv[s]} IV</small></b></div>`).join('')}
-      <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>
+      <div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}
       <div><span>Nature</span><b>${NATURES[m.nat].label}</b></div></div>`;
 }
 export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialog(sheet); }
@@ -139,7 +149,7 @@ action('unknown', ({ id }) => toast(`N° ${id} : à trouver en invocation`, byId
 action('scope', ({ v }) => { f.scope = v; shown = 60; render(root); });
 action('filter', ({ k, value }) => { f[k] = value; shown = 60; drawList(); });
 action('more', () => { shown += 90; drawList(); });
-action('autoTeam', () => { P.autoTeam(); sfx.ok(); });
+action('autoTeam', () => { P.autoTeam(); autoTeamGear(); for (const id of S.team) if (id) autoEquip(id); sfx.ok(); });
 action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord une créature.'); if (r === 'last') toast('Garde au moins une créature dans l\'équipe.'); });
 action('fav', ({ id }) => P.toggleFav(id));
 action('level', ({ id, n }) => done(P.levelUp(id, Number(n))));
@@ -156,6 +166,6 @@ action('break', ({ id }) => {
   go();
 });
 action('breakAll', () => { const { n, frags } = P.breakSurplus(); ask(`Briser ${n} doublons contre ${F.fmt(frags)} fragments ? Ceux de ton équipe, tes favoris et tes épiques ou mieux encore utiles sont gardés.`, 'Briser', () => { P.breakSurplus(true); sfx.ok(); toast(`+${F.fmt(frags)} fragments`); }); });
-action('autoRunes', ({ id }) => { const n = autoEquip(id); toast(n ? 'Meilleures runes équipées.' : 'Aucune meilleure rune libre.'); done(n); });
+action('autoAll', ({ id }) => { const n = autoGear(id) + autoEquip(id); toast(n ? `${n} changement${n > 1 ? 's' : ''}` : 'Rien de meilleur en réserve.'); done(n); });
 action('presetSave', ({ i }) => { P.savePreset(i); toast(`Équipe enregistrée dans ${S.presets[i].name}.`); });
 action('presetLoad', ({ i }) => { if (P.loadPreset(i)) toast(`Équipe ${S.presets[i].name} chargée.`); });

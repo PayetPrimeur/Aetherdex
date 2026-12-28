@@ -6,6 +6,8 @@ import * as F from '../core/formulas.js';
 import { RARITY, STATS, NATURES } from '../data/types.js';
 import { byId } from '../data/catalog-provider.js';
 import { ROLES, roleOf } from '../data/skills.js';
+import { FX, RUNE_SLOTS, fxValue, runeForce } from '../data/runes-config.js';
+import { SLOTS, tplOf, weaponFx } from '../data/gear-config.js';
 import { CATCH_UP, HEROES, START_CLASS, TALENT_AT, classCap, classLevel, unlocked, withHero, xpFor } from '../data/hero-config.js';
 
 export const track = (type, n = 1) => {
@@ -23,10 +25,10 @@ export function pay(cost) {
   changed('res');
   return true;
 }
-/** Récompense générique : {gold, crystals, dust, frags, essence:{type:n}}. */
+/** Récompense générique : {gold, crystals, dust, frags, essence:{type:n}, poincons:{stat:n}}. */
 export function grant(reward) {
   for (const [k, n] of Object.entries(reward)) {
-    if (k === 'essence') for (const [t, v] of Object.entries(n)) S.res.essence[t] = (S.res.essence[t] || 0) + v;
+    if (k === 'essence' || k === 'poincons') for (const [t, v] of Object.entries(n)) S.res[k][t] = (S.res[k][t] || 0) + v;
     else S.res[k] = (S.res[k] || 0) + n;
   }
   changed('res');
@@ -49,7 +51,7 @@ export function obtain(id, shiny = false) {
   if (!own) {
     S.mons[id] = {
       id, lvl: 1, rank: 1, copies: 0, iv, shiny,
-      nat: pick(Object.keys(NATURES)), runes: [null, null, null, null, null, null], fav: false,
+      nat: pick(Object.keys(NATURES)), runes: Array(RUNE_SLOTS).fill(null), gear: SLOTS.map(() => null), fav: false,
     };
     const free = freeSlot(sp);
     if (free >= 0) { S.team[free] = id; changed('team'); }
@@ -145,14 +147,15 @@ export function toggleTeam(id) {
   changed('team');
   return 'ok';
 }
-/** Meilleure équipe : puissance et synergies, avec un gardien et un soutien quand c'est rentable, puis placement par rôle. */
+/** Les créatures sont jugées sans équipement, puisqu'il passe librement de l'une à l'autre.
+ * Meilleure équipe : puissance et synergies, avec un gardien et un soutien quand c'est rentable, puis placement par rôle. */
 export function autoTeam(skip = () => false) {
-  const solo = new Map(ownedList().filter((m) => !skip(m.id)).map((m) => [m.id, F.powerOf(monStats(m).battle)]));
+  const solo = new Map(ownedList().filter((m) => !skip(m.id)).map((m) => [m.id, F.powerOf(monStats(m, []).battle)]));
   if (!solo.size) return;
   const best = [...solo.keys()].sort((a, b) => solo.get(b) - solo.get(a)).slice(0, 24);
   const score = (ids) => {
     const roles = ids.map((id) => roleOf(byId(id)));
-    return teamStatsOf(ids).power * (roles.includes('gardien') ? 1.12 : 1) * (roles.includes('soutien') ? 1.12 : 1);
+    return teamStatsOf(ids, true).power * (roles.includes('gardien') ? 1.12 : 1) * (roles.includes('soutien') ? 1.12 : 1);
   };
   let team = best.slice(0, F.TEAM_SIZE), top = score(team);
   for (let pass = 0, better = true; better && pass < 4; pass++) {
@@ -182,30 +185,39 @@ export function loadPreset(i) {
 
 export const resonanceLevel = () => F.resonance(ownedList().map((m) => m.lvl));
 export const levelOf = (m) => F.effectiveLevel(m, resonanceLevel());
-export const monStats = (m, runes = m.runes) =>
-  F.computeMon(m, byId(m.id), runes.map((u) => (u ? S.runes[u] : null)), levelOf(m));
+/** gear : identifiants, ou objets directement pour essayer une tenue sans la porter. */
+export const monStats = (m, gear = m.gear) =>
+  F.computeMon(m, byId(m.id), gear.map((u) => (typeof u === 'string' ? S.gear[u] : u)), levelOf(m));
+/** Effets de combat : trois runes et l'arme. Deux sources du même effet s'additionnent, jusqu'à 1,3 fois le maximum d'une rune. */
+export function monFx(m) {
+  const fx = {}, add = (k, v) => { fx[k] = Math.min(FX[k].hi * 1.3, (fx[k] || 0) + v); };
+  for (const u of m.runes) if (u) add(S.runes[u].kind, fxValue(S.runes[u].kind, runeForce(S.runes[u])));
+  const w = m.gear[0] && S.gear[m.gear[0]], k = w && tplOf(w).fx;
+  if (k) add(k, fxValue(k, weaponFx(w)));
+  return fx;
+}
 export const monPower = (m) => F.powerOf(monStats(m).battle);
 
 /** Équipe prête au combat : stats finales avec synergies, auras, classe du héros et améliorations de compte. */
-export function teamStatsOf(ids) {
+export function teamStatsOf(ids, bare = false) {
   const list = ids.map((id, slot) => ({ m: S.mons[id], slot })).filter((x) => x.m && byId(x.m.id));
   const syn = F.synergies(list.map((x) => byId(x.m.id).types));
   const aura = {};
   for (const { m } of list) for (const t of byId(m.id).types) aura[t] = (aura[t] || 0) + F.passiveAura(m.rank);
   const atkUp = 1.04 ** S.upgrades.train, lifeUp = 1.04 ** S.upgrades.guard;
-  let loot = 0, idle = 0;
+  let loot = 0;
   const members = list.map(({ m, slot }) => {
-    const sp = byId(m.id), c = monStats(m), b = c.battle;
+    const sp = byId(m.id), c = monStats(m, bare ? [] : m.gear), b = c.battle;
     const best = Math.max(...sp.types.map((t) => (syn.byType[t] || 0) + (aura[t] || 0)));
-    loot += c.bonus.loot; idle += c.bonus.idle;
+    loot += c.loot;
     const unit = withHero({
       id: m.id, sp, slot, role: roleOf(sp), shiny: m.shiny, skill: F.skillPower(m.rank),
       hp: b.hp * (1 + syn.end) * lifeUp, atk: b.atk * (1 + best + syn.dps) * atkUp, def: b.def * lifeUp,
-      spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg,
+      spd: b.spd, crit: Math.min(1, b.crit + syn.crit), cdmg: b.cdmg, heal: b.heal, res: b.res, fx: monFx(m),
     }, S.hero.cls, heroLevel().lvl, S.hero.tal[S.hero.cls]);
     return { ...unit, power: F.powerOf(unit) };
   });
-  return { members, gold: syn.gold, loot, idle, syn, power: members.reduce((s, u) => s + u.power, 0) };
+  return { members, gold: syn.gold, loot: Math.max(0, loot), syn, power: members.reduce((s, u) => s + u.power, 0) };
 }
 let cache = null;
 export const teamStats = () => (cache ||= teamStatsOf(S.team));

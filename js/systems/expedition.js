@@ -5,6 +5,7 @@ import { seeded, pick, randInt } from '../core/rng.js';
 import { winGold } from '../core/formulas.js';
 import { ZONES } from '../data/world-config.js';
 import { BLESSINGS, EXPED, EXTRAS, expedFirst, expedReward, expedRune } from '../data/zones-config.js';
+import { armorRarity } from '../data/gear-config.js';
 import { applyEffects } from '../data/hero-config.js';
 import { autoTeam, grant, teamStats, track } from './progression.js';
 
@@ -69,7 +70,7 @@ export function allies() {
   const list = run().bless.map((k) => BLESSINGS[k]), spark = list.reduce((n, b) => n + (b.energy || 0), 0);
   return teamStats().members.filter((u) => !isDown(u.id)).map((u) => ({ ...applyEffects(u, list), start: hpOf(u.id), spark }));
 }
-/** Après un combat. Renvoie { reward, rune, done } ; done vaut « fin » si le boss est tombé, « perdu » si l'équipe est tombée. */
+/** Après un combat. Renvoie { reward, rune, gear, done } ; done vaut « fin » si le boss est tombé, « perdu » si l'équipe est tombée. */
 export function afterFight(units, win) {
   const r = run(), boss = doors()[r.door]?.kind === 'boss', elite = doors()[r.door]?.kind === 'elite';
   for (const u of units) r.hp[u.id] = u.alive ? Math.min(1, u.hp / u.max + (win ? EXPED.breath : 0)) : 0;
@@ -79,7 +80,7 @@ export function afterFight(units, win) {
   const first = r.tier > best(r.zone), { zone, tier } = r;
   if (first) S.exped.best[zone] = tier;
   stop(); track('exped');
-  return { reward: { gold: gold * 3, ...expedReward(tier), ...(first ? expedFirst(tier) : {}) }, rune: expedRune(tier), done: 'fin' };
+  return { reward: { gold: gold * 3, ...expedReward(tier), ...(first ? expedFirst(tier) : {}) }, rune: expedRune(tier), gear: armorRarity(Math.min(10, 1 + tier / 2)), done: 'fin' };
 }
 /** Trois bénédictions au choix après une victoire. */
 export function offers(r = run()) {

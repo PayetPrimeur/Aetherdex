@@ -8,12 +8,13 @@ import { byId } from '../data/catalog-provider.js';
 import { mirror } from '../platform/platform.js';
 import { BANNERS } from '../data/banners.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
-import { SETS, RUNE_STATS, MAX_RUNE_LEVEL, RUNE_CAP } from '../data/runes-config.js';
+import { FX, FROM_SET, MAX_RUNE_LEVEL, RUNE_CAP, RUNE_SLOTS } from '../data/runes-config.js';
+import { FORGE, GEAR, GEAR_CAP, SLOTS, STATS as GEAR_STATS } from '../data/gear-config.js';
 import { MAX_RANK, levelCap, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 function fresh() {
   const now = Date.now();
@@ -21,9 +22,10 @@ function fresh() {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
     hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
-    res: { gold: 0, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, essence: {} },
+    res: { gold: 0, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, eclats: 20, essence: {}, poincons: {} },
     mons: {},                       // { [idCréature]: {...} } une fiche par espèce
-    runes: {},                      // { [uid]: {...} }
+    runes: {},                      // { [uid]: {...} } effets de combat
+    gear: {},                       // { [uid]: {...} } objets, jets compris
     team: emptyTeam(),              // 0-1 devant, 2-4 derrière
     presets: [
       { name: 'Farm', team: null }, { name: 'Donjon', team: null }, { name: 'Boss', team: null },
@@ -31,11 +33,11 @@ function fresh() {
     campaign: { best: 1 },             // prochain palier à battre
     idle: { at: now, day: '', quick: 0 },                  // coffre de veille
     upgrades: { train: 0, guard: 0, gold: 0, beacon: 0 },
-    pity: { perso: 0, aube: 0 },                           // tirages depuis la dernière garantie, par bannière
-    dungeons: { runes: 1, eveil: 1 },                      // étage maximal débloqué
+    pity: { perso: 0, aube: 0, armes: 0 },                        // tirages depuis la dernière garantie, par bannière
+    dungeons: { forge: 1, runes: 1, eveil: 1 },            // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
-    tries: { day: '', runes: 0, eveil: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
+    tries: { day: '', forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
     exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
     world: { x: 0, y: 0, nodes: {} },                      // position du Veilleur, ressources déjà prises {id: date}
@@ -96,17 +98,27 @@ export function hydrate(raw) {
   const nats = (v, max) => [...new Set((Array.isArray(v) ? v : []).filter((k) => Number.isInteger(k) && k >= 0 && k <= max))];
   s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0) };
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
-  s.res = like({ ...base.res, essence: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
-  s.res.essence = {};
+  s.res = like({ ...base.res, essence: 0, poincons: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
+  s.res.essence = {}; s.res.poincons = {};
+  for (const k of Object.keys(GEAR_STATS)) { const n = int(obj(r.res.poincons)[k], 0); if (n) s.res.poincons[k] = n; }
   for (const t of TYPE_KEYS) { const n = int(obj(r.res.essence)[t], 0); if (n) s.res.essence[t] = n; }
 
-  for (const [key, x] of Object.entries(obj(r.runes)).slice(0, RUNE_CAP + 50)) {
-    if (!/^[a-z0-9]{1,24}$/.test(key) || !Object.hasOwn(SETS, x?.set) || !Object.hasOwn(RUNE_STATS, x?.main)) continue;
-    s.runes[key] = {
-      uid: key, set: x.set, main: x.main, slot: int(x.slot, 1, 1, 6), grade: int(x.grade, 1, 1, 6),
-      rarity: RARITIES.includes(x.rarity) ? x.rarity : 'commun', lvl: int(x.lvl, 0, 0, MAX_RUNE_LEVEL),
-      subs: (Array.isArray(x.subs) ? x.subs : []).filter((k) => Object.hasOwn(RUNE_STATS, k?.k)).slice(0, 4).map((k) => ({ k: k.k, v: num(k.v) })),
-      spent: num(x.spent), lock: !!x.lock, on: null, fresh: !!x.fresh,
+  const rar = (v) => (RARITIES.includes(v) ? v : 'commun'), okKey = (k) => /^[a-z0-9]{1,24}$/.test(k);
+  for (const [key, x] of Object.entries(obj(r.runes)).slice(0, 400)) {
+    // Avant la version 5, une rune donnait des statistiques : elle garde sa rareté, prend un effet, et rend toute sa poussière.
+    const old = r.v < 5, kind = old ? Object.hasOwn(FROM_SET, x?.set) && FROM_SET[x.set] : x?.kind;
+    if (!okKey(key) || typeof kind !== 'string' || !Object.hasOwn(FX, kind)) continue;
+    if (old) s.res.dust += num(x.spent);
+    if (Object.keys(s.runes).length >= RUNE_CAP) { s.res.dust += 12; continue; }
+    s.runes[key] = { uid: key, kind, rarity: rar(x.rarity), lvl: old ? 0 : int(x.lvl, 0, 0, MAX_RUNE_LEVEL), spent: old ? 0 : num(x.spent), lock: !!x.lock, on: null };
+  }
+  for (const [key, x] of Object.entries(obj(r.gear)).slice(0, GEAR_CAP + 50)) {
+    if (!okKey(key) || typeof x?.tpl !== 'string' || !Object.hasOwn(GEAR, x.tpl)) continue;
+    const t = GEAR[x.tpl], rank = int(x.rank, 1, 1, MAX_RANK), exo = obj(x.exo);
+    s.gear[key] = {
+      uid: key, tpl: x.tpl, rolls: t.stats.map(([, w], i) => num(x.rolls?.[i], 0, 0, w > 0 ? FORGE.over : 1)),
+      exo: typeof exo.k === 'string' && Object.hasOwn(GEAR_STATS, exo.k) && !t.stats.some(([k]) => k === exo.k) ? { k: exo.k, roll: num(exo.roll, 0, 0, 1) } : null,
+      bank: num(x.bank, 0, 0, 50), lvl: int(x.lvl, 1, 1, levelCap(rank)), rank, spent: num(x.spent), forged: int(x.forged, 0), lock: !!x.lock, on: null,
     };
   }
   for (const [key, m] of Object.entries(obj(r.mons))) {
@@ -114,13 +126,15 @@ export function hydrate(raw) {
     const old = r.v < 4 ? fromStars(m, id) : null, rank = old ? old.rank : int(m?.rank, 1, 1, MAX_RANK);
     const mon = {
       id, rank, lvl: int(m.lvl, 1, 1, levelCap(rank)), copies: old ? old.copies : int(m.copies, 0),
-      shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: [null, null, null, null, null, null],
+      shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: Array(RUNE_SLOTS).fill(null), gear: SLOTS.map(() => null),
     };
     for (const k of STATS) mon.iv[k] = int(obj(m.iv)[k], 0, 0, 20);
+    const own = (bag, u) => (typeof u === 'string' && Object.hasOwn(bag, u) && bag[u].on == null ? bag[u] : null);
     (Array.isArray(m.runes) ? m.runes : []).slice(0, 6).forEach((u, i) => {
-      const rune = Object.hasOwn(s.runes, u) ? s.runes[u] : null;
-      if (rune && !rune.on && rune.slot === i + 1) { mon.runes[i] = u; rune.on = id; }
+      const rune = own(s.runes, u), at = r.v < 5 ? mon.runes.indexOf(null) : i;
+      if (rune && at >= 0 && at < RUNE_SLOTS && !mon.runes.some((k) => k && s.runes[k].kind === rune.kind)) { mon.runes[at] = u; rune.on = id; }
     });
+    SLOTS.forEach((_, i) => { const it = own(s.gear, m.gear?.[i]); if (it && GEAR[it.tpl].slot === i) { mon.gear[i] = it.uid; it.on = id; } });
     s.mons[id] = mon;
   }
   const teamOf = (t) => {
@@ -155,6 +169,7 @@ export function hydrate(raw) {
   s.ach = nums(r.ach); s.stats = nums(r.stats);
   s.settings = like(base.settings, r.settings);
   if (r.v < 2) fromV1(s, r);
+  if ((r.v < 5 && Object.keys(s.mons).length) || r.outfit === true) s.outfit = true;   // main.js équipe l'équipe : les anciennes runes portaient sa force
   return s;
 }
 

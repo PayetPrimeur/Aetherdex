@@ -1,7 +1,7 @@
 // TOUTES les formules d'équilibrage du jeu. Fonctions pures : ni état global, ni DOM.
 // Pour rééquilibrer, c'est le seul fichier à modifier (avec js/data/*).
 import { TYPES, RARITY, NATURES, STATS, COMBOS } from '../data/types.js';
-import { SETS, mainValue } from '../data/runes-config.js';
+import { gearTotals, RES_CAP, veinOf } from '../data/gear-config.js';
 
 /* ---------- Créatures ---------- */
 /** Rang : il monte en fusionnant des doublons. Il remplace étoiles et éveil. */
@@ -21,42 +21,28 @@ export const fuseCost = (rank) => ({ copies: [0, 1, 1, 4, 7][rank], essence: [0,
 /** Un exemplaire manquant se remplace par des fragments : cher, mais personne n'est jamais bloqué. */
 export const copyPrice = (rarity) => ({ commun: 25, rare: 80, epique: 260, legendaire: 800, mythique: 2200 })[rarity];
 
-/* ---------- Runes équipées → bonus ---------- */
-export function runeBonus(runes) {
-  const b = { atkF: 0, hpF: 0, defF: 0, atkP: 0, hpP: 0, defP: 0, speP: 0, crit: 0, cdmg: 0, loot: 0, idle: 0, sets: [] };
-  const count = {};
-  for (const r of runes) {
-    if (!r) continue;
-    b[r.main] += mainValue(r);
-    for (const s of r.subs) b[s.k] += s.v;
-    count[r.set] = (count[r.set] || 0) + 1;
-  }
-  for (const [key, n] of Object.entries(count)) {
-    const set = SETS[key];
-    const times = Math.floor(n / set.size);
-    for (let i = 0; i < times; i++) { b[set.stat] += set.value; b.sets.push(key); }
-  }
-  return b;
-}
-
 /**
- * Calcule les stats finales d'une créature.
-  * Stats = (base + IV + plats) × niveau × rareté × rang × chromatique × runes
+ * Calcule les stats finales d'une créature. gear : ses objets (null = emplacement vide).
+ * Stats = (base + IV + équipement) × nature × niveau × rareté × rang × chromatique
+ * L'équipement s'ajoute à la base : il grandit donc avec la créature, comme les IV. Les runes ne changent aucune stat.
  */
-export function computeMon(mon, sp, runes = [], lvl = mon.lvl) {
-  const b = runeBonus(runes);
+export function computeMon(mon, sp, gear = [], lvl = mon.lvl) {
+  const g = gearTotals(gear), b = g.stats, get = (k) => b[k] || 0;
   const mult = levelMult(lvl) * RARITY[sp.rarity].power * RANK_MULT[mon.rank] * (mon.shiny ? SHINY_MULT : 1);
   const nat = NATURES[mon.nat] || {};
-  const flat = { hp: b.hpF, atk: b.atkF, spa: b.atkF, def: b.defF, spd: b.defF, spe: 0 };
-  const pct = { hp: b.hpP, atk: b.atkP, spa: b.atkP, def: b.defP, spd: b.defP, spe: b.speP };
+  const flat = { hp: get('hp'), atk: get('atk'), spa: get('mag'), def: get('def'), spd: get('def'), spe: get('spd') };
   const stats = {};
   for (const k of STATS) {
     const n = nat.up === k ? 1.08 : nat.down === k ? 0.94 : 1;
-    const raw = (sp.base[k] + (mon.iv[k] || 0) + flat[k]) * n;
     // La vitesse ne suit pas le niveau : elle fixe l'ordre des tours, pas une échelle de dégâts.
-    stats[k] = raw * (k === 'spe' ? 1 : mult) * (1 + pct[k]);
+    stats[k] = Math.max(1, (sp.base[k] + (mon.iv[k] || 0) + flat[k]) * n) * (k === 'spe' ? 1 : mult);
   }
-  return { stats, bonus: b, battle: battleStats(stats, Math.min(1, 0.08 + b.crit), 0.5 + b.cdmg) };
+  const battle = battleStats(stats, Math.min(1, Math.max(0, 0.08 + get('crit'))), Math.max(0, 0.5 + get('cdmg')));
+  battle.atk *= 1 + Math.max(...sp.types.map((t) => get(`p_${veinOf(t)}`)));
+  battle.heal = Math.max(-0.5, get('soin'));
+  battle.res = {};
+  for (const [k, v] of Object.entries(b)) if (k.startsWith('r_')) battle.res[k.slice(2)] = Math.min(RES_CAP, Math.max(-RES_CAP, v));
+  return { stats, gear: g, loot: get('loot'), battle };
 }
 
 /** Six stats → valeurs utilisées en bataille (même conversion pour les alliés et les ennemis). */
@@ -158,10 +144,12 @@ export const idleRates = (stage) => ({
   dust: 5 + stage * 0.6,
   crystals: 1.2 + stage * 0.008,
   essence: 1.5 + stage * 0.12,
-  runes: 0.35,
+  runes: 0.06,
+  gear: 0.25,
+  eclats: 2 + stage * 0.12,
 });
 export const chestHours = (beacon) => 12 + beacon * 0.5;
-export const chestBonus = (beacon, idleBonus = 0) => 1 + beacon * 0.04 + idleBonus;
+export const chestBonus = (beacon) => 1 + beacon * 0.04;
 export const QUICK_HOURS = 2;
 export const QUICK_COST = [0, 40, 80, 120, 200];               // veilles accélérées du jour
 /** Une victoire vaut environ 5 minutes de coffre. */

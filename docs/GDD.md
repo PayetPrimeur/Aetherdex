@@ -19,6 +19,7 @@ Le joueur se déplace sur une carte vue de dessus, appelle des compagnons et rep
 | La Dernière Lanterne | Coffre de veille, améliorations |
 | Le Cercle d'appel | Invocations |
 | La Grande Tente | Équipe et collection |
+| La Forge | Équipement, forge |
 | Le Graveur de runes | Runes |
 | L'Arche des profonds | Donjons, tour, raid |
 | Le Mur des promesses | Quêtes |
@@ -117,13 +118,15 @@ Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune
 | Or | Coffre, campagne | Niveaux, améliorations |
 | Cristaux | Premiers passages, quêtes, tour, raid, coffre | Invocations, veille accélérée |
 | Fragments | Doublons brisés, tour, raid, Donjon d'Éveil | Niveaux après le 20, doublons manquants |
+| Éclats | Fonderie noyée, pièces brisées, boss, coffre | Niveaux des pièces, poinçons |
+| Poinçons | Pièces brisées, 80 éclats l'unité | Forge |
 | Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
 | Essences | Donjon d'Éveil, coffre (types de l'équipe) | Fusion |
 
 ## Formules (`js/core/formulas.js`)
 
 ```
-Stat        = (base + IV + plats) × nature × niveau × rareté × rang × chromatique × (1 + runes %)
+Stat        = (base + IV + équipement) × nature × niveau × rareté × rang × chromatique
   niveau      1,05^(niv-1), maximum = 10 + rang × 10
   rareté      1 / 1,3 / 1,75 / 2,4 / 3,1      rang 1 / 1,4 / 2 / 2,9 / 4,2      chromatique ×2
 Attaque     = max(Atk, AtkSpé) + 0,35 × min(Atk, AtkSpé)
@@ -135,7 +138,7 @@ Coffre      = 450 or/h × 1,065^(palier-1), plus poussière, cristaux, essences,
 Résonance   = le 5e plus haut niveau s'applique à toute la collection, limité par le rang
 ```
 
-La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monter, ce qui les rend précieuses.
+La vitesse ne suit ni le niveau ni le rang : seul l'équipement la fait monter, ce qui la rend précieuse.
 
 ## Invocation (`js/data/banners.js`)
 
@@ -143,7 +146,7 @@ La vitesse ne suit ni le niveau ni les étoiles : seules les runes la font monte
 |---|---|---|---|
 | Personnages | Clé pâle, complétée en cristaux (90 chacune) | Vedette légendaire au 80ᵉ | 1,2 % légendaire, 0,2 % mythique, 11 % épique |
 | Aube | Clé d'aube, jamais achetable | Vedette mythique au 40ᵉ | 2 % mythique, 10 % légendaire, 36 % épique |
-| Armes | Clé de forge | Au 80ᵉ, avec l'équipement | À venir |
+| Armes | Clé de forge, complétée en cristaux (90 chacune) | Arme vedette légendaire au 80ᵉ | Comme Personnages |
 
 - La chance monte à partir du 60ᵉ (Personnages) et du 30ᵉ (Aube) ; dès là, la rareté visée est toujours la vedette.
 - ×10 : au moins une épique. L'écran affiche les taux réels du prochain tirage. Le compteur ne se perd jamais.
@@ -164,9 +167,33 @@ Cinq rangs remplacent les étoiles et l'éveil : **Braise, Flamme, Brasier, Fana
 - Le rang Aube donne un cadre animé, visible sur les cartes, la fiche et en combat.
 - Contenu de fin de jeu : en simulation, aucun légendaire n'atteint Aube en 45 jours.
 
-## Runes
+## Équipement (`js/data/gear-config.js`)
 
-6 emplacements, 6 sets (Attaque, Rage, Rapidité par 4 ; Énergie, Précision, Vie par 2). Sous-stats : 0 à 4 selon la rareté, puis une gagnée ou renforcée tous les 3 niveaux. Réussite : 100 % jusqu'à +3, 90 %, 75 %, 60 %, puis 45 %. Un échec coûte la poussière, jamais la rune.
+L'équipement donne la **force**. Huit pièces par créature : arme, casque, cape, plastron, ceinture, bottes, amulette, anneau. Tout le monde peut tout porter.
+
+- **Statistiques** : Force, Magie, Vitalité, Armure, Vitesse, Critique, Dégâts critiques, Soins, Butin, puis une Puissance et une Résistance par Veine. Les 18 types se rangent en 5 Veines : Sang, Braise, Marée, Sève, Ombre. Certaines pièces ont un malus.
+- **Jets** : chaque ligne tombe au hasard entre la moitié et la totalité de sa valeur. Deux exemplaires ne se ressemblent donc jamais, et le minimum est garanti.
+- **Panoplies** : 8, de cinq pièces, avec un bonus à 2, 3 et 5 pièces.
+- **Armes** : les légendaires et mythiques portent aussi un effet de combat, le même que certaines runes.
+- **Niveau** : or et éclats, maximum 20 à 60 selon le rang. Une nouvelle pièce reprend le niveau de celle qu'elle remplace : changer ne coûte rien.
+- **Rangs** : les cinq rangs des créatures, par fusion d'exemplaires identiques (1, 1, 3, 5), plus une larme d'aube pour le dernier.
+- **Briser** : rend tous les éclats investis, un bonus, et des poinçons des statistiques de la pièce.
+
+### Forge
+
+Aucun métier à monter. Un poinçon pousse une ligne choisie, avec trois issues affichées avant de frapper :
+
+| Issue | Effet |
+|---|---|
+| Net | La ligne monte, rien d'autre ne bouge |
+| Échange | La ligne monte, la réserve de la pièce paie, sinon une autre ligne baisse |
+| Raté | Une autre ligne baisse, et 60 % de la perte rejoint la réserve |
+
+Plus la ligne est haute, plus c'est risqué. On peut dépasser le jet parfait de 20 %, à 5 % de coups nets. Une seule ligne étrangère par pièce, à 6 %. Une ligne ne descend jamais sous son minimum. Un poinçon au choix coûte 80 éclats.
+
+## Runes (`js/data/runes-config.js`)
+
+Les runes donnent un **effet**, jamais une statistique. Trois par créature, toutes différentes, parmi douze : bouclier de départ, énergie de départ, soin quand elle abat un ennemi, renvoi de dégâts, première action renforcée, second souffle, etc. Niveau 10 maximum, chaque amélioration réussit. Les anciennes runes sont converties et leur poussière est rendue.
 
 ## Équipe
 
@@ -179,6 +206,7 @@ Cinq rangs remplacent les étoiles et l'éveil : **Braise, Flamme, Brasier, Fana
 
 | Mode | Ouverture | Coût | Récompense |
 |---|---|---|---|
+| Fonderie noyée (10 étages) | Palier 2 | 2 essais par jour, puis 2 à acheter | Pièces, éclats, clés de forge |
 | Donjon de Runes (10 étages) | Palier 3 | 2 essais par jour, puis 2 à acheter | Runes, poussière |
 | Donjon d'Éveil (10 étages) | Palier 7 | 2 essais par jour, puis 2 à acheter | Essence au choix, fragments |
 | Tour (100 paliers, mensuelle) | Palier 15 | Gratuit | Cristaux, fragments |
@@ -188,4 +216,4 @@ Un étage de donjon gagné se **balaie**, avec arrêt sur rune légendaire, sac 
 
 ## Rythme mesuré
 
-`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. Le gardien du premier biome tombe au jour 7, au jour 9 avec deux connexions par jour et au jour 15 avec une seule. Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.
+`npm run sim` fait jouer un joueur très assidu : 4 connexions par jour, tout dépensé au mieux. `GRAINE=3 node tests/sim.mjs 14 4` change la chance du joueur. Sur 8 parties, le gardien du premier biome tombe entre le jour 7 et le jour 13, le plus souvent au jour 9, après environ 6 h de jeu actif (jour 5 à 9 et 4 h avant l'équipement). Un joueur normal ira moins vite. Ce sont des chiffres simulés, à ajuster après de vraies parties.

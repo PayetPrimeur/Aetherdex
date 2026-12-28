@@ -14,6 +14,9 @@ import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
 import * as R from '../js/systems/runes.js';
+import * as E from '../js/systems/gear.js';
+import * as Gc from '../js/data/gear-config.js';
+import * as Rc from '../js/data/runes-config.js';
 import * as Wd from '../js/systems/world.js';
 import * as Wc from '../js/data/world-config.js';
 import * as Q from '../js/systems/quests.js';
@@ -33,7 +36,7 @@ import { activeEvents, weekKey } from '../js/data/events-config.js';
 let n = 0;
 const test = async (name, fn) => { await fn(); n++; console.log('  ok', name); };
 setRandomSource(seeded(1));
-on('mons team runes upgrades', P.invalidateTeam);
+on('mons team runes gear upgrades', P.invalidateTeam);
 await Cat.loadCatalog();
 Q.initQuests();
 
@@ -105,20 +108,60 @@ await test('fusion : niveau, doublons, essences et larme exigés ; fragments en 
   P.levelUp(id, 99); assert(P.fuse(id)); P.levelUp(id, 99); assert.equal(m.lvl, 50); assert(!P.fuse(id), 'larme d\'aube'); S.res.larmes = 1; assert(P.fuse(id)); assert.equal(S.res.larmes, 0);
   assert.equal(m.rank, F.MAX_RANK); assert.equal(F.RANKS[m.rank], 'Aube'); P.levelUp(id, 99); assert.equal(m.lvl, 60); assert(P.fuseCheck(m).max && !P.fuse(id)); assert(P.monPower(m) > d0 * 10); m.copies = 3; assert.equal(P.spare(m), 3); m.copies = 0;
 });
-await test('runes : équiper, échanger, améliorer à +15, recycler sans toucher aux équipées', () => {
-  const ids = Object.keys(S.mons).map(Number), a = R.createRune({ slot: 1, grades: [6, 6], rarity: { mythique: 1 } }), b = R.createRune({ slot: 1 });
-  assert.equal(a.subs.length, 4);
-  R.equip(a.uid, ids[0]); R.equip(b.uid, ids[0]);
-  assert.equal(S.runes[a.uid].on, null); assert.equal(S.mons[ids[0]].runes[0], b.uid);
-  S.res.dust = 1e7; while (a.lvl < 15) R.upgradeRune(a.uid);
-  assert.equal(R.upgradeRune(a.uid), null);
-  R.toggleLock(a.uid);
-  assert.equal(R.recycle([a.uid, b.uid]).n, 0);
-  for (let i = 0; i < 400; i++) R.createRune();
-  assert(R.bagFull());
-  R.autoEquip(ids[0]);
-  S.mons[ids[0]].runes.forEach((u, i) => { assert.equal(S.runes[u].slot, i + 1); assert.equal(S.runes[u].on, ids[0]); });
-  R.recycle(R.massSelection(4, 6).map((r) => r.uid)); assert(R.bagSize() < 10);
+await test('runes : trois effets différents, amélioration jusqu\'au niveau 10, recyclage sans toucher aux équipées', () => {
+  const id = Number(Object.keys(S.mons)[0]), m = S.mons[id], mk = (kind, rarity = 'rare') => R.createRune({ kind, rarity: { [rarity]: 1 } });
+  const a = mk('rempart'), b = mk('rempart', 'epique'), c = mk('epines'), d = mk('souffle'), e = mk('traque');
+  R.equip(a.uid, id); R.equip(b.uid, id); assert.equal(a.on, null); assert.equal(m.runes.filter(Boolean).length, 1);
+  R.equip(c.uid, id); R.equip(d.uid, id); assert.equal(m.runes.filter(Boolean).length, 3); R.equip(e.uid, id, 1); assert.equal(m.runes[1], e.uid); assert.equal(c.on, null); assert.equal(m.runes.length, 3);
+  S.res.dust = 1e9; const f0 = Rc.runeForce(e); while (R.upgradeRune(e.uid)); assert.equal(e.lvl, 10); assert(Rc.runeForce(e) > f0 + 0.49); assert.equal(R.recycle([e.uid]).n, 0);
+  for (let i = 0; i < 300; i++) R.createRune({ rarity: { commun: 1, mythique: 1 } }); assert(R.bagFull()); R.autoEquip(id); assert.equal(new Set(m.runes.map((u) => S.runes[u].kind)).size, 3); for (const u of m.runes) assert.equal(S.runes[u].on, id);
+  R.recycle(R.massSelection(4).map((r) => r.uid)); assert(R.bagSize() < 10); for (const k of Rc.FX_KEYS) assert(!/undefined|NaN|\{/.test(Rc.fxText(k, 0.5)));
+});
+await test('équipement : modèles valides, jets toujours entre le minimum et le maximum, deux pièces jamais identiques', () => {
+  const T = Object.entries(Gc.GEAR); assert.equal(new Set(T.map(([, t]) => t.name)).size, T.length); for (let s = 0; s < 8; s++) for (const r of ['commun', 'rare', 'epique', 'legendaire']) if (s === 0) assert(T.some(([, t]) => t.slot === s && t.rarity === r));
+  for (let s = 1; s < 8; s++) assert(T.filter(([, t]) => t.slot === s).length >= 4, Gc.SLOTS[s].label);
+  for (const [k, t] of T) { assert(t.stats.every(([s, w]) => Gc.STATS[s] && w), k); assert.equal(new Set(t.stats.map(([s]) => s)).size, t.stats.length, k); if (t.fx) assert(Rc.FX[t.fx]); }
+  assert.deepEqual(Object.values(Gc.VEINS).flatMap((v) => v.types).sort(), [...TYPE_KEYS].sort());
+  S.gear = {}; const seen = new Set(); for (let i = 0; i < 200; i++) { const it = E.createGear({ tpl: 'a19' }); seen.add(it.rolls.join()); for (const l of Gc.gearLines(it)) assert(l.v >= l.min - 1e-9 && l.v <= l.max + 1e-9 && l.min > 0 === l.w > 0); } assert(seen.size > 195);
+  for (let i = 0; i < 200; i++) E.createGear({ rarity: { rare: 1 } }); assert(E.gearFull()); assert.equal(E.createGear(), null); S.gear = {};
+});
+await test('équipement : port, transmission du niveau sans perte d\'éclats, meilleur choix, panoplie, fusion, bris', () => {
+  const ids = Object.keys(S.mons).map(Number), id = ids[0], m = S.mons[id]; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.gear = {}; S.res.gold = 1e12; S.res.eclats = 1e6;
+  const p0 = P.monPower(m), a = E.createGear({ tpl: 'rodeur_casque' }), b = E.createGear({ tpl: 'eclipse_casque' }); E.equipGear(a.uid, id); assert.equal(a.on, id); assert(P.monPower(m) > p0);
+  assert.equal(E.levelGear(a.uid, 99), 19); const total = () => S.res.eclats + Object.values(S.gear).reduce((n, i) => n + i.spent, 0), before = total(); assert.equal(a.spent, Gc.eclatsTo(20));
+  E.equipGear(b.uid, id); assert.equal(b.lvl, 20); assert.equal(a.lvl, 1); assert.equal(a.on, null); assert.equal(total(), before); E.equipGear(b.uid, ids[1]); assert.equal(m.gear[1], null); assert.equal(S.mons[ids[1]].gear[1], b.uid);
+  for (const s of ['cape', 'ceinture', 'bottes', 'anneau']) E.createGear({ tpl: `rodeur_${s}` }); E.autoGear(id); assert(m.gear.filter(Boolean).length === 5); const tot = Gc.gearTotals(m.gear.map((u) => S.gear[u])); assert.deepEqual(tot.sets, [{ id: 'rodeur', n: 5 }]); assert(tot.stats.cdmg > 0, 'bonus de 5 pièces');
+  const p1 = P.monPower(m); assert.equal(E.autoGear(id), 0); assert.equal(P.monPower(m), p1);
+  const w = E.createGear({ tpl: 'a14' }); assert(!E.fuseGear(w.uid)); E.levelGear(w.uid, 99); assert(!E.fuseGear(w.uid)); const c = E.createGear({ tpl: 'a14' }); E.lockGear(c.uid); assert(!E.fuseGear(w.uid), 'verrouillé'); E.lockGear(c.uid); assert(E.fuseGear(w.uid)); assert.equal(w.rank, 2); assert(!S.gear[c.uid]); E.levelGear(w.uid, 99); assert.equal(w.lvl, 30);
+  const e0 = S.res.eclats, sp = w.spent, g = E.breakGear([w.uid, b.uid]); assert.equal(g.n, 1); assert(S.gear[b.uid] && !S.gear[w.uid]); assert(S.res.eclats >= e0 + sp); for (const k of Object.keys(g.poincons)) assert(Gc.GEAR.a14.stats.some(([s]) => s === k));
+  const t = E.autoTeamGear(); assert(t >= 0); for (const x of Object.values(S.mons)) x.gear.forEach((u, i) => { if (u) { assert.equal(S.gear[u].on, x.id); assert.equal(Gc.tplOf(S.gear[u]).slot, i); } });
+});
+await test('forge : trois issues, minimum garanti, réserve, plafond, une seule ligne étrangère, probabilités exactes', () => {
+  S.gear = {}; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.res.gold = 1e12; const it = E.createGear({ tpl: 'a8' }), n = { net: 0, echange: 0, rate: 0 };
+  S.res.poincons = {}; assert.equal(E.forge(it.uid, 'atk'), null); S.res.eclats = 80; assert(E.press('atk')); assert.equal(S.res.eclats, 0); assert(!E.press('atk')); assert.equal(S.res.poincons.atk, 1);
+  for (let i = 0; i < 6000; i++) { it.rolls = [0.4, 0.5, 0.5, 0.5]; it.bank = 0; S.res.poincons.atk = 1; n[E.forge(it.uid, 'atk').kind]++; } const o = Gc.forgeOdds({ ...it, rolls: [0.4, 0.5, 0.5, 0.5] }, 'atk'); assert(Math.abs(o.net + o.echange + o.rate - 1) < 1e-9); for (const k of Object.keys(n)) assert(Math.abs(n[k] / 6000 - o[k]) < 0.03, `${k} ${n[k] / 6000} ${o[k]}`);
+  for (let i = 0; i < 4000; i++) { const k = Gc.tplOf(it).stats[i % 4][0]; S.res.poincons[k] = 1; E.forge(it.uid, k); assert(it.rolls.every((r) => r >= 0 && r <= Gc.FORGE.over) && it.bank >= 0); }
+  S.res.poincons = { mag: 500, crit: 5 }; let tries = 0; while (!it.exo && tries++ < 400) E.forge(it.uid, 'mag'); assert.equal(it.exo.k, 'mag'); assert.match(E.forgeBlocker(it, 'crit'), /étrangère/); assert.equal(E.forge(it.uid, 'constructor'), null);
+  const copy = hydrate(JSON.parse(JSON.stringify(S))); assert.deepEqual(copy.gear, S.gear); assert.deepEqual(copy.res, S.res);
+});
+await test('bannière Armes : vedette au plus tard au 80ᵉ, objets créés, coffre plein refusé', () => {
+  S.gear = {}; S.pity.armes = 79; S.res.armes = 1; S.res.crystals = 0; const [x] = G.pull('armes', 1); assert(x.star && x.rarity === 'legendaire' && S.gear[x.item.uid] && Gc.tplOf(x.item).slot === 0); assert.equal(S.pity.armes, 0);
+  S.res.armes = 1000; let last = 0, i = 0; for (; i < 2000; i++) { S.gear = {}; S.res.armes = 1; const [y] = G.pull('armes', 1); if (y.rarity === 'legendaire') last = i; assert(i - last < 80); }
+  S.gear = {}; while (!E.gearFull()) E.createGear(); S.res.armes = 5; assert.equal(G.pull('armes', 1), null); assert.equal(S.res.armes, 5); S.gear = {};
+});
+await test('effets de combat : bouclier, énergie, soins, épines, second souffle, résistances', () => {
+  newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); const foes = K.encounter('campaign', 12).units, mk = (fx, more = {}) => P.teamStats().members.map((u) => ({ ...u, fx, ...more }));
+  const b = B.createBattle({ allies: mk({ rempart: 0.2, etincelle: 40 }), foes, rng: seeded(2) }); for (const u of b.units.filter((x) => x.side === 0)) { assert(Math.abs(u.shield - u.max * 0.2) < 1e-6); assert.equal(u.energy, 70); }
+  for (const k of Rc.FX_KEYS) { const x = B.createBattle({ allies: mk({ [k]: Rc.fxValue(k, 1) }), foes: foes.map((f) => ({ ...f, fx: { [k]: Rc.fxValue(k, 1) } })), rng: seeded(5) }); while (!x.over) { B.step(x, 0.05); for (const u of x.units) assert(Number.isFinite(u.hp) && u.hp >= 0 && u.hp <= u.max + 1e-6 && u.energy <= 100, k); } }
+  const lost = (res) => { const x = B.createBattle({ allies: mk({}, { res }), foes, rng: seeded(6) }); for (let i = 0; i < 100; i++) B.step(x, 0.05); return x.units.filter((u) => u.side === 0).reduce((n, u) => n + u.max - u.hp, 0); };
+  assert(lost(Object.fromEntries(Object.keys(Gc.VEINS).map((v) => [v, 0.6]))) < lost({}) * 0.75);
+});
+await test('partie d\'avant l\'équipement : runes converties, poussière rendue, trois au plus par créature, équipe habillée', () => {
+  newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); const old = JSON.parse(JSON.stringify(S)), id = S.team[0]; old.v = 4; old.runes = {}; delete old.gear; delete old.res.eclats; delete old.res.poincons; old.res.dust = 100; for (const m of Object.values(old.mons)) delete m.gear;
+  ['attaque', 'attaque', 'rage', 'rapidite', 'vie', 'x'].forEach((set, i) => { old.runes['r' + i] = { uid: 'r' + i, set, main: 'atkP', slot: i + 1, grade: 6, rarity: 'epique', lvl: 12, subs: [], spent: 50 }; }); old.mons[id].runes = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'];
+  const h = hydrate(old); assert.equal(Object.keys(h.runes).length, 5); assert.equal(h.res.dust, 350); assert.deepEqual(h.mons[id].runes, ['r0', 'r2', 'r3']); assert.equal(h.runes.r1.on, null); assert(h.outfit); assert.equal(h.mons[id].gear.length, 8);
+  E.outfit(); for (const x of S.team) assert.equal(S.mons[x].gear.filter(Boolean).length, 8);
+  const bad = JSON.parse(JSON.stringify(S)), g = Object.values(bad.gear)[0]; g.rolls = ['x', 99]; g.rank = 77; g.lvl = 999; g.exo = { k: 'constructor' }; bad.gear['<b>'] = g; bad.gear.zz = { tpl: 'constructor' }; const c = hydrate(bad); assert(!c.gear['<b>'] && !c.gear.zz); const k = c.gear[g.uid]; assert(k.rolls.every((r) => r >= 0 && r <= 1.2) && k.rolls.length === Gc.tplOf(k).stats.length && k.rank === 5 && k.lvl === 60 && k.exo === null);
 });
 const fight = (key, floor, type) => { let r = null; if (!K.startBattle(key, floor, type)) return null; const off = on('battleEnd', (x) => { r = x; }); while (!K.C.battle.over) K.tick(0.1); off(); K.leaveBattle(); return r; };
 const strong = () => { S.upgrades.train = S.upgrades.guard = 200; P.invalidateTeam(); };
@@ -160,7 +203,7 @@ await test('donjons : essais par jour, défaite gratuite, balayage après victoi
   strong(); S.player.lvl = 60; S.campaign.best = 50; K.rollSeasons(); const max = K.triesLeft('runes'); assert.equal(max, 2);
   assert.equal(K.sweep('runes', 1, 5), null);
   assert(fight('runes', 1).win); assert.equal(K.triesLeft('runes'), max - 1); assert.equal(S.dungeons.runes, 2);
-  assert.equal(K.extraPrice('runes'), null); assert(!K.buyTry('runes')); const w = K.sweep('runes', 1, 5); assert.equal(w.done, 1); assert.match(w.reason, /essai/); assert(w.loot.runes.length >= 8);
+  assert.equal(K.extraPrice('runes'), null); assert(!K.buyTry('runes')); const w = K.sweep('runes', 1, 5); assert.equal(w.done, 1); assert.match(w.reason, /essai/); assert(w.loot.runes.length >= 3);
   S.res.crystals = 119; assert.equal(K.extraPrice('runes'), 40); assert(K.buyTry('runes')); assert(!K.buyTry('runes')); assert.equal(K.sweep('runes', 1, 5).done, 1); assert.equal(K.extraPrice('runes'), 80); assert(!K.buyTry('runes')); S.res.crystals = 80; assert(K.buyTry('runes')); assert.equal(K.sweep('runes', 1, 5).done, 1); S.res.crystals = 999; assert.equal(K.extraPrice('runes'), null); assert(!K.buyTry('runes'));
   assert(fight('eveil', 1, 'eau').win); assert(S.res.essence.eau > 0);
   S.upgrades.train = S.upgrades.guard = 0; P.invalidateTeam(); S.dungeons.eveil = 10; const left = K.triesLeft('eveil'); assert(!fight('eveil', 10, 'eau').win); assert.equal(K.triesLeft('eveil'), left); S.dungeons.eveil = 2;
@@ -188,9 +231,9 @@ await test('résonance : le 5e niveau tire la collection, dans la limite des ét
   assert.equal(F.resonance([30, 28, 25, 24, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, rank: 1 }, 21), 20); assert.equal(F.effectiveLevel({ lvl: 40, rank: 3 }, 21), 40);
 });
 await test('ancienne partie : créatures et runes conservées, clics remboursés', () => {
-  const old = JSON.parse(JSON.stringify(S)); old.v = 1; old.res.gold = 0; delete old.idle; old.lastSeen = Date.now() - 7200e3;
+  const old = JSON.parse(JSON.stringify(S)); old.v = 1; old.runes = {}; for (const m of Object.values(old.mons)) m.runes = [null, null, null]; old.res.gold = 0; delete old.idle; old.lastSeen = Date.now() - 7200e3;
   old.upgrades = { click: 3, factor: 0, eye: 1, train: 7, gold: 2, beacon: 1 }; old.campaign = { stage: 9, best: 12, wave: 3, auto: true };
-  const h = hydrate(old); assert.deepEqual(h.mons, S.mons); assert.deepEqual(h.runes, S.runes); assert.equal(h.upgrades.train, 7); assert.equal(h.upgrades.guard, 0);
+  const h = hydrate(old); assert.deepEqual(Object.values(h.mons).map((m) => [m.id, m.lvl, m.rank, m.gear]), Object.values(S.mons).map((m) => [m.id, m.lvl, m.rank, m.gear])); assert.equal(h.upgrades.train, 7); assert.equal(h.upgrades.guard, 0);
   assert.equal(h.res.gold, 15 + 17 + 19 + 200); assert.equal(h.campaign.best, 12); assert(h.migrated); assert.equal(h.idle.at, h.lastSeen);
 });
 await test('quêtes : réclamation unique, remise à zéro le lendemain', () => {
@@ -223,10 +266,10 @@ await test('monde : ramassage, repousse, coffre unique, brume respectée', () =>
 await test('sauvegarde : aller-retour fidèle, contenu invalide refusé ou nettoyé', () => {
   const copy = hydrate(JSON.parse(JSON.stringify(S)));
   assert.deepEqual(copy.mons, S.mons); assert.deepEqual(copy.team, S.team); assert.deepEqual(copy.res, S.res);
-  assert.deepEqual(copy.runes, S.runes);
+  assert.deepEqual(copy.runes, S.runes); assert.deepEqual(copy.gear, S.gear);
   assert.throws(() => hydrate({ a: 1 }));
   const bad = JSON.parse(JSON.stringify(S));
-  bad.res.gold = 'NaN'; bad.team = [999999, '<img>', null]; bad.runes = { '"><script>': { set: 'attaque', main: 'atkP' } };
+  bad.res.gold = 'NaN'; bad.team = [999999, '<img>', null]; bad.runes = { '"><script>': { kind: 'rempart' }, ok1: { kind: 'constructor' } };
   const h = hydrate(bad); assert.equal(h.res.gold, 0); assert.deepEqual(h.runes, {}); assert(h.team.every((x) => x === null));
 });
 await test('adaptateur externe : utilisé s\'il est valide, sinon retour au catalogue local', async () => {
@@ -264,7 +307,7 @@ await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucun
   const old = JSON.parse(JSON.stringify(S)); old.v = 2; const ids = Object.keys(old.mons).map(Number).slice(0, 6);
   ids.forEach((id) => { old.mons[id].stars = Math.min(6, RARITIES.indexOf(Cat.byId(id).rarity) + 2); old.mons[id].lvl = 20; }); old.mons[ids[1]].lvl = 5; old.team = ids; old.presets[0].team = [null, null, null, ...ids.slice(3)];
   const h = hydrate(old); assert.deepEqual(h.team, [ids[0], ids[2], ids[3], ids[4], ids[5]]); assert.deepEqual(h.presets[0].team, [null, null, ...ids.slice(3)]);
-  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 4);
+  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 5);
   old.team = [null, null, null, ids[0], ids[1], ids[2]]; old.mons[ids[1]].lvl = 20; assert.equal(hydrate(old).team.filter(Boolean).length, 3);
 });
 await test('aucune capture : seules les Sphères donnent des créatures', () => {
@@ -386,5 +429,5 @@ await test('anciennes étoiles : converties en rang, niveau conservé, échos re
   assert.equal(h.pity.perso, 59); assert.equal(h.res.crystals, 450); assert.equal(h.res.cles, 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
   const bad = JSON.parse(JSON.stringify(h)); bad.pity = { perso: 9999, aube: 'x' }; bad.res.aube = 'x'; bad.mons[l].rank = 99; const b = hydrate(bad); assert.equal(b.pity.perso, 79); assert.equal(b.pity.aube, 0); assert.equal(b.res.aube, 0); assert.equal(b.mons[l].rank, 5);
 });
-assert(State.SAVE_VERSION === 4);
+assert(State.SAVE_VERSION === 5);
 console.log(`${n} tests réussis`);

@@ -7,14 +7,15 @@ import { rand } from '../core/rng.js';
 import { affinity, isFront, TEMPO, RAID_RAGE } from '../core/formulas.js';
 import { NEST_HEAL, SHELL } from '../data/zones-config.js';
 import { ROLES, STATUS, TYPE_KIT } from '../data/skills.js';
+import { veinOf } from '../data/gear-config.js';
 
 export const ALLY = 0, FOE = 1;
 
-/** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss } */
+/** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss, heal, res: {veine: part}, fx: {effet: valeur} } */
 export function createBattle({ allies, foes, time = 90, endless = false, rng = rand }) {
   const make = (s, side) => ({
-    ...s, uid: `${side}-${s.slot}`, side, max: s.hp, hp: s.hp * (s.start ?? 1), energy: Math.min(100, (side === ALLY ? 30 : 10) + (s.spark || 0)), gauge: rng() * 50, cd: 1,
-    st: [], act: null, shield: 0, alive: true, dealt: 0, healed: 0,
+    ...s, uid: `${side}-${s.slot}`, side, max: s.hp, hp: s.hp * (s.start ?? 1), energy: Math.min(100, (side === ALLY ? 30 : 10) + (s.spark || 0) + (s.fx?.etincelle || 0)), gauge: rng() * 50, cd: 1,
+    st: [], act: null, shield: s.hp * (s.fx?.rempart || 0), alive: true, fx: s.fx || {}, moved: false, saved: false, dealt: 0, healed: 0,
     shell: s.trait?.shell ? { left: SHELL.hits, types: s.trait.shell, back: 0 } : null,
   });
   return {
@@ -58,8 +59,13 @@ function strike(B, u, f, mult, { crit = false, apply = 0 } = {}) {
   // Fatigue : passé 45 s, les dégâts montent pour qu'aucun combat ne s'éternise.
   const tired = 1 + Math.max(0, B.t - 45) * 0.03;
   const cover = shellHit(B, u, f);
-  const dmg = cover * atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
+  const boon = 1 + (f.hp / f.max < 0.4 ? u.fx.acharne || 0 : 0) + (u.moved ? 0 : u.fx.premier || 0) + (front(f) ? 0 : u.fx.traque || 0);
+  const guard = front(f) ? Math.max(0, ...alive(B, f.side).map((a) => a.fx.lanterne || 0)) : 0;
+  const dmg = boon * (1 - guard) * (1 - (f.res?.[veinOf(u.sp.types[0])] || 0)) * cover * atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
+  const felt = Math.min(dmg, f.max);                 // les effets en retour se mesurent aux PV réels, pas aux coups démesurés
   damage(B, f, dmg, { from: u, crit: isCrit, aff });
+  if (u.fx.sangsue) heal(B, u, u, felt * u.fx.sangsue);
+  if (f.fx.epines && u.alive) damage(B, u, Math.min(u.max * 0.25, felt * f.fx.epines), { from: f, dot: true });
   if (apply && f.alive) afflict(B, u, [f], apply);
   return dmg;
 }
@@ -86,13 +92,13 @@ function damage(B, f, dmg, { from = null, crit = false, aff = 1, dot = false } =
   if (f.hp <= 0) {
     f.hp = 0; f.alive = false; f.act = null; f.st = []; f.shield = 0; f.energy = 0;
     if (B.focus === f.uid) B.focus = null;
-    if (from) from.energy = Math.min(100, from.energy + 12);
+    if (from) { from.energy = Math.min(100, from.energy + 12); if (from.fx.moisson) heal(B, from, from, from.max * from.fx.moisson); }
     say(B, 'dead', { u: f.uid });
-  }
+  } else if (f.fx.souffle && !f.saved && f.hp < f.max * 0.3) { f.saved = true; heal(B, f, f, f.max * f.fx.souffle); }
 }
 function heal(B, u, f, v) {
   if (!f.alive) return;
-  const got = Math.min(f.max - f.hp, v * (has(f, 'poison') ? 0.5 : 1));
+  const got = Math.min(f.max - f.hp, v * (1 + (u?.heal || 0)) * (has(f, 'poison') ? 0.5 : 1));
   if (got <= 0) return;
   f.hp += got;
   if (u) u.healed += got;
@@ -100,6 +106,7 @@ function heal(B, u, f, v) {
 }
 function shield(B, u, f, v) { f.shield = Math.max(f.shield, v); say(B, 'shield', { u: f.uid }); }
 function put(B, u, f, k, turns = STATUS[k].turns) {
+  if (!STATUS[k].good && f.fx.ecorce && B.rng() < f.fx.ecorce) return;
   const cur = f.st.find((s) => s.k === k);
   if (cur) { cur.left = Math.max(cur.left, turns); cur.atk = u.atk; } else f.st.push({ k, left: turns, atk: u.atk });
   say(B, 'status', { u: f.uid, k });
@@ -194,7 +201,7 @@ export function step(B, dt) {
     c.left -= dt;
     if (c.left <= 0 && !c.hit) {
       c.hit = true; c.left += TEMPO.recover;
-      if (c.u.alive) { ACT.ult(B, c.u); if (c.u.bloom) for (const a of alive(B, c.u.side)) heal(B, null, a, a.max * c.u.bloom); }
+      if (c.u.alive) { ACT.ult(B, c.u); c.u.moved = true; if (c.u.fx.veille) for (const a of alive(B, c.u.side)) if (a !== c.u) a.energy = Math.min(100, a.energy + c.u.fx.veille); if (c.u.bloom) for (const a of alive(B, c.u.side)) heal(B, null, a, a.max * c.u.bloom); }
     }
     else if (c.left <= 0) B.cur = null;
     return check(B);
@@ -211,7 +218,7 @@ export function step(B, dt) {
     if (u.act) {
       const c = u.act;
       c.left -= dt;
-      if (c.left <= 0 && !c.hit) { c.hit = true; c.left += TEMPO.recover; ACT[c.kind](B, u); check(B); if (B.over) return; }
+      if (c.left <= 0 && !c.hit) { c.hit = true; c.left += TEMPO.recover; ACT[c.kind](B, u); u.moved = true; check(B); if (B.over) return; }
       else if (c.left <= 0) u.act = null;
       continue;
     }

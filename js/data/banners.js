@@ -21,6 +21,11 @@ export const BANNERS = {
     rates: { commun: 0, rare: 0.52, epique: 0.36, legendaire: 0.1, mythique: 0.02 },
     desc: 'Les personnages les plus puissants. Vedette mythique garantie au plus tard au 40ᵉ tirage.',
   },
+  armes: {
+    label: 'Armes', key: 'armes', shiny: 0, goal: 'legendaire', soft: 60, hard: 80, step: 0.05, star: 0.5, weapons: true,
+    rates: { commun: 0.556, rare: 0.32, epique: 0.11, legendaire: 0.012, mythique: 0.002 },
+    desc: 'L\'arme vedette est garantie au plus tard au 80ᵉ tirage. Toutes les créatures peuvent la porter.',
+  },
 };
 export const TEN_MIN_RANK = 2;                               // un ×10 contient au moins une épique
 

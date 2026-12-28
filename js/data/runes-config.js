@@ -1,52 +1,39 @@
-// Runes : 6 emplacements, 6 sets, sous-stats aléatoires, amélioration +1 à +15.
+// Runes : 3 par créature. Une rune donne un EFFET de combat, jamais une statistique : la force vient de l'équipement.
+export const RUNE_SLOTS = 3;
+export const RUNE_CAP = 200;
+export const MAX_RUNE_LEVEL = 10;
 
-export const RUNE_CAP = 300;                 // taille du sac
-export const MAX_RUNE_LEVEL = 15;
-
-export const SETS = {
-  attaque:   { label: 'Attaque',   size: 4, stat: 'atkP', value: 0.35, desc: '+35 % Attaque' },
-  rage:      { label: 'Rage',      size: 4, stat: 'cdmg', value: 0.45, desc: '+45 % dégâts critiques' },
-  rapidite:  { label: 'Rapidité',  size: 4, stat: 'speP', value: 0.25, desc: '+25 % Vitesse' },
-  energie:   { label: 'Énergie',   size: 2, stat: 'idle', value: 0.05, desc: '+5 % dans le coffre de veille' },
-  precision: { label: 'Précision', size: 2, stat: 'loot', value: 0.08, desc: '+8 % de butin' },
-  vie:       { label: 'Vie',       size: 2, stat: 'hpP',  value: 0.20, desc: '+20 % PV' },
+// lo, hi : valeur de l'effet pour une force de 0 puis de 1. {v} est remplacé dans le texte.
+export const FX = {
+  rempart:  { label: 'Rempart',        lo: 0.1, hi: 0.5,  text: 'Commence le combat avec un bouclier de {v} de ses PV' },
+  etincelle:{ label: 'Étincelle',      lo: 10,   hi: 55,   raw: true, text: 'Commence avec {v} d\'énergie en plus' },
+  moisson:  { label: 'Moisson',        lo: 0.12, hi: 0.6, text: 'Quand elle abat un ennemi, récupère {v} de ses PV' },
+  epines:   { label: 'Épines',         lo: 0.08, hi: 0.4,  text: 'Renvoie {v} des dégâts reçus' },
+  sangsue:  { label: 'Sangsue',        lo: 0.08, hi: 0.4, text: 'Récupère {v} des dégâts qu\'elle inflige' },
+  acharne:  { label: 'Acharnement',    lo: 0.15, hi: 0.8,  text: 'Inflige {v} de dégâts en plus aux cibles sous 40 % de PV' },
+  premier:  { label: 'Premier geste',  lo: 0.25, hi: 1.3,  text: 'Sa première action inflige {v} de dégâts en plus' },
+  souffle:  { label: 'Second souffle', lo: 0.12, hi: 0.55, text: 'Une fois par combat, sous 30 % de PV, récupère {v} de ses PV' },
+  veille:   { label: 'Veille',         lo: 6,    hi: 30,   raw: true, text: 'Son ultime donne {v} d\'énergie à ses alliés' },
+  traque:   { label: 'Traque',         lo: 0.12, hi: 0.6, text: 'Inflige {v} de dégâts en plus à la ligne arrière' },
+  ecorce:   { label: 'Écorce',         lo: 0.25, hi: 1, text: '{v} de chances d\'ignorer une altération' },
+  lanterne: { label: 'Garde',          lo: 0.03, hi: 0.18, text: 'Tant qu\'elle est debout, la ligne avant subit {v} de dégâts en moins' },
 };
+export const FX_KEYS = Object.keys(FX);
+export const fxValue = (k, force) => FX[k].lo + (FX[k].hi - FX[k].lo) * Math.min(1, Math.max(0, force));
+export const fxText = (k, force) => FX[k].text.replace('{v}', FX[k].raw ? Math.round(fxValue(k, force)) : `${(fxValue(k, force) * 100).toFixed(fxValue(k, force) < 0.1 ? 1 : 0).replace('.', ',')} %`);
 
-// v = valeur d'une stat principale 6★ au niveau 0 ; up = gain par niveau ; sub = [min, max] d'une sous-stat 6★.
-export const RUNE_STATS = {
-  atkF: { label: 'Attaque',         flat: true, v: 12,   up: 2.4,   sub: [4, 9] },
-  hpF:  { label: 'PV',              flat: true, v: 16,   up: 3.2,   sub: [6, 12] },
-  defF: { label: 'Défense',         flat: true, v: 12,   up: 2.4,   sub: [4, 9] },
-  atkP: { label: 'Attaque %',       v: 0.11, up: 0.026, sub: [0.04, 0.08], weight: 3 },
-  hpP:  { label: 'PV %',            v: 0.11, up: 0.026, sub: [0.04, 0.08], weight: 2.6 },
-  defP: { label: 'Défense %',       v: 0.11, up: 0.026, sub: [0.04, 0.08], weight: 2.2 },
-  speP: { label: 'Vitesse %',       v: 0.07, up: 0.018, sub: [0.03, 0.06], weight: 3 },
-  crit: { label: 'Taux critique',   v: 0.07, up: 0.018, sub: [0.03, 0.06], weight: 3.4 },
-  cdmg: { label: 'Dégâts critiques',v: 0.12, up: 0.030, sub: [0.04, 0.07], weight: 2 },
-  loot: { label: 'Butin',           v: 0,    up: 0,     sub: [0.02, 0.04], weight: 1 },
+/** Effets conseillés par rôle, du plus utile au moins utile. */
+export const FX_FOR = {
+  gardien: ['lanterne', 'rempart', 'souffle', 'epines', 'ecorce', 'etincelle'], lame: ['sangsue', 'acharne', 'souffle', 'moisson', 'premier', 'rempart'],
+  arcaniste: ['etincelle', 'acharne', 'premier', 'veille', 'sangsue', 'traque'], traqueur: ['traque', 'acharne', 'premier', 'etincelle', 'moisson', 'sangsue'],
+  soutien: ['veille', 'etincelle', 'ecorce', 'souffle', 'rempart', 'lanterne'],
 };
-export const SUB_KEYS = Object.keys(RUNE_STATS);
+const BASE = { commun: 0, rare: 0.12, epique: 0.24, legendaire: 0.38, mythique: 0.5 };
+/** Force de 0 à 1 : la rareté fixe le départ, le niveau fait la moitié du chemin. */
+export const runeForce = (r) => BASE[r.rarity] + 0.5 * r.lvl / MAX_RUNE_LEVEL;
+const COST = { commun: 1, rare: 1.4, epique: 2, legendaire: 3, mythique: 4.5 };
+export const upgradeCost = (r) => Math.round(25 * 1.5 ** r.lvl * COST[r.rarity]);
+export const recycleValue = (r) => Math.round(12 * COST[r.rarity] + r.spent * 0.6);
 
-// Stats principales possibles par emplacement (1 à 6).
-export const SLOT_MAIN = {
-  1: ['atkF'],
-  2: ['atkP', 'speP', 'hpP', 'defP'],
-  3: ['defF'],
-  4: ['crit', 'cdmg', 'atkP', 'hpP'],
-  5: ['hpF'],
-  6: ['atkP', 'hpP', 'defP'],
-};
-
-export const gradeMult = (grade) => 0.35 + grade * 0.65 / 6;
-/** Valeur actuelle de la stat principale (+20 % au niveau 15). */
-export function mainValue(rune) {
-  const s = RUNE_STATS[rune.main];
-  const v = (s.v + s.up * rune.lvl) * gradeMult(rune.grade) * (rune.lvl >= MAX_RUNE_LEVEL ? 1.2 : 1);
-  return s.flat ? Math.round(v) : v;
-}
-
-/** Chance de réussite pour passer de lvl à lvl+1. Un échec ne coûte que la poussière. */
-export const upgradeChance = (lvl) => (lvl < 3 ? 1 : lvl < 6 ? 0.9 : lvl < 9 ? 0.75 : lvl < 12 ? 0.6 : 0.45);
-export const upgradeCost = (rune) => Math.round((4 + rune.grade * 2) * 1.17 ** rune.lvl);
-export const recycleValue = (rune) =>
-  Math.round((3 + rune.grade * 3) * (1 + rune.subs.length * 0.35) + rune.spent * 0.5);
+/** Anciennes runes de statistiques (avant la version 5) : chaque famille devient l'effet le plus proche. */
+export const FROM_SET = { attaque: 'acharne', rage: 'premier', rapidite: 'etincelle', energie: 'veille', precision: 'moisson', vie: 'rempart' };

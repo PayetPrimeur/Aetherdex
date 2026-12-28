@@ -21,7 +21,7 @@ function gate() {
   const c = EXTRAS[zone].expedition, top = Exp.best(zone), first = tier > top;
   return `<h1>${esc(c.name)}</h1><p>${EXPED.steps} étapes, puis plus de retour. Tes créatures gardent leurs blessures d'un combat à l'autre, et tu peux remplacer celles qui tombent.</p>
     ${top ? `<div class="row between"><button class="btn" data-act="exTier" data-d="-1" ${tier > 1 ? '' : 'disabled'} aria-label="Moins profond">−</button><b>Profondeur <span class="num">${tier}</span></b><button class="btn" data-act="exTier" data-d="1" ${tier <= top ? '' : 'disabled'} aria-label="Plus profond">+</button></div>` : ''}
-    <div class="note"><b>Au bout</b><br>${rewardTxt(expedReward(tier))} et une rune${first ? `<br>Première fois : ${rewardTxt(expedFirst(tier))}${tier === 1 && c.piece ? `, et ${PIECES[c.piece].name} de la lanterne` : ''}` : ''}</div>
+    <div class="note"><b>Au bout</b><br>${rewardTxt(expedReward(tier))}, deux pièces d'équipement et une rune${first ? `<br>Première fois : ${rewardTxt(expedFirst(tier))}${tier === 1 && c.piece ? `, et ${PIECES[c.piece].name} de la lanterne` : ''}` : ''}</div>
     <p class="small">Aucune limite : tu peux recommencer autant que tu veux.</p>
     <button class="btn main full" data-act="exStart" ${S.team.some(Boolean) ? '' : 'disabled'}>${S.team.some(Boolean) ? 'Descendre' : 'Il te faut une équipe'}</button>`;
 }

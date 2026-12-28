@@ -1,5 +1,5 @@
 // Courbe du début : 60 débutants, des graines différentes. Usage : node tests/debutant.mjs
-// passif : tire 10 créatures et n'améliore jamais rien. novice : dépense son or en niveaux, sans runes, ni coffre, ni étoiles.
+// passif : tire 10 créatures et n'améliore jamais rien. novice : dépense son or en niveaux, et touche « Équiper toute l'équipe », sans renforcer ses pièces, ni runes, ni coffre, ni fusion.
 import { S, newGame } from '../js/core/state.js';
 import { setRandomSource, seeded } from '../js/core/rng.js';
 import { on } from '../js/core/events.js';
@@ -7,11 +7,12 @@ import { loadCatalog } from '../js/data/catalog-provider.js';
 import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
+import { autoTeamGear } from '../js/systems/gear.js';
 
 import { explore, expedition } from './auto.mjs';
 import * as Exp from '../js/systems/expedition.js';
 
-await loadCatalog(); on('mons team runes upgrades hero', P.invalidateTeam);
+await loadCatalog(); on('mons team runes gear upgrades hero', P.invalidateTeam);
 const N = 60, stages = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40];
 let r; on('battleEnd', (x) => { r = x; });
 const fight = (k, f, t) => { if (!K.startBattle(k, f, t)) return false; while (!K.C.battle.over) K.tick(0.1); K.leaveBattle(); return r.win; };
@@ -21,6 +22,7 @@ function run(kind, seed) {
   const log = {};
   for (let fails = 0; fails < 3 && S.campaign.best <= 40;) {
     const s = S.campaign.best;
+    if (kind === 'novice') autoTeamGear();
     if (kind === 'novice') for (let go = true; go;) { go = false; for (const id of S.team.filter(Boolean).sort((a, b) => S.mons[a].lvl - S.mons[b].lvl)) if (P.levelUp(id, 1)) { go = true; break; } }
     if (s >= 5) { if (ravine == null) ravine = expedition(fight, 'lisiere'); explore(fight); if (K.blocker('campaign', s)) break; }
     const e = K.encounter('campaign', s), ratio = P.teamStats().power / e.power;

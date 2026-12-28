@@ -63,6 +63,6 @@ export const BLESSINGS = {
   etincelle: { name: 'Étincelle',   who: 'tous', energy: 25 },
 };
 /** Récompenses : modestes à chaque fois, car on peut recommencer sans limite. first : première victoire d'une profondeur. */
-export const expedReward = (tier) => ({ dust: 30 + tier * 15, frags: 8 + tier * 3 });
+export const expedReward = (tier) => ({ dust: 30 + tier * 15, eclats: 12 + tier * 6, frags: 8 + tier * 3 });
 export const expedFirst = (tier) => ({ cles: 1 + (tier === 1 ? 1 : 0), ...(tier % 5 === 0 ? { aube: 1 } : {}), ...(tier % 10 === 0 ? { larmes: 1 } : {}) });
-export const expedRune = (tier) => ({ grades: [1, Math.min(5, 1 + Math.ceil(tier / 2))], rarity: { commun: 25, rare: 45, epique: 24, legendaire: 6 } });
+export const expedRune = (tier) => ({ rarity: { commun: 25, rare: 45, epique: 22 + tier, legendaire: 6 + tier * 0.5 } });

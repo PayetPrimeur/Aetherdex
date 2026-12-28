@@ -19,6 +19,8 @@ import * as Battle from './ui/battle-view.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
+import * as Gear from './ui/gear-view.js';
+import { outfit } from './systems/gear.js';
 import * as Dungeons from './ui/dungeons-view.js';
 import * as Intro from './ui/intro-view.js';
 import { announce } from './ui/hero-view.js';
@@ -32,6 +34,7 @@ const VIEWS = {
   spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
   runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
+  equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
@@ -73,7 +76,7 @@ function greet() {
 function settle() {
   const mine = P.teamStats().power;
   while (S.campaign.best > 1 && K.encounter('campaign', S.campaign.best).power > mine * 1.05) S.campaign.best--;
-  for (const k of ['runes', 'eveil']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : null).power > mine * 1.05) S.dungeons[k]--;
+  for (const k of ['forge', 'runes', 'eveil']) while (S.dungeons[k] > 1 && K.encounter(k, S.dungeons[k], k === 'eveil' ? 'feu' : null).power > mine * 1.05) S.dungeons[k]--;
   delete S.migrated;
   save(true);
 }
@@ -89,7 +92,8 @@ async function start() {
   const existing = load(await restore());
   if (S.migrated) settle();
 
-  on('mons team runes upgrades hero', P.invalidateTeam);              // à brancher avant toute vue
+  on('mons team runes gear upgrades hero', P.invalidateTeam);              // à brancher avant toute vue
+  if (S.outfit) { delete S.outfit; outfit(); save(true); setTimeout(() => toast('L\'équipement remplace les anciennes runes : ton équipe a reçu un jeu complet.'), 2500); }
   initQuests();
   K.rollSeasons();
   initToasts();
@@ -106,7 +110,7 @@ async function start() {
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
-  on('mons team runes quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
+  on('mons team runes gear quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
 
   World.init();
   on('battleStart', () => { if (current) leavePanel(); });
@@ -129,7 +133,7 @@ async function start() {
     drawTop(); refreshNeeds(); announce();
     if (!dirtyViews.size) return;
     const topics = [...dirtyViews]; dirtyViews.clear();
-    if (topics.some((t) => ['mons', 'team', 'runes', 'upgrades', 'hero'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
+    if (topics.some((t) => ['mons', 'team', 'runes', 'gear', 'upgrades', 'hero'].includes(t))) { if (!document.activeElement?.matches?.('dialog select, dialog textarea')) refreshDialog(); }
     const editing = document.activeElement?.matches?.('#view select');
     if (current && !editing && VIEWS[current].on.some((t) => topics.includes(t))) VIEWS[current].mod.render($('#view'));
     refreshNeeds();

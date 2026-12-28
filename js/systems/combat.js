@@ -20,6 +20,8 @@ import { beaten, guardian } from './story.js';
 import { eventMult, dayKey, monthKey } from '../data/events-config.js';
 import { classXp, teamStats, playerXp, grant, pay, track } from './progression.js';
 import { createRune, bagFull } from './runes.js';
+import { createGear, gearFull } from './gear.js';
+import { armorRarity } from '../data/gear-config.js';
 import * as B from './battle.js';
 
 /** Combat en cours (jamais sauvegardé). */
@@ -95,7 +97,7 @@ export function rollSeasons(now = Date.now()) {
   const m = monthKey(now), d = dayKey(now);
   if (S.tower.season !== m) { S.tower.season = m; S.tower.floor = 1; changed('dungeons'); }
   if (S.raid.day !== d) { S.raid.day = d; S.raid.tries = 0; changed('dungeons'); }
-  if (S.tries.day !== d) { S.tries = { day: d, runes: 0, eveil: 0, runesPlus: 0, eveilPlus: 0 }; changed('dungeons'); }
+  if (S.tries.day !== d) { S.tries = { day: d, forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 }; changed('dungeons'); }
 }
 /** Essais restants aujourd'hui, ou Infinity si le mode n'a pas de limite. */
 export const triesLeft = (key = 'raid') => (key === 'raid' ? D.DUNGEONS.raid.tries - S.raid.tries : D.DUNGEONS[key].tries ? D.DUNGEONS[key].tries + (S.tries[key + 'Plus'] || 0) - (S.tries[key] || 0) : Infinity);
@@ -125,6 +127,7 @@ export function blocker(key, floor, type = null) {
   if (floor > maxFloor(key)) return 'Étage verrouillé';
   if (triesLeft(key) <= 0) return 'Plus d\'essai aujourd\'hui';
   if (key === 'runes' && bagFull()) return 'Sac de runes plein';
+  if (key === 'forge' && gearFull()) return 'Coffre d\'équipement plein';
   return null;
 }
 
@@ -161,15 +164,19 @@ export const setFocus = (uid) => C.battle && B.setFocus(C.battle, uid);
 /** Abandon : rien n'est perdu, sauf un essai de raid déjà entamé. */
 export function leaveBattle() { C.battle = null; C.ctx = null; }
 
+const emptyLoot = () => ({ gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [] });
+/** Ajoute des pièces d'armure au butin. */
+function dropGear(loot, n, rarity) { for (let i = 0; i < n; i++) { const it = createGear({ rarity }); if (it) loot.gear.push(it); } }
 function finish() {
   const b = C.battle, x = C.ctx;
   const win = b.over === 'win' || x.key === 'raid';
-  const loot = { gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, essence: {}, runes: [] };
+  const loot = emptyLoot();
   if (x.key === 'exped') {
     const out = Exp.afterFight(b.units.filter((u) => u.side === B.ALLY), win);
     x.done = out.done;
     if (out.reward) take(loot, out.reward);
     if (out.rune) { const rune = createRune(out.rune); if (rune) loot.runes.push(rune); }
+    if (out.gear) dropGear(loot, 2, out.gear);
     if (win) playerXp((x.boss ? 12 : 4) * eventMult('xp'));
   }
   if (win) {
@@ -208,12 +215,13 @@ function winCampaign(stage, loot) {
   const t = teamStats(), boss = F.isBossStage(stage);
   take(loot, {
     gold: F.winGold(stage) * (boss ? 3 : 1) * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'),
-    crystals: F.firstClearCrystals(stage), cles: MINIBOSS[stage] ? 3 : boss ? 1 : 0, aube: MINIBOSS[stage] ? 1 : 0, dust: boss ? 20 + stage : 4,
+    crystals: F.firstClearCrystals(stage), cles: MINIBOSS[stage] ? 3 : boss ? 1 : 0, armes: MINIBOSS[stage] ? 3 : boss ? 1 : 0, aube: MINIBOSS[stage] ? 1 : 0, dust: boss ? 20 + stage : 4, eclats: boss ? 15 + stage : 3,
   });
   if (boss) {
-    const rune = createRune({ grades: [1, Math.min(5, 1 + Math.floor(stage / 20))], rarity: { rare: 50, epique: 35, legendaire: 13, mythique: 2 } });
+    dropGear(loot, 2, armorRarity(1 + Math.min(9, stage / 12)));
+    const rune = chance(0.5) && createRune({ rarity: { commun: 20, rare: 45, epique: 27, legendaire: 7, mythique: 1 } });
     if (rune) loot.runes.push(rune);
-  }
+  } else if (stage <= 4 || chance(0.3)) dropGear(loot, 1, armorRarity(1 + Math.min(9, stage / 12)));
   playerXp((boss ? 20 : 6) * eventMult('xp'));
   S.campaign.best = stage + 1;
   track('stage');
@@ -232,9 +240,13 @@ function rewards(key, floor, type, loot, score = 0) {
   }
   track('dungeon');
   playerXp((6 + floor * 2) * eventMult('xp'));
+  if (key === 'forge') {
+    dropGear(loot, D.GEAR_PER_RUN, armorRarity(floor));
+    take(loot, { eclats: Math.round(D.eclatGain(floor) * bonus), armes: chance(0.5) ? 1 : 0 });
+  }
   if (key === 'runes') {
     for (let i = 0; i < Math.round(D.RUNES_PER_RUN * eventMult('runes')); i++) {
-      const rune = createRune({ grades: D.runeGrades(floor), rarity: D.runeRarity(floor) });
+      const rune = createRune({ rarity: D.runeRarity(floor) });
       if (rune) loot.runes.push(rune);
     }
     take(loot, { dust: Math.round((50 + floor * 45) * bonus), cles: chance(0.3) ? 1 : 0 });
@@ -253,7 +265,7 @@ function rewards(key, floor, type, loot, score = 0) {
   }
   if (floor === S.dungeons[key]) {
     S.dungeons[key]++;
-    take(loot, { cles: 1 });
+    take(loot, key === 'forge' ? { armes: 2 } : { cles: 1 });
     if (floor < d.floors) emit('toast', { text: `${d.label} : étage ${floor + 1} débloqué, étage ${floor} balayable`, rarity: 'epique' });
   }
 }
@@ -261,7 +273,7 @@ function rewards(key, floor, type, loot, score = 0) {
 /** Balayage : rejoue instantanément un étage déjà gagné. S'arrête selon les mêmes conditions qu'une série. */
 export function sweep(key, floor, runs, { type = null, stopRare = false } = {}) {
   if (!isCleared(key, floor)) return null;
-  const loot = { gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, essence: {}, runes: [] };
+  const loot = emptyLoot();
   let done = 0, reason = 'Série terminée';
   while (done < runs) {
     const why = blocker(key, floor);

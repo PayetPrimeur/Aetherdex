@@ -20,7 +20,7 @@ import { LESSONS } from '../data/lessons.js';
 
 const { C } = K;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let el = null, nodes = {}, ctx = null, parts = [], W = 0, H = 0, dpr = 1, prev = 0, chain = 0, result = null, runes = [];
+let el = null, nodes = {}, ctx = null, parts = [], W = 0, H = 0, dpr = 1, prev = 0, chain = 0, result = null;
 
 // Position des 5 emplacements, en % du terrain, côté allié : 2 devant, 3 derrière. L'ennemi est en miroir.
 const POS = [[36, 49], [36, 78], [14, 37], [16, 64], [14, 91]];
@@ -221,14 +221,14 @@ export function frame(now) {
 on('battleStart', build);
 on('battleEnd', (r) => {
   if (!el) return;
-  result = r; runes = r.loot.runes;
+  result = r;
   const next = r.win && (r.key === 'campaign' || r.key === 'tour') && !K.blocker(r.key, r.floor + 1);
   sfx.reveal(r.win ? 3 : 0); haptic(r.win ? 'heavy' : 'medium');
   const head = r.key === 'raid' ? (r.record ? 'Nouveau record' : 'Raid terminé') : r.done === 'fin' ? 'Expédition réussie' : r.done === 'perdu' ? 'Expédition perdue' : r.win ? 'Victoire' : r.reason === 'time' ? 'Temps écoulé' : 'Défaite';
   const top = r.mvp[0], peak = Math.max(1, top.dealt + top.healed);
   el.end.innerHTML = `<div class="bt-end ${r.win ? 'win' : ''}"><div class="bt-card">
     <h1>${head}</h1><p class="small">${title(r)}, ${duration(r.time)}${r.key === 'raid' ? `. ${fmt(r.score)} dégâts, rang ${r.tier}` : ''}</p>
-    ${r.win ? lootHtml(r.loot) + heroLine() : r.key === 'exped' ? '<p>Tu gardes l\'or et les objets trouvés en route. Retente quand tu veux : les portes seront différentes.</p>' : `<p>${r.boss ? 'Ce boss mesure ta puissance. Les donjons de l\'Arche, les runes et la fusion font la différence.' : 'Monte des niveaux, équipe des runes, ou change de formation. Ouvrir le coffre de veille aide aussi.'} Cette défaite ne t\'a rien coûté.</p>`}
+    ${r.win ? lootHtml(r.loot) + heroLine() : r.key === 'exped' ? '<p>Tu gardes l\'or et les objets trouvés en route. Retente quand tu veux : les portes seront différentes.</p>' : `<p>${r.boss ? 'Ce boss mesure ta puissance. Les donjons de l\'Arche, l\'équipement, les runes et la fusion font la différence.' : 'Monte des niveaux, équipe tes créatures, ou change de formation. Ouvrir le coffre de veille aide aussi.'} Cette défaite ne t\'a rien coûté.</p>`}
     <ul class="mvp">${r.mvp.map((u) => `<li>${img(u.sp, u.shiny)}<div class="bar"><i style="transform:scaleX(${((u.dealt + u.healed) / peak).toFixed(3)});background:${TYPES[u.sp.types[0]].color}"></i></div><small>${fmt(u.dealt)}${u.healed >= 1 ? ` et ${fmt(u.healed)} soins` : ''}</small></li>`).join('')}</ul>
     ${next ? `<label class="check"><input type="checkbox" data-change="chainSet" ${S.settings.chain ? 'checked' : ''}> Enchaîner automatiquement</label>` : ''}
     <div class="row"><button class="btn line grow" data-act="leave">${r.key === 'exped' && !r.done ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${next ? '<button class="btn main grow" data-act="nextFight">Palier suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Changer la formation</button>`}</div></div></div>`;
@@ -240,7 +240,6 @@ function nextFight() {
   if (why) return close();
   K.leaveBattle(); K.startBattle(key, to, type);
 }
-export const battleRunes = () => runes;
 
 action('leave', close);
 /** Hors enchaînement automatique, on repasse par la préparation. */

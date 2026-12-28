@@ -1,119 +1,70 @@
-// Runes : création, équipement, amélioration, tri, recyclage.
+// Runes à effets : création, équipement, amélioration, recyclage.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
-import { rand, randInt, pick, weighted, chance, uid } from '../core/rng.js';
+import { pick, weighted, uid } from '../core/rng.js';
 import { RARITY } from '../data/types.js';
 import * as R from '../data/runes-config.js';
 import { byId } from '../data/catalog-provider.js';
 import { roleOf } from '../data/skills.js';
-import { pay, grant, track, monStats } from './progression.js';
+import { pay, grant, track } from './progression.js';
 
 export const runeList = () => Object.values(S.runes);
 export const bagSize = () => runeList().length;
 export const bagFull = () => bagSize() >= R.RUNE_CAP;
 
-function rollSub(rune) {
-  const taken = [rune.main, ...rune.subs.map((s) => s.k)];
-  const k = pick(R.SUB_KEYS.filter((x) => !taken.includes(x)));
-  return { k, v: subRoll(k, rune.grade) };
-}
-function subRoll(k, grade) {
-  const [a, b] = R.RUNE_STATS[k].sub;
-  const v = (a + (b - a) * rand()) * R.gradeMult(grade);
-  return R.RUNE_STATS[k].flat ? Math.max(1, Math.round(v)) : Math.round(v * 1000) / 1000;
-}
-
-/** Crée une rune et l'ajoute au sac. Renvoie null si le sac est plein. */
-export function createRune({ grades = [1, 1], rarity = { commun: 1 }, slot, set } = {}) {
+/** Crée une rune. Renvoie null si le sac est plein. */
+export function createRune({ rarity = { commun: 1 }, kind } = {}) {
   if (bagFull()) return null;
-  const s = slot || randInt(1, 6);
-  const rune = {
-    uid: uid(), set: set || pick(Object.keys(R.SETS)), slot: s, grade: randInt(...grades), rarity: weighted(rarity),
-    main: pick(R.SLOT_MAIN[s]), lvl: 0, subs: [], spent: 0, lock: false, on: null, fresh: true,
-  };
-  for (let i = 0; i < RARITY[rune.rarity].rank; i++) rune.subs.push(rollSub(rune));
+  const rune = { uid: uid(), kind: kind || pick(R.FX_KEYS), rarity: weighted(rarity), lvl: 0, spent: 0, lock: false, on: null };
   S.runes[rune.uid] = rune;
-  track('rune');
-  changed('runes');
+  track('rune'); changed('runes');
   return rune;
 }
-
-export function equip(runeId, monId) {
+/** Une créature ne porte jamais deux fois le même effet : la nouvelle rune prend la place de l'ancienne. */
+export function equip(runeId, monId, slot = null) {
   const rune = S.runes[runeId], mon = S.mons[monId];
-  if (!rune || !mon) return;
+  if (!rune || !mon) return false;
   unequip(runeId, true);
-  const old = mon.runes[rune.slot - 1];
-  if (old) S.runes[old].on = null;
-  mon.runes[rune.slot - 1] = runeId;
-  rune.on = mon.id; rune.fresh = false;
+  const same = mon.runes.findIndex((u) => u && S.runes[u].kind === rune.kind);
+  let at = same >= 0 ? same : slot != null && slot >= 0 && slot < R.RUNE_SLOTS ? slot : mon.runes.indexOf(null);
+  if (at < 0) at = 0;
+  if (mon.runes[at]) S.runes[mon.runes[at]].on = null;
+  mon.runes[at] = runeId; rune.on = mon.id;
   changed('runes', 'mons');
+  return true;
 }
 export function unequip(runeId, silent = false) {
   const rune = S.runes[runeId];
   if (rune?.on == null) return;
   const m = S.mons[rune.on];
-  if (m) m.runes[rune.slot - 1] = null;
+  if (m) m.runes = m.runes.map((u) => (u === runeId ? null : u));
   rune.on = null;
   if (!silent) changed('runes', 'mons');
 }
-
-// Ce que chaque rôle attend de ses runes (exposants d'attaque, de résistance et de vitesse).
-const WANT = { gardien: [0.3, 1, 0.3], lame: [0.8, 0.5, 0.4], arcaniste: [1, 0.3, 0.5], traqueur: [1, 0.2, 0.7], soutien: [0.5, 0.7, 0.8] };
-function fit(mon, runes) {
-  const b = monStats(mon, runes).battle, [a, e, v] = WANT[roleOf(byId(mon.id))];
-  return (b.atk * (1 + b.crit * b.cdmg)) ** a * (b.hp / 7 + b.def * 1.2) ** e * b.spd ** v;
-}
-/** Équipe les meilleures runes libres selon le rôle ; plusieurs passes pour laisser les sets se former. */
+/** Meilleures runes libres : l'effet conseillé pour le rôle compte autant que la force. */
 export function autoEquip(monId) {
-  const mon = S.mons[monId], next = [...mon.runes];
-  const free = runeList().filter((r) => r.on == null || r.on === mon.id);
-  for (let pass = 0, moved = true; moved && pass < 4; pass++) {
-    moved = false;
-    for (let slot = 1; slot <= 6; slot++) {
-      let best = next[slot - 1], top = best ? fit(mon, next) : -1;
-      for (const r of free) {
-        if (r.slot !== slot) continue;
-        const v = fit(mon, next.map((u, i) => (i === slot - 1 ? r.uid : u)));
-        if (v > top * 1.0001) { top = v; best = r.uid; }
-      }
-      if (best !== next[slot - 1]) { next[slot - 1] = best; moved = true; }
-    }
-  }
-  let swaps = 0;
-  next.forEach((u, i) => {
-    if (u === mon.runes[i]) return;
-    if (mon.runes[i]) S.runes[mon.runes[i]].on = null;
-    S.runes[u].on = mon.id; S.runes[u].fresh = false; swaps++;
-  });
-  if (swaps) { mon.runes = next; changed('runes', 'mons'); }
+  const mon = S.mons[monId], want = R.FX_FOR[roleOf(byId(mon.id))], best = {};
+  const score = (r) => (0.35 + R.runeForce(r)) * (want.includes(r.kind) ? 1.6 - want.indexOf(r.kind) * 0.12 : 0.5);
+  for (const r of runeList()) if ((r.on == null || r.on === mon.id) && (!best[r.kind] || score(r) > score(best[r.kind]))) best[r.kind] = r;
+  const next = Object.values(best).sort((a, b) => score(b) - score(a)).slice(0, R.RUNE_SLOTS).map((r) => r.uid);
+  const swaps = next.filter((u) => !mon.runes.includes(u)).length;
+  if (!swaps) return 0;
+  for (const u of mon.runes) if (u) S.runes[u].on = null;
+  mon.runes = Array.from({ length: R.RUNE_SLOTS }, (_, i) => next[i] || null);
+  for (const u of next) S.runes[u].on = mon.id;
+  changed('runes', 'mons');
   return swaps;
 }
-
-/** Une tentative d'amélioration. Tous les 3 niveaux : une sous-stat gagnée ou renforcée. */
 export function upgradeRune(runeId) {
   const r = S.runes[runeId];
-  if (!r || r.lvl >= R.MAX_RUNE_LEVEL) return null;
+  if (!r || r.lvl >= R.MAX_RUNE_LEVEL) return false;
   const cost = R.upgradeCost(r);
-  if (!pay({ dust: cost })) return null;
-  r.spent += cost; r.fresh = false;
-  track('runeTry');
-  if (!chance(R.upgradeChance(r.lvl))) { changed('runes'); return { ok: false }; }
-  r.lvl++;
-  let gain = null;
-  if (r.lvl % 3 === 0 && r.lvl < R.MAX_RUNE_LEVEL) {
-    if (r.subs.length < 4) { gain = rollSub(r); r.subs.push(gain); }
-    else {
-      const s = pick(r.subs); const add = subRoll(s.k, r.grade);
-      s.v = Math.round((s.v + add) * 1000) / 1000; gain = { k: s.k, v: add };
-    }
-  }
+  if (!pay({ dust: cost })) return false;
+  r.spent += cost; r.lvl++;
   track('runeUp'); changed('runes', 'mons');
-  if (r.lvl % 3 === 0) emit('key');
-  return { ok: true, gain };
+  return true;
 }
-
-export function toggleLock(runeId) { const r = S.runes[runeId]; r.lock = !r.lock; r.fresh = false; changed('runes'); }
-
+export function toggleLock(runeId) { const r = S.runes[runeId]; r.lock = !r.lock; changed('runes'); }
 /** Recycle une liste de runes. Équipées et verrouillées sont toujours épargnées. */
 export function recycle(ids) {
   let dust = 0, n = 0;
@@ -122,17 +73,7 @@ export function recycle(ids) {
     if (!r || r.lock || r.on != null) continue;
     dust += R.recycleValue(r); delete S.runes[id]; n++;
   }
-  if (n) { grant({ dust }); track('recycle', n); changed('runes'); }
+  if (n) { grant({ dust }); track('recycle', n); changed('runes'); emit('key'); }
   return { n, dust };
 }
-/** Runes libres respectant un filtre de recyclage en masse. */
-export const massSelection = (maxRarityRank, maxGrade) =>
-  runeList().filter((r) => !r.lock && r.on == null && r.lvl === 0 && RARITY[r.rarity].rank <= maxRarityRank && r.grade <= maxGrade);
-
-/** Note indicative : somme des stats rapportées à leur maximum. */
-export function runeScore(r) {
-  let s = R.mainValue(r) / (R.RUNE_STATS[r.main].v + R.RUNE_STATS[r.main].up * 15) * 40;
-  for (const x of r.subs) s += (x.v / R.RUNE_STATS[x.k].sub[1]) * 10 * Math.min(1.5, R.RUNE_STATS[x.k].weight ?? 0.6);
-  return Math.round(s);
-}
-export const runeValue = (k, v) => (R.RUNE_STATS[k].flat ? `+${Math.round(v)}` : `+${(v * 100).toFixed(1).replace('.', ',')} %`);
+export const massSelection = (maxRank) => runeList().filter((r) => !r.lock && r.on == null && r.lvl === 0 && RARITY[r.rarity].rank <= maxRank);

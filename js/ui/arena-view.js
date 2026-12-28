@@ -4,11 +4,12 @@ import { on } from '../core/events.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
 import { TYPES, RARITY } from '../data/types.js';
-import { SETS } from '../data/runes-config.js';
+import { FX } from '../data/runes-config.js';
+import { tplOf } from '../data/gear-config.js';
 import * as I from '../systems/idle.js';
 import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, icon, openDialog, refreshNeeds, resLabel } from './dom.js';
+import { $, action, esc, icon, openDialog, refreshNeeds, resLabel, slotIcon } from './dom.js';
 import { classChip } from './hero-view.js';
 import { toast } from './toasts.js';
 
@@ -61,9 +62,11 @@ function drawUps() {
 export function lootHtml(l) {
   const line = (k, label, n) => (n >= 1 ? `<li>${icon[k]}<b>+${F.fmt(n)}</b><small>${label}</small></li>` : '');
   const ess = Object.entries(l.essence || {}).map(([t, n]) => `<li><span class="sw" style="background:${TYPES[t].color}"></span><b>+${n}</b><small>${TYPES[t].label}</small></li>`).join('');
-  const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.grade - a.grade);
-  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${['cles', 'armes', 'aube', 'larmes'].map((k) => line(k, resLabel(k, l[k] || 0), l[k] || 0)).join('')}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${ess}</ul>
-    ${runes.length ? `<div class="gems">${runes.slice(0, 12).map((r) => `<button class="gem-btn" data-rar="${r.rarity}" data-act="rune" data-id="${esc(r.uid)}" ${S.runes[r.uid] ? '' : 'disabled'} aria-label="Rune ${SETS[r.set].label}, ${RARITY[r.rarity].label}"><span class="gem">${r.slot}</span><small>${SETS[r.set].label}</small></button>`).join('')}${runes.length > 12 ? `<small>et ${runes.length - 12} autres</small>` : ''}</div>` : ''}`;
+  const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank);
+  const gear = [...(l.gear || [])].sort((a, b) => RARITY[tplOf(b).rarity].rank - RARITY[tplOf(a).rarity].rank);
+  const gems = [...gear.map((i) => [i.uid, 'gear', tplOf(i).rarity, slotIcon[tplOf(i).slot], tplOf(i).name, !!S.gear[i.uid]]), ...runes.map((r) => [r.uid, 'rune', r.rarity, FX[r.kind].label[0], `Rune ${FX[r.kind].label}`, !!S.runes[r.uid]])];
+  return `<ul class="loot">${line('gold', 'or', l.gold)}${line('crystals', 'cristaux', l.crystals)}${['cles', 'armes', 'aube', 'larmes'].map((k) => line(k, resLabel(k, l[k] || 0), l[k] || 0)).join('')}${line('dust', 'poussière', l.dust)}${line('frags', 'fragments', l.frags)}${line('eclats', 'éclats', l.eclats)}${ess}</ul>
+    ${gems.length ? `<div class="gems">${gems.slice(0, 12).map(([id, act, rar, glyph, name, still]) => `<button class="gem-btn" data-rar="${rar}" data-act="${act}" data-id="${esc(id)}" ${still ? '' : 'disabled'} aria-label="${esc(name)}, ${RARITY[rar].label}"><span class="gem">${glyph}</span><small>${esc(name)}</small></button>`).join('')}${gems.length > 12 ? `<small>et ${gems.length - 12} autres</small>` : ''}</div>` : ''}`;
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }
 function drawLog() { if (root) $('#log').innerHTML = log.join('') || '<li><small>Tes victoires s\'inscrivent ici.</small></li>'; }
