@@ -219,13 +219,13 @@ function draw() {
     for (let i = 0; i < 9; i++) { const x = ((i * 137 + clock * (7 + i % 3 * 4)) % (VW + 260)) - 130; g.globalAlpha = 0.4; g.fillStyle = i % 2 ? '#bccad6' : '#98aabb'; g.beginPath(); g.ellipse(x, fy + 14 + Math.sin(clock * 0.6 + i) * 12, 120, 36, 0, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     const nx = W.ZONES[World.openCount()];
-    if (nx && fy > 90 && !$('#banner').classList.contains('show')) { g.textAlign = 'center'; g.fillStyle = '#1a2a33'; g.font = '400 25px Marcellus, serif'; g.fillText(nx.name, VW / 2, fy - 72); g.font = '600 15px Figtree, sans-serif'; g.fillText(`La brume reculera au palier ${nx.from}`, VW / 2, fy - 48); }
+    if (nx && fy > 90 && !$('#banner').classList.contains('show')) { g.textAlign = 'center'; g.fillStyle = '#1a2a33'; g.font = "600 24px 'Chakra Petch', sans-serif"; g.fillText(nx.name, VW / 2, fy - 72); g.font = "600 14px 'Plus Jakarta Sans', sans-serif"; g.fillText(`La brume reculera au palier ${nx.from}`, VW / 2, fy - 48); }
   }
   // Butin ramassé, par-dessus la nuit
   g.textAlign = 'center';
   for (const b of bits) {
     const x = (b.x - cam.x) * zoom + VW / 2, y = (b.y - cam.y) * zoom + VH / 2; g.globalAlpha = Math.min(1, b.t * 2);
-    if (b.text) { g.font = '700 17px Figtree, sans-serif'; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, x, y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, x, y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+    if (b.text) { g.font = "400 18px 'Share Tech Mono', monospace"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, x, y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, x, y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement

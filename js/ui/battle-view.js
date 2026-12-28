@@ -135,7 +135,7 @@ export function frame(now) {
   for (const p of parts) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
     ctx.globalAlpha = Math.min(1, p.life / p.max * 2);
-    if (p.text) { ctx.font = `700 ${p.px}px Figtree, sans-serif`; ctx.lineWidth = 3.5; ctx.strokeStyle = '#0d1a20'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y); }
+    if (p.text) { ctx.font = /^[+\d]/.test(p.text) ? `400 ${p.px}px 'Share Tech Mono', monospace` : `600 ${p.px}px 'Chakra Petch', sans-serif`; ctx.lineWidth = 3.5; ctx.strokeStyle = '#0d1a20'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y); }
     else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life / p.max, 0, 7); ctx.fill(); }
   }
   ctx.globalAlpha = 1;

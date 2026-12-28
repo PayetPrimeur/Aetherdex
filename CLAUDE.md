@@ -20,6 +20,11 @@ Jeu solo en français, web app statique, sans étape de build ni dépendance. Ro
 - Nouveau champ sauvegardé : `fresh()` et `hydrate()` dans `state.js`, plus une migration si le sens change. Une partie existante ne doit jamais être perdue.
 - Tout texte venu du catalogue ou d'une sauvegarde passe par `esc()`.
 
+## Typographie (choix de Romain)
+- `--display` Chakra Petch : titres, bannières, boutons d'invocation.
+- `--font` Plus Jakarta Sans : menus et descriptions.
+- `--mono` Share Tech Mono : chiffres, puissance, coûts, pity, runes (rôles dans `css/type.css`).
+
 ## Contenu
 - Univers, noms, créatures, classes et visuels 100 % originaux : rien de repris d'un autre jeu.
 - Fantasy sombre aux traits doux. Interface élégante, phrases simples, pas d'étiquettes en capitales.

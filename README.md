@@ -36,8 +36,8 @@ Une fois en ligne : sur iPhone, Safari > Partager > Sur l'écran d'accueil. Sur 
 
 ```
 index.html  manifest.webmanifest  sw.js  capacitor.config.json
-css/        tokens  layout  components  battle  world  animations
-fonts/      Marcellus et Figtree (licence OFL)
+css/        tokens  layout  components  battle  world  type  animations
+fonts/      Chakra Petch, Plus Jakarta Sans, Share Tech Mono (licence OFL)
 icons/
 js/
   main.js                 assemblage et démarrage

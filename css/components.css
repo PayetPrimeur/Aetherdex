@@ -65,7 +65,7 @@ label.field { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); fle
 .syn li { display: flex; justify-content: space-between; gap: 10px; }
 .syn b { font-weight: 600; }
 .syn span { color: var(--ink-2); text-align: right; }
-.figure { font: 400 36px/1 var(--display); }
+.figure { font-size: 36px; line-height: 1; }
 
 /* ---------- Fenêtre ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg-2); width: min(560px, 100vw); max-width: 100vw; max-height: 92dvh; border-radius: var(--r-l) var(--r-l) 0 0; margin: auto auto 0; overflow: auto; overscroll-behavior: contain; }
@@ -83,7 +83,7 @@ dialog::backdrop { background: #071115cc; }
 .act { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .act .btn { min-width: 118px; }
 
-.lore { font: 400 18px/1.4 var(--display); color: var(--ink-2); }
+.lore { font: 500 16px/1.5 var(--font); color: var(--ink-2); }
 .cost { font-size: 14px; color: var(--ink-2); }
 .cost .no { color: var(--bad); }
 .wheel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }

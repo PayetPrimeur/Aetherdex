@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-ae00a4d8ea';
+const CACHE = 'aetherdex-1e65b5c66f';
 const FILES = [
  "./",
  "css/animations.css",
@@ -8,9 +8,12 @@ const FILES = [
  "css/components.css",
  "css/layout.css",
  "css/tokens.css",
+ "css/type.css",
  "css/world.css",
- "fonts/figtree.woff2",
- "fonts/marcellus.woff2",
+ "fonts/chakra-petch-600.woff2",
+ "fonts/chakra-petch-700.woff2",
+ "fonts/plus-jakarta-sans.woff2",
+ "fonts/share-tech-mono.woff2",
  "icons/icon-180.png",
  "icons/icon-192.png",
  "icons/icon-512.png",
