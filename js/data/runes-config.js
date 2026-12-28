@@ -1,4 +1,4 @@
-// Runes : 3 par créature. Une rune donne un EFFET de combat, jamais une statistique : la force vient de l'équipement.
+// Runes : 3 par personnage. Une rune donne un EFFET de combat, jamais une statistique : la force vient de l'équipement.
 export const RUNE_SLOTS = 3;
 export const RUNE_CAP = 200;
 export const MAX_RUNE_LEVEL = 10;

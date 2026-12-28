@@ -1,8 +1,9 @@
 // Petits outils d'interface partagés par toutes les vues.
 import { TYPES } from '../data/types.js';
 import { S } from '../core/state.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { spriteUrl } from './sprites.js';
+import { SIGIL } from './figures.js';
 import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
 import { levelOf } from '../systems/progression.js';
 
@@ -62,21 +63,25 @@ export const resLabel = (k, n) => (one[k] ? one[k][n > 1 ? 1 : 0] : resName[k]);
 export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments', eclats: 'éclats', cles: 'clés pâles', armes: 'clés de forge', aube: 'clés d\'aube', larmes: 'larmes d\'aube' };
 
 /* ---------- Fragments HTML ---------- */
-export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${TYPES[t].label}</span>`;
+/** Emblème d'un élément : le même dessin partout, du portrait au combat. */
+export const elIco = (t) => `<svg class="el" viewBox="-20 -30 40 40" role="img" aria-label="${TYPES[t].label}"><circle cy="-10" r="19" fill="#141a30" stroke="${TYPES[t].color}" stroke-width="3"/><g transform="translate(0 -4) scale(.82)">${SIGIL[t]({ glow: TYPES[t].color })}</g></svg>`;
+export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${elIco(t)}${TYPES[t].label}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
+/** Portrait en buste, pour les cartes. */
+export const bust = (sp, shiny) => `<span class="bust">${img(sp, shiny)}</span>`;
 export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
 /** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
 export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
-export const essIco = (t, n, ok = true) => `<span class="c-i ${ok ? '' : 'no'}" role="img" aria-label="${n} essences ${TYPES[t].label}"><i class="orb" style="background:${TYPES[t].color}"></i>${n}</span>`;
+export const essIco = (t, n, ok = true) => `<span class="c-i ${ok ? '' : 'no'}" role="img" aria-label="${n} essences ${TYPES[t].label}">${elIco(t)}${n}</span>`;
 export const rewardIco = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => resIco(k, n)).join('');
 export const bar = (ratio, color) => `<div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, ratio)).toFixed(4)})${color ? `;background:${color}` : ''}"></i></div>`;
 export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, n, `data-need="${k}:${n}"`)).join('');
 
-/** Carte de créature possédée. */
+/** Carte d'un personnage possédé. */
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
   const sp = byId(m.id);
   return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
-    ${img(sp, m.shiny)}${tag ? `<span class="tag">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
+    ${bust(sp, m.shiny)}${elIco(sp.types[0])}${tag ? `<span class="tag">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
     <b>${esc(sp.name)}</b>${rankTxt(m.rank)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
 }
 
@@ -96,7 +101,7 @@ document.addEventListener('toggle', (e) => { const k = e.target.dataset?.more; i
 
 /* ---------- Fenêtre unique ---------- */
 let render = null;
-/** scene : décor plein écran (fiche de créature) ; sinon une fenêtre encadrée. */
+/** scene : décor plein écran (fiche de personnage) ; sinon une fenêtre encadrée. */
 export function openDialog(fn, scene = '') { render = fn; const d = $('#dialog'); d.classList.toggle('stage', !!scene); d.style.backgroundImage = scene ? `url("${scene}")` : ''; refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; }
 export function refreshDialog() {
   if (!render) return;

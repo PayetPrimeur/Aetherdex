@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-e2b15219f0';
+const CACHE = 'aetherdex-0df169c7a3';
 const FILES = [
  "./",
  "css/animations.css",
@@ -29,16 +29,16 @@ const FILES = [
  "js/core/state.js",
  "js/data/art-list.js",
  "js/data/banners.js",
- "js/data/catalog-provider.js",
+ "js/data/characters.js",
  "js/data/classes.js",
  "js/data/dungeons.js",
  "js/data/events-config.js",
  "js/data/explore-config.js",
- "js/data/fallback-catalog.js",
+ "js/data/foes.js",
  "js/data/gear-config.js",
  "js/data/hero-config.js",
+ "js/data/legacy.js",
  "js/data/lessons.js",
- "js/data/roster.js",
  "js/data/runes-config.js",
  "js/data/skills.js",
  "js/data/story-config.js",
@@ -69,6 +69,7 @@ const FILES = [
  "js/ui/dungeons-view.js",
  "js/ui/expedition-view.js",
  "js/ui/explore-view.js",
+ "js/ui/figures.js",
  "js/ui/gacha-view.js",
  "js/ui/gear-view.js",
  "js/ui/hero-view.js",
@@ -79,6 +80,7 @@ const FILES = [
  "js/ui/sprites.js",
  "js/ui/stage-art.js",
  "js/ui/talk-view.js",
+ "js/ui/tint.js",
  "js/ui/toasts.js",
  "js/ui/world-art.js",
  "js/ui/world-view.js",

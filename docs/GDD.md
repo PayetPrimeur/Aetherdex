@@ -1,6 +1,6 @@
 # AetherDex : document de conception condensé
 
-Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au début), récolte passive et gacha. Univers, noms, créatures et décors originaux.
+Web app : RPG d'équipe, pensé pour devenir multijoueur (4 ou 5 joueurs au début), récolte passive et gacha. Univers, noms, personnages et décors originaux.
 
 ## Concept : la Dernière Lanterne
 
@@ -63,17 +63,17 @@ Un biome compte 6 zones. La première, la Lisière pâle, sert de modèle ; les 
 - **Expédition** : 8 étapes, portes au choix (combat, ennemi redoutable, repos, trésor), blessures gardées, une bénédiction après chaque victoire, boss au bout. Sans limite d'essais, avec des profondeurs de plus en plus dures.
 - **Détours** : 4 combats à l'écart, dont 2 cachés.
 - **Lanterne** : trois pièces à réunir pour faire reculer la brume et ouvrir la zone suivante.
-- **Mini-boss** (les 5 premières zones) : il mesure la puissance avant la zone suivante. Carapace (seuls certains types et les ultimes la fendent) ou meute (il se soigne tant qu'un allié est debout).
+- **Mini-boss** (les 5 premières zones) : il mesure la puissance avant la zone suivante. Carapace (seuls certains éléments et les ultimes la fendent) ou meute (il se soigne tant qu'un allié est debout).
 
 ## Classes du héros (`js/data/hero-config.js`)
 
-Le héros ne combat pas : sa classe donne un bonus à ses créatures. On commence guerrier et on change librement, même juste avant un combat.
+Le héros ne combat pas : sa classe donne un bonus à son équipe. On commence guerrier et on change librement, même juste avant un combat.
 
 | Classe | S'éveille | Bonus |
 |---|---|---|
-| Guerrier (Rougeserment) | Départ | Créatures physiques : +10 % attaque |
+| Guerrier (Rougeserment) | Départ | Personnages de force : +10 % attaque |
 | Défenseur (Portecime) | Chapitre 1, quête de Corvane (palier 21) | Ligne avant : +15 % PV et défense |
-| Mage (Tissebraise) | Chapitre 2, caché | Créatures magiques : +14 % puissance magique |
+| Mage (Tissebraise) | Chapitre 2, caché | Personnages de magie : +14 % puissance magique |
 | Éclaireur (Passebrume) | Chapitre 3, caché | Toute l'équipe : +7 % vitesse |
 | Guérisseur (Chanteracine) | Chapitre 4, caché | À chaque ultime, l'équipe récupère 7 % de ses PV |
 
@@ -98,11 +98,11 @@ Le meilleur des deux genres : le confort de la récolte passive et du balayage, 
 
 ## Combat (`js/systems/battle.js`)
 
-- Le héros ne combat pas : il compose une équipe de 5 créatures, obtenues uniquement avec les Sphères. Aucune capture.
+- Le héros ne combat pas : il compose une équipe de 5 personnages, obtenus uniquement avec les Sphères. Aucune capture.
 - 5 contre 5, 2 devant et 3 derrière. La ligne avant protège l'arrière des attaques de mêlée.
-- **Préparation** avant chaque combat : l'équipe adverse est visible, on place ses créatures en conséquence.
-- Le combat se joue seul et toutes les créatures agissent en même temps. Un ultime suspend l'action le temps de son effet.
-- La **vitesse** remplit une jauge d'action : une créature rapide agit plus souvent.
+- **Préparation** avant chaque combat : l'équipe adverse est visible, on place ses personnages en conséquence.
+- Le combat se joue seul et tous les personnages agissent en même temps. Un ultime suspend l'action le temps de son effet.
+- La **vitesse** remplit une jauge d'action : un personnage rapide agit plus souvent.
 - L'**énergie** monte en attaquant et en encaissant. À 100, l'ultime part seul ou quand tu touches le portrait.
 - Toucher un ennemi en fait la cible prioritaire.
 - Limite 90 s ; au-delà de 45 s la fatigue augmente les dégâts. Une défaite ne coûte rien.
@@ -115,11 +115,11 @@ Le meilleur des deux genres : le confort de la récolte passive et du balayage, 
 | Traqueur | Arrière | Critique assuré derrière | Quatre frappes sur les plus faibles |
 | Soutien | Arrière | Soigne le plus blessé | Soigne tous, retire les altérations |
 
-Le rôle vient des stats, l'altération vient du type (brûlure, poison, ralenti, étourdi, armure brisée, affaibli, élan, régénération, ferveur). 5 rôles × 18 types donnent des combinaisons variées sans écrire 493 kits.
+Le rôle vient de la classe ; l'altération vient de l'élément et du rôle (brûlure, poison, ralenti, étourdi, armure brisée, affaibli, élan, régénération, ferveur).
 
 ## Univers et classes (`js/data/classes.js`)
 
-Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune ligne dure. Environ un tiers des espèces sont des humanoïdes, les autres des monstres. Les classes sont une création d'AetherDex ; elles habillent les rôles sans changer les règles.
+Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune ligne dure. Tous les êtres sont humanoïdes. Les classes sont une création d'AetherDex ; elles habillent les rôles sans changer les règles.
 
 | Rôle | Classes |
 |---|---|
@@ -139,14 +139,14 @@ Fantasy sombre aux traits doux : crépuscule, brume, couleurs assourdies, aucune
 | Éclats | Fonderie noyée, pièces brisées, boss, coffre | Niveaux des pièces, poinçons |
 | Poinçons | Pièces brisées, 80 éclats l'unité | Forge |
 | Poussière | Donjon de Runes, recyclage, coffre | Amélioration des runes |
-| Essences | Donjon d'Éveil, coffre (types de l'équipe) | Fusion |
+| Essences | Donjon d'Éveil, coffre (éléments de l'équipe) | Fusion |
 
 ## Formules (`js/core/formulas.js`)
 
 ```
-Stat        = (base + IV + équipement) × nature × niveau × rareté × rang × chromatique
+Stat        = (base + potentiel + équipement) × caractère × niveau × rareté × rang × doré
   niveau      1,05^(niv-1), maximum = 10 + rang × 10
-  rareté      1 / 1,3 / 1,75 / 2,4 / 3,1      rang 1 / 1,4 / 2 / 2,9 / 4,2      chromatique ×2
+  rareté      1 / 1,3 / 1,75 / 2,4 / 3,1      rang 1 / 1,4 / 2 / 2,9 / 4,2      doré ×2
 Attaque     = max(Atk, AtkSpé) + 0,35 × min(Atk, AtkSpé)
 Dégâts      = Attaque × puissance × Attaque / (Attaque + 1,5 × Défense) × affinité × critique
 Affinité    = ×1,35 / ×1 / ×0,75
@@ -187,14 +187,14 @@ Cinq rangs remplacent les étoiles et l'éveil : **Braise, Flamme, Brasier, Fana
 
 ## Équipement (`js/data/gear-config.js`)
 
-L'équipement donne la **force**. Huit pièces par créature : arme, casque, cape, plastron, ceinture, bottes, amulette, anneau. Tout le monde peut tout porter.
+L'équipement donne la **force**. Huit pièces par personnage : arme, casque, cape, plastron, ceinture, bottes, amulette, anneau. Tout le monde peut tout porter.
 
-- **Statistiques** : Force, Magie, Vitalité, Armure, Vitesse, Critique, Dégâts critiques, Soins, Butin, puis une Puissance et une Résistance par Veine. Les 18 types se rangent en 5 Veines : Sang, Braise, Marée, Sève, Ombre. Certaines pièces ont un malus.
+- **Statistiques** : Force, Magie, Vitalité, Armure, Vitesse, Critique, Dégâts critiques, Soins, Butin, puis une Puissance et une Résistance par élément.
 - **Jets** : chaque ligne tombe au hasard entre la moitié et la totalité de sa valeur. Deux exemplaires ne se ressemblent donc jamais, et le minimum est garanti.
 - **Panoplies** : 8, de cinq pièces, avec un bonus à 2, 3 et 5 pièces.
 - **Armes** : les légendaires et mythiques portent aussi un effet de combat, le même que certaines runes.
 - **Niveau** : or et éclats, maximum 20 à 60 selon le rang. Une nouvelle pièce reprend le niveau de celle qu'elle remplace : changer ne coûte rien.
-- **Rangs** : les cinq rangs des créatures, par fusion d'exemplaires identiques (1, 1, 3, 5), plus une larme d'aube pour le dernier.
+- **Rangs** : les cinq rangs des personnages, par fusion d'exemplaires identiques (1, 1, 3, 5), plus une larme d'aube pour le dernier.
 - **Briser** : rend tous les éclats investis, un bonus, et des poinçons des statistiques de la pièce.
 
 ### Forge
@@ -211,17 +211,20 @@ Plus la ligne est haute, plus c'est risqué. On peut dépasser le jet parfait de
 
 ## Runes (`js/data/runes-config.js`)
 
-Les runes donnent un **effet**, jamais une statistique. Trois par créature, toutes différentes, parmi douze : bouclier de départ, énergie de départ, soin quand elle abat un ennemi, renvoi de dégâts, première action renforcée, second souffle, etc. Niveau 10 maximum, chaque amélioration réussit. Les anciennes runes sont converties et leur poussière est rendue.
+Les runes donnent un **effet**, jamais une statistique. Trois par personnage, toutes différentes, parmi douze : bouclier de départ, énergie de départ, soin quand elle abat un ennemi, renvoi de dégâts, première action renforcée, second souffle, etc. Niveau 10 maximum, chaque amélioration réussit. Les anciennes runes sont converties et leur poussière est rendue.
 
-## Créatures de la bêta
+## Personnages de la bêta
 
-72 sur 493 : 16 communes, 20 rares, 18 épiques, 12 légendaires, 6 mythiques. 43 monstres et 29 humanoïdes, une seule par lignée. Chaque type compte au moins 5 créatures, chaque rôle 14 ou 15, chaque région 18. Liste dans `js/data/roster.js`.
+60, tous humanoïdes : 6 éléments × 10 classes, un seul par case. Par élément : 2 communs, 3 rares, 2 épiques, 2 légendaires, 1 mythique. Chacun a un nom, un titre, un ultime et une phrase (`js/data/characters.js`). Les adversaires ne s'invoquent pas : Égarés sans visage et titans (`js/data/foes.js`).
+
+Les parties d'avant (493 créatures, 18 types) sont converties : même rareté, élément le plus proche, niveau, rang, runes et pièces gardés (`js/data/legacy.js`).
 
 ## Équipe
 
 - 2 / 3 / 5 du même type : +10 / +22 / +55 % d'attaque pour ce type.
-- 9 combos de deux types (Orage, Forge, Banquise…).
-- Prisme : +20 % avec 7 types différents ou plus.
+- Feu > Air > Terre > Eau > Feu. Ombre et Lumière se craignent.
+- 5 accords de deux éléments (Vent brûlant, Orage, Terreau fertile, Forge, Éclipse).
+- Prisme : +10 % avec cinq éléments différents.
 - « Meilleure équipe » cherche la puissance, les synergies, un gardien et un soutien, puis place chacun sur sa ligne.
 
 ## Modes

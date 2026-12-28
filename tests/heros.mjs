@@ -1,12 +1,11 @@
 // Équité des classes du héros : chaque bonus affronte les autres, à équipes identiques. Usage : node tests/heros.mjs [équipes]
 import { seeded, pick } from '../js/core/rng.js';
 import { battleStats } from '../js/core/formulas.js';
-import { loadCatalog, complete as all } from '../js/data/catalog-provider.js';
+import { all } from '../js/data/characters.js';
 import { roleOf, ROLES } from '../js/data/skills.js';
 import { HEROES, released, withHero } from '../js/data/hero-config.js';
 import * as B from '../js/systems/battle.js';
 
-await loadCatalog();
 const N = Number(process.argv[2] || 400), keys = Object.keys(HEROES), rng = seeded(11);
 const pool = (row) => all().filter((s) => s.rarity !== 'commun' && ROLES[roleOf(s)].row === row);
 const front = pool('front'), back = pool('back');

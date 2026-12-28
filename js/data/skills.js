@@ -1,6 +1,6 @@
 // Rôles, altérations et noms d'ultimes.
-// Le RÔLE fixe la forme d'une attaque (qui est visé), le TYPE fixe son altération :
-// 5 rôles × 18 types donnent des kits variés sans écrire 493 compétences.
+// Le RÔLE fixe la forme d'une attaque (qui est visé), l'ÉLÉMENT et le rôle fixent son altération.
+import { CLASSES } from './classes.js';
 
 export const ROLES = {
   gardien:   { label: 'Gardien',   row: 'front', reach: false, basic: 0.8,
@@ -34,46 +34,16 @@ export const STATUS = {
   provoque: { label: 'Provocation',  icon: '#f3e7c6', turns: 2, good: true, desc: 'attire les attaques' },
 };
 
-// Par type : altération et nom de l'ultime.
-export const TYPE_KIT = {
-  normal:     { status: 'ferveur',  ult: 'Serment du clan' },
-  feu:        { status: 'brulure',  ult: 'Couronne de braises' },
-  eau:        { status: 'ralenti',  ult: 'Marée de minuit' },
-  plante:     { status: 'regen',    ult: 'Jardin suspendu' },
-  electrique: { status: 'etourdi',  ult: 'Verdict d\'orage' },
-  glace:      { status: 'ralenti',  ult: 'Silence blanc' },
-  combat:     { status: 'brise',    ult: 'Onzième forme' },
-  poison:     { status: 'poison',   ult: 'Coupe amère' },
-  sol:        { status: 'etourdi',  ult: 'Vallée ouverte' },
-  vol:        { status: 'elan',     ult: 'Ciel sans ancre' },
-  psy:        { status: 'etourdi',  ult: 'Pensée miroir' },
-  insecte:    { status: 'poison',   ult: 'Mille ailes' },
-  roche:      { status: 'brise',    ult: 'Chute du belvédère' },
-  spectre:    { status: 'affaibli', ult: 'Dernière lanterne' },
-  dragon:     { status: 'elan',     ult: 'Souffle ancestral' },
-  tenebres:   { status: 'affaibli', ult: 'Éclipse courtoise' },
-  acier:      { status: 'brise',    ult: 'Mille lames nues' },
-  fee:        { status: 'ferveur',  ult: 'Bal des étoiles' },
+// Altération posée par la compétence, selon l'élément ; certains rôles ont la leur.
+const ALTER = {
+  terre:   { all: 'brise',    gardien: 'etourdi',  soutien: 'regen' },
+  air:     { all: 'elan',     arcaniste: 'etourdi', traqueur: 'etourdi' },
+  feu:     { all: 'brulure',  soutien: 'ferveur' },
+  eau:     { all: 'ralenti',  soutien: 'regen' },
+  ombre:   { all: 'affaibli', lame: 'poison',      traqueur: 'poison' },
+  lumiere: { all: 'ferveur',  arcaniste: 'etourdi', soutien: 'regen' },
 };
-
-/** Rôle déduit des stats de base : fonctionne pour n'importe quel catalogue. */
-const SHAPE = {
-  gardien:   [1.30, 0.90, 1.35, 0.70, 1.20, 0.55],
-  lame:      [1.05, 1.40, 0.95, 0.60, 0.80, 0.90],
-  arcaniste: [0.90, 0.60, 0.80, 1.45, 1.05, 1.00],
-  traqueur:  [0.80, 1.15, 0.70, 1.00, 0.75, 1.50],
-  soutien:   [1.00, 1.05, 1.00, 1.05, 1.00, 0.95],
-};
-const roleCache = new WeakMap();
-export function roleOf(sp) {
-  if (roleCache.has(sp)) return roleCache.get(sp);
-  const v = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k) => sp.base[k]);
-  const mean = v.reduce((a, b) => a + b) / 6;
-  let best = 'soutien', gap = Infinity;
-  for (const [role, shape] of Object.entries(SHAPE)) {
-    const d = shape.reduce((s, x, i) => s + (v[i] / mean - x) ** 2, 0);
-    if (d < gap) { gap = d; best = role; }
-  }
-  roleCache.set(sp, best);
-  return best;
-}
+/** Nom d'ultime des adversaires ; chaque personnage a le sien. */
+const ULT = { terre: 'Chute de pierres', air: 'Ciel sans ancre', feu: 'Couronne de braises', eau: 'Marée de minuit', ombre: 'Dernière lanterne', lumiere: 'Jour blanc' };
+export const roleOf = (sp) => CLASSES[sp.cls].role;
+export const kitOf = (sp) => { const a = ALTER[sp.types[0]]; return { status: a[roleOf(sp)] || a.all, ult: sp.ult || ULT[sp.types[0]] }; };

@@ -1,7 +1,7 @@
 {
   "name": "AetherDex",
   "short_name": "AetherDex",
-  "description": "Forme une équipe de cinq Aethermons, combats, et récolte même en ton absence.",
+  "description": "Forme une équipe de cinq personnages, combats, et récolte même en ton absence.",
   "lang": "fr",
   "id": "./",
   "start_url": "./index.html",

@@ -5,17 +5,18 @@ import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
 import { ZONES } from '../data/world-config.js';
 import { GLOWS, PRIZES, SITES } from '../data/explore-config.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
+import { LEGACY, OLD_TYPE, heir, legacyRarity, oldStat } from '../data/legacy.js';
 import { mirror } from '../platform/platform.js';
 import { BANNERS } from '../data/banners.js';
 import { RARITIES, STATS, NATURES, TYPE_KEYS } from '../data/types.js';
 import { FX, FROM_SET, MAX_RUNE_LEVEL, RUNE_CAP, RUNE_SLOTS } from '../data/runes-config.js';
 import { FORGE, GEAR, GEAR_CAP, SLOTS, STATS as GEAR_STATS } from '../data/gear-config.js';
-import { MAX_RANK, levelCap, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
+import { MAX_RANK, fuseCost, levelCap, levelCost, emptyTeam, FRONT, TEAM_SIZE } from './formulas.js';
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 function fresh() {
   const now = Date.now();
@@ -24,7 +25,7 @@ function fresh() {
     player: { lvl: 1, xp: 0 },
     hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
     res: { gold: 0, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, eclats: 20, essence: {}, poincons: {} },
-    mons: {},                       // { [idCréature]: {...} } une fiche par espèce
+    mons: {},                       // { [numéro]: {...} } une fiche par personnage
     runes: {},                      // { [uid]: {...} } effets de combat
     gear: {},                       // { [uid]: {...} } objets, jets compris
     team: emptyTeam(),              // 0-1 devant, 2-4 derrière
@@ -81,9 +82,11 @@ function like(template, src) {
 }
 
 export function hydrate(raw) {
-  const r = obj(raw), base = fresh(), now = Date.now();
+  let r = obj(raw);
+  const base = fresh(), now = Date.now();
   if (!r.v || !r.player || !r.res) throw new Error('Ce fichier n\'est pas une sauvegarde AetherDex.');
   if (r.v > SAVE_VERSION) throw new Error('Cette sauvegarde vient d\'une version plus récente du jeu.');
+  if (r.v < 6) r = convert(r);
   const s = base;
   s.createdAt = num(r.createdAt, now); s.savedAt = num(r.savedAt, now);
   s.lastSeen = Math.min(now, num(r.lastSeen, now));
@@ -123,10 +126,10 @@ export function hydrate(raw) {
     };
   }
   for (const [key, m] of Object.entries(obj(r.mons))) {
-    const id = int(key, 0); if (!id) continue;
-    const old = r.v < 4 ? fromStars(m, id) : null, rank = old ? old.rank : int(m?.rank, 1, 1, MAX_RANK);
+    const id = int(key, 0); if (!byId(id)) continue;
+    const rank = int(m?.rank, 1, 1, MAX_RANK);
     const mon = {
-      id, rank, lvl: int(m.lvl, 1, 1, levelCap(rank)), copies: old ? old.copies : int(m.copies, 0),
+      id, rank, lvl: int(m.lvl, 1, 1, levelCap(rank)), copies: int(m.copies, 0),
       shiny: !!m.shiny, nat: Object.hasOwn(NATURES, m.nat) ? m.nat : 'equilibree', fav: !!m.fav, iv: {}, runes: Array(RUNE_SLOTS).fill(null), gear: SLOTS.map(() => null),
     };
     for (const k of STATS) mon.iv[k] = int(obj(m.iv)[k], 0, 0, 20);
@@ -178,10 +181,40 @@ export function hydrate(raw) {
   return s;
 }
 
+/** Avant la version 6 : 493 créatures et 18 types. Chacune devient un personnage de même rareté, avec son niveau, son rang, ses runes et ses pièces.
+ *  Deux créatures pour un même personnage : la plus avancée reste, l'autre devient des doublons et son or est rendu. */
+function convert(r) {
+  const out = JSON.parse(JSON.stringify(r)), to = {}, taken = new Set(), worth = (m) => int(m?.rank, 1) * 100 + int(m?.lvl, 1);
+  const old = (k) => int(k, 0) > 0 && int(k, 0) <= LEGACY, list = Object.entries(obj(out.mons)).sort((a, b) => worth(b[1]) - worth(a[1]));
+  out.mons = {}; out.res = obj(out.res);
+  for (const [k, m] of list) if (!old(k)) { out.mons[k] = m; taken.add(int(k, 0)); }
+  let gold = 0;
+  for (const [k, m] of list) {
+    if (!old(k)) continue;
+    // Versions 1 à 3 : les étoiles se traduisent en rang tant que l'ancienne rareté est connue.
+    if (r.v < 4) Object.assign(m, fromStars(m, legacyRarity(int(k, 0))));
+    const id = to[k] = heir(int(k, 0), taken), first = out.mons[id];
+    if (!first) { out.mons[id] = { ...m, id }; taken.add(id); continue; }
+    for (let i = 1; i < int(m.rank, 1, 1, MAX_RANK); i++) first.copies = int(first.copies, 0) + fuseCost(i).copies;
+    first.copies = int(first.copies, 0) + 1 + int(m.copies, 0); first.shiny = !!(first.shiny || m.shiny);
+    for (let l = 1; l < int(m.lvl, 1, 1, 60); l++) gold += levelCost(l, legacyRarity(int(k, 0))).gold;
+  }
+  out.res.gold = num(out.res.gold) + gold;
+  const ids = (t) => { const seen = new Set(); return Array.isArray(t) ? t.map((v) => { const id = to[v] || v; return seen.has(id) ? null : (seen.add(id), id); }) : t; };
+  out.team = ids(out.team);
+  if (Array.isArray(out.presets)) for (const p of out.presets) if (p) p.team = ids(p.team);
+  if (obj(out.exped).run) out.exped.run = null;            // abandonnée sans rien coûter
+  const sum = (o, f) => { const n = {}; for (const [k, v] of Object.entries(obj(o))) n[f(k)] = (n[f(k)] || 0) + num(v); return n; };
+  out.res.essence = sum(out.res.essence, (k) => (Object.hasOwn(OLD_TYPE, k) ? OLD_TYPE[k] : k));
+  out.res.poincons = sum(out.res.poincons, oldStat);
+  for (const it of Object.values(obj(out.gear))) if (it?.exo) it.exo.k = oldStat(it.exo.k);
+  return out;
+}
+
 /** Versions 1 à 3 : étoiles et éveil deviennent un rang. Le niveau atteint reste possible, les échos deviennent des exemplaires. */
-function fromStars(m, id) {
+function fromStars(m, rarity) {
   const awk = int(m?.awk, 0, 0, 5), lvl = int(m?.lvl, 1, 1, 60), start = [1, 2, 3, 4, 5], stars = int(m?.stars, 1, 1, 6);
-  const base = start[Math.max(0, RARITIES.indexOf(byId(id)?.rarity))];
+  const base = start[Math.max(0, RARITIES.indexOf(rarity))];
   let rank = Math.min(MAX_RANK, 1 + Math.max(0, stars - base) + Math.floor(awk / 2));
   while (rank < MAX_RANK && lvl > levelCap(rank)) rank++;
   return { rank, copies: int(m?.echo, 0) + awk % 2 };
@@ -197,7 +230,7 @@ function expedRun(x, s) {
   return { zone: x.zone, tier: int(x.tier, 1, 1, (s.exped.best[x.zone] || 0) + 1), step: int(x.step, 0, 0, EXPED.steps - 1), seed: int(x.seed, 1, 1, 1e9), door: null, phase: x.phase === 'dons' ? 'dons' : 'portes', hp, bless: (Array.isArray(x.bless) ? x.bless : []).filter((k) => typeof k === 'string' && Object.hasOwn(BLESSINGS, k)).slice(0, EXPED.steps), home };
 }
 
-/** Versions 1 et 2 (3 devant, 3 derrière) → 5 créatures (2 devant, 3 derrière). La moins avancée des six retourne dans la collection. */
+/** Versions 1 et 2 (3 devant, 3 derrière) → 5 places (2 devant, 3 derrière). Le moins avancé des six retourne dans la collection. */
 function fromSix(t, mons) {
   const old = [0, 1, 2, 3, 4, 5].map((i) => ({ id: int(t?.[i], 0), i })).filter((x) => mons[x.id]);
   const worth = (x) => mons[x.id].rank * 100 + mons[x.id].lvl;

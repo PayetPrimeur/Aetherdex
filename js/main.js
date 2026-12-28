@@ -3,7 +3,6 @@ import { S, load, save, backup } from './core/state.js';
 import { on, emit } from './core/events.js';
 import { startLoop } from './core/loop.js';
 import { fmt, duration } from './core/formulas.js';
-import { loadCatalog } from './data/catalog-provider.js';
 import * as P from './systems/progression.js';
 import * as K from './systems/combat.js';
 import { initQuests, rollQuests } from './systems/quests.js';
@@ -96,7 +95,7 @@ function arrive() {
 }
 
 async function start() {
-  await loadCatalog((ratio, text) => { $('#boot-bar').style.transform = `scaleX(${ratio})`; $('#boot-text').textContent = text; });
+  $('#boot-bar').style.transform = 'scaleX(1)';
   const existing = load(await restore());
   if (S.migrated) settle();
 

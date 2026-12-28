@@ -2,7 +2,6 @@
 import { S, changed } from '../core/state.js';
 import { on, emit } from '../core/events.js';
 import { dayKey, weekKey } from '../data/events-config.js';
-import { ROSTER } from '../data/roster.js';
 import { grant, ownedList } from './progression.js';
 
 export const DAILY = [
@@ -10,7 +9,7 @@ export const DAILY = [
   { id: 'battle',  type: 'battle',  goal: 5,   label: 'Gagner 5 combats',                 reward: { crystals: 30 } },
   { id: 'pick',    type: 'pick',    goal: 12,  label: 'Ramasser 12 ressources dans le monde', reward: { crystals: 30 } },
   { id: 'skill',   type: 'skill',   goal: 5,   label: 'Lancer 5 ultimes à la main',       reward: { crystals: 20 } },
-  { id: 'levelUp', type: 'levelUp', goal: 5,   label: 'Entraîner des créatures 5 fois',   reward: { frags: 8 } },
+  { id: 'levelUp', type: 'levelUp', goal: 5,   label: 'Entraîner tes personnages 5 fois',   reward: { frags: 8 } },
   { id: 'pull',    type: 'pull',    goal: 1,   label: 'Faire une invocation',             reward: { dust: 60 } },
   { id: 'dungeon', type: 'dungeon', goal: 2,   label: 'Terminer 2 donjons',               reward: { crystals: 30 } },
 ];
@@ -29,15 +28,15 @@ export const WEEKLY = [
 // Succès à paliers. value() lit une valeur à vie.
 export const ACHIEVEMENTS = [
   { id: 'stage',   label: 'Palier atteint',            tiers: [10, 25, 50, 75, 100, 150, 200], value: () => S.campaign.best },
-  { id: 'dex',     label: 'Espèces découvertes',       tiers: [10, 20, 32, 45, 58, 66, 72], value: () => ownedList().filter((m) => ROSTER.has(m.id)).length },
+  { id: 'dex',     label: 'Personnages rencontrés',    tiers: [10, 20, 30, 40, 48, 55, 60], value: () => ownedList().length },
   { id: 'kills',   label: 'Combats gagnés',            tiers: [10, 50, 200, 600, 2000], value: () => S.stats.battle || 0 },
   { id: 'pulls',   label: 'Invocations',               tiers: [10, 50, 150, 400, 1000], value: () => S.stats.pull || 0 },
-  { id: 'shiny',   label: 'Chromatiques possédés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
+  { id: 'shiny',   label: 'Personnages dorés',     tiers: [1, 3, 10, 25, 50], value: () => ownedList().filter((m) => m.shiny).length },
   { id: 'runes',   label: 'Runes au niveau 10',        tiers: [1, 5, 15, 30], value: () => Object.values(S.runes).filter((r) => r.lvl >= 10).length },
   { id: 'gear',    label: 'Pièces au niveau 30',       tiers: [1, 8, 20, 40], value: () => Object.values(S.gear).filter((i) => i.lvl >= 30).length },
   { id: 'secrets', label: 'Puzzles et énigmes résolus', tiers: [3, 8, 16, 26, 36], value: () => Object.values(S.world.sites).filter((n) => n === 2).length },
   { id: 'glows',   label: 'Lucioles ramenées',         tiers: [5, 15, 30, 48], value: () => S.world.glows.length },
-  { id: 'aube',    label: 'Créatures au rang Aube',     tiers: [1, 3, 5, 10], value: () => ownedList().filter((m) => m.rank >= 5).length },
+  { id: 'aube',    label: 'Personnages au rang Aube',     tiers: [1, 3, 5, 10], value: () => ownedList().filter((m) => m.rank >= 5).length },
   { id: 'tower',   label: 'Meilleur palier de tour',   tiers: [10, 25, 50, 75, 100], value: () => S.tower.best },
 ];
 export const achReward = (tierIndex) => ({ crystals: 30 + tierIndex * 15 });

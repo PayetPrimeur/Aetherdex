@@ -65,7 +65,7 @@ export function foeSpec(i = run().door) {
   const base = { level: level() + up, seed: run().seed + run().step * 101 + i * 13, title: `${conf().name}, étape ${run().step + 1}`, region: 1 + (i + run().step) % 4 };
   return d.kind === 'boss' ? { ...base, boss: true, name: b.name, type: b.type, trait: b.trait, adds: 3, title: b.name } : base;
 }
-/** Mon équipe pour ce combat : créatures debout, blessures et bénédictions comprises. */
+/** Mon équipe pour ce combat : personnages debout, blessures et bénédictions comprises. */
 export function allies() {
   const list = run().bless.map((k) => BLESSINGS[k]), spark = list.reduce((n, b) => n + (b.energy || 0), 0);
   return teamStats().members.filter((u) => !isDown(u.id)).map((u) => ({ ...applyEffects(u, list), start: hpOf(u.id), spark }));

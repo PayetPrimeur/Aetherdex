@@ -6,12 +6,11 @@
 import { rand } from '../core/rng.js';
 import { affinity, isFront, TEMPO, RAID_RAGE } from '../core/formulas.js';
 import { NEST_HEAL, SHELL } from '../data/zones-config.js';
-import { ROLES, STATUS, TYPE_KIT } from '../data/skills.js';
-import { veinOf } from '../data/gear-config.js';
+import { ROLES, STATUS, kitOf } from '../data/skills.js';
 
 export const ALLY = 0, FOE = 1;
 
-/** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss, heal, res: {veine: part}, fx: {effet: valeur} } */
+/** spec : { sp, role, slot, hp, atk, def, spd, crit, cdmg, skill, id, shiny, boss, heal, res: {élément: part}, fx: {effet: valeur} } */
 export function createBattle({ allies, foes, time = 90, endless = false, rng = rand }) {
   const make = (s, side) => ({
     ...s, uid: `${side}-${s.slot}`, side, max: s.hp, hp: s.hp * (s.start ?? 1), energy: Math.min(100, (side === ALLY ? 30 : 10) + (s.spark || 0) + (s.fx?.etincelle || 0)), gauge: rng() * 50, cd: 1,
@@ -61,7 +60,7 @@ function strike(B, u, f, mult, { crit = false, apply = 0 } = {}) {
   const cover = shellHit(B, u, f);
   const boon = 1 + (f.hp / f.max < 0.4 ? u.fx.acharne || 0 : 0) + (u.moved ? 0 : u.fx.premier || 0) + (front(f) ? 0 : u.fx.traque || 0);
   const guard = front(f) ? Math.max(0, ...alive(B, f.side).map((a) => a.fx.lanterne || 0)) : 0;
-  const dmg = boon * (1 - guard) * (1 - (f.res?.[veinOf(u.sp.types[0])] || 0)) * cover * atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
+  const dmg = boon * (1 - guard) * (1 - (f.res?.[u.sp.types[0]] || 0)) * cover * atk * mult * (atk / (atk + 1.5 * def)) * aff * (isCrit ? 1 + u.cdmg : 1) * (0.93 + B.rng() * 0.14) * tired;
   const felt = Math.min(dmg, f.max);                 // les effets en retour se mesurent aux PV réels, pas aux coups démesurés
   damage(B, f, dmg, { from: u, crit: isCrit, aff });
   if (u.fx.sangsue) heal(B, u, u, felt * u.fx.sangsue);
@@ -113,7 +112,7 @@ function put(B, u, f, k, turns = STATUS[k].turns) {
 }
 /** Pose l'altération du type : sur les cibles, ou sur sa propre équipe si elle est bénéfique. */
 function afflict(B, u, targets, chance = 1) {
-  const k = TYPE_KIT[u.sp.types[0]].status, s = STATUS[k];
+  const k = kitOf(u.sp).status, s = STATUS[k];
   if (s.good) { if (B.rng() < chance) for (const a of alive(B, u.side)) put(B, u, a, k); return; }
   // Les boss résistent à moitié : un combat de boss ne doit pas devenir un blocage permanent.
   for (const f of targets) if (f.alive && B.rng() < chance * (s.chance ?? 1) * (f.boss ? 0.5 : 1)) put(B, u, f, k);
@@ -144,10 +143,10 @@ const canHeal = (B, u) => alive(B, u.side).some((a) => a.hp / a.max < 0.8);
 function begin(B, u, kind) {
   const act = { u, kind, left: TEMPO[kind], hit: false };
   if (kind === 'ult') B.cur = act; else u.act = act;
-  const name = kind === 'ult' ? TYPE_KIT[u.sp.types[0]].ult : kind === 'active' ? ROLES[u.role].active.name : '';
+  const name = kind === 'ult' ? kitOf(u.sp).ult : kind === 'active' ? ROLES[u.role].active.name : '';
   if (kind === 'ult') { u.energy = 0; } else { u.energy = Math.min(100, u.energy + (u.side === ALLY ? 22 : 16)); }
   if (kind === 'active') u.cd = ROLES[u.role].active.cd;
-  // Pour l'affichage : une créature de mêlée court jusqu'à sa cible.
+  // Pour l'affichage : un personnage de mêlée court jusqu'à sa cible.
   const to = kind !== 'ult' && !ROLES[u.role].reach ? single(B, u)?.uid : null;
   say(B, 'act', { u: u.uid, kind, name, to });
 }

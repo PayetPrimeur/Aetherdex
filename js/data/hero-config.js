@@ -1,5 +1,5 @@
 // Le héros : récit d'arrivée, classes de départ et bonus d'équipe.
-// Le héros ne combat pas. Sa classe donne UN bonus à ses créatures ; `node tests/heros.mjs` vérifie que les cinq se valent.
+// Le héros ne combat pas. Sa classe donne UN bonus à son équipe ; `node tests/heros.mjs` vérifie que les cinq se valent.
 import { isFront } from '../core/formulas.js';
 import { CHAPTERS } from './story-config.js';
 
@@ -43,8 +43,8 @@ export function classLevel(xp, cap) {
 export const xpFor = (lvl) => { let n = 0; for (let l = 1; l < lvl; l++) n += classNeed(l); return n; };
 
 const LABEL = { hp: 'PV', def: 'défense', atk: 'attaque', spd: 'vitesse' };
-const WHO = { physique: 'Créatures physiques', magie: 'Créatures magiques', avant: 'Ligne avant', arriere: 'Ligne arrière', tous: 'Toute l\'équipe' };
-/** Une créature est magique si son attaque spéciale dépasse son attaque. */
+const WHO = { physique: 'Personnages de force', magie: 'Personnages de magie', avant: 'Ligne avant', arriere: 'Ligne arrière', tous: 'Toute l\'équipe' };
+/** Un personnage est magique si sa magie dépasse sa force. */
 export const isMagic = (sp) => sp.base.spa > sp.base.atk;
 const reaches = (who, u) => ({ tous: () => true, avant: () => isFront(u.slot), arriere: () => !isFront(u.slot), magie: () => isMagic(u.sp), physique: () => !isMagic(u.sp) })[who]();
 const pct = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',') + ' %';
@@ -58,7 +58,7 @@ export function effectText(e, k = 1) {
 }
 const growth = (lvl) => 1 + LEVEL_GAIN * (lvl - 1);
 export const bonusText = (cls, lvl = 1) => effectText(HEROES[cls], growth(lvl));
-/** Applique le bonus de classe et les talents choisis à une créature prête au combat. */
+/** Applique le bonus de classe et les talents choisis à un personnage prêt au combat. */
 export function withHero(unit, cls, lvl = 1, picks = []) {
   const h = Object.hasOwn(HEROES, cls || '') ? HEROES[cls] : null;
   if (!h) return unit;

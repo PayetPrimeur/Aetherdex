@@ -1,4 +1,4 @@
-// Collection : équipe, presets, catalogue de la bêta, fiche détaillée.
+// Collection : équipe, presets, tous les personnages, fiche détaillée.
 import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
@@ -6,17 +6,17 @@ import { TYPES, TYPE_KEYS, RARITY, RARITIES, STATS, STAT_LABEL, NATURES } from '
 import { CLASSES, classOf } from '../data/classes.js';
 import { FX } from '../data/runes-config.js';
 import { GEAR_SETS, SLOTS, STATS as GSTATS, statText, tplOf } from '../data/gear-config.js';
-import { all, byId, regionList } from '../data/catalog-provider.js';
+import { all, byId } from '../data/characters.js';
 import * as P from '../systems/progression.js';
 import { autoEquip } from '../systems/runes.js';
 import { autoGear, autoTeamGear } from '../systems/gear.js';
-import { ROLES, STATUS, TYPE_KIT, roleOf } from '../data/skills.js';
-import { action, ask, bar, costTxt, esc, essIco, img, monCard, more, openDialog, rankTxt, resIco, typeTag, $ } from './dom.js';
+import { ROLES, STATUS, kitOf, roleOf } from '../data/skills.js';
+import { action, ask, bar, bust, elIco, costTxt, esc, essIco, img, monCard, more, openDialog, rankTxt, resIco, typeTag, $ } from './dom.js';
 import { backdrop, ghost, itemImg, runeImg } from './stage-art.js';
 import { toast } from './toasts.js';
 
 let root = null, shown = 60, openId = null;
-const f = { sort: 'power', type: '', rarity: '', region: '', form: '', scope: 'owned' };
+const f = { sort: 'power', type: '', rarity: '', form: '', scope: 'owned' };
 
 /* ---------- Bloc équipe (aussi utilisé par le panneau de droite) ---------- */
 export function teamBlock() {
@@ -29,7 +29,7 @@ export function synBlock() {
   const t = P.teamStats();
   return t.syn.list.length
     ? `<ul class="syn">${t.syn.list.map((s) => `<li><b style="color:${TYPES[s.type].color}">${s.label}</b><span>${s.effect}</span></li>`).join('')}</ul>`
-    : '<p class="small">Aucune synergie : place deux créatures du même type.</p>';
+    : '<p class="small">Aucune synergie : place deux personnages du même élément.</p>';
 }
 export const presetBlock = () => `<div class="stack" style="gap:6px">${S.presets.map((p, i) => `<div class="row"><b class="grow">${esc(p.name)}</b><button class="btn line" data-act="presetSave" data-i="${i}">Enregistrer</button><button class="btn" data-act="presetLoad" data-i="${i}" ${p.team ? '' : 'disabled'}>Charger</button></div>`).join('')}</div>`;
 
@@ -47,8 +47,7 @@ action('moveTeam', () => { moving = !moving; picked = null; render(root); });
 
 /* ---------- Liste ---------- */
 function filtered() {
-  const okSp = (s) => (!f.type || s.types.includes(f.type)) && (!f.rarity || s.rarity === f.rarity) && (!f.region || s.region === Number(f.region))
-    && (!f.form || (f.form === 'monstre' ? !classOf(s) : f.form === 'humain' ? !!classOf(s) : classOf(s) === f.form));
+  const okSp = (s) => (!f.type || s.types.includes(f.type)) && (!f.rarity || s.rarity === f.rarity) && (!f.form || roleOf(s) === f.form);
   if (f.scope === 'all') return all().filter(okSp).map((s) => S.mons[s.id] || { id: s.id, locked: true });
   const list = P.ownedList().filter((m) => okSp(byId(m.id)));
   const pow = new Map(f.sort === 'power' ? list.map((m) => [m.id, P.monPower(m)]) : []);
@@ -85,33 +84,34 @@ export function render(view) {
     <div class="bag"><div id="list"></div></div></div>`;
   drawList();
 }
-action('teamInfo', () => openDialog(() => `<h1>Synergies</h1>${synBlock()}${P.resonanceLevel() > 1 ? `<div class="row between"><b>Résonance</b><span class="num">${P.resonanceLevel()}</span></div>` : ''}<h2>Équipes enregistrées</h2>${presetBlock()}${more('reso', '<p>Tes cinq plus hauts niveaux élèvent toutes tes autres créatures, dans la limite de leur rang : c\'est la résonance.</p>')}`));
-action('listTools', () => openDialog(() => `<h1>Trier</h1><div class="seg"><button data-act="scope" data-v="owned" aria-pressed="${f.scope === 'owned'}">Possédées</button><button data-act="scope" data-v="all" aria-pressed="${f.scope === 'all'}">Toutes</button></div><div class="tools">
-      ${sel('sort', 'Ordre', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['rank', 'Rang'], ['copies', 'Doublons'], ['id', 'Numéro']])}
-      ${sel('type', 'Type', [['', 'Tous'], ...TYPE_KEYS.map((k) => [k, TYPES[k].label])])}
+/** Qui bat qui, en un coup d'œil. */
+const wheel = () => `<div class="wheel6" role="img" aria-label="Feu bat Air, Air bat Terre, Terre bat Eau, Eau bat Feu. Ombre et Lumière se craignent.">${['feu', 'air', 'terre', 'eau', 'feu'].map((t) => `<span>${elIco(t)}<small>${TYPES[t].label}</small></span>`).join('<i>▸</i>')}</div><div class="wheel6">${`<span>${elIco('ombre')}<small>Ombre</small></span><i>◂▸</i><span>${elIco('lumiere')}<small>Lumière</small></span>`}</div>`;
+action('teamInfo', () => openDialog(() => `<h1>Éléments</h1>${wheel()}<h2>Synergies</h2>${synBlock()}${P.resonanceLevel() > 1 ? `<div class="row between"><b>Résonance</b><span class="num">${P.resonanceLevel()}</span></div>` : ''}<h2>Équipes enregistrées</h2>${presetBlock()}${more('reso', '<p>Tes cinq plus hauts niveaux élèvent tous les autres, dans la limite de leur rang : c\'est la résonance.</p>')}`));
+action('listTools', () => openDialog(() => `<h1>Trier</h1><div class="seg"><button data-act="scope" data-v="owned" aria-pressed="${f.scope === 'owned'}">Les miens</button><button data-act="scope" data-v="all" aria-pressed="${f.scope === 'all'}">Tous</button></div><div class="tools">
+      ${sel('sort', 'Ordre', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['rank', 'Rang'], ['copies', 'Doublons'], ['id', 'Élément']])}
+      ${sel('type', 'Élément', [['', 'Tous'], ...TYPE_KEYS.map((k) => [k, TYPES[k].label])])}
       ${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}
-      ${sel('form', 'Forme', [['', 'Toutes'], ['monstre', 'Monstres'], ['humain', 'Humanoïdes'], ...Object.entries(CLASSES).map(([k, c]) => [k, c.label])])}
-      ${sel('region', 'Région', [['', 'Toutes'], ...regionList().map((r) => [r.id, r.name])])}</div><button class="btn main full" data-act="close">Voir</button>`));
+      ${sel('form', 'Rôle', [['', 'Tous'], ...Object.entries(ROLES).map(([k, x]) => [k, x.label])])}</div><button class="btn main full" data-act="close">Voir</button>`));
 function drawList() {
   const list = filtered();
   $('#list', root).innerHTML = list.length
     ? `<div class="grid">${list.slice(0, shown).map((m) => m.locked ? lockedCard(byId(m.id)) : monCard(m, { tag: S.team.includes(m.id) ? 'Équipe' : m.fav ? 'Favori' : '' })).join('')}</div>${list.length > shown ? `<button class="btn full" style="margin-top:12px" data-act="more">Afficher la suite (${list.length - shown})</button>` : ''}`
     : `<div class="empty">${P.ownedList().length ? 'Rien ici.' : 'Personne pour l\'instant.'}<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>`;
 }
-const lockedCard = (sp) => `<button class="card locked" data-rar="${sp.rarity}" data-act="unknown" data-id="${sp.id}" aria-label="Espèce ${sp.id} non découverte">${img(sp)}<b>N° ${sp.id}</b><span class="lv">${RARITY[sp.rarity].label}</span></button>`;
+const lockedCard = (sp) => `<button class="card locked" data-rar="${sp.rarity}" data-act="unknown" data-id="${sp.id}" aria-label="${esc(sp.name)}, pas encore rencontré">${bust(sp)}${elIco(sp.types[0])}<b>${esc(sp.name)}</b><span class="lv">${RARITY[sp.rarity].label}</span></button>`;
 export const leave = () => { root = null; picked = null; moving = false; };
 
 /* ---------- Fiche ---------- */
-/** La créature au centre, quatre pièces de chaque côté, trois runes à ses pieds. Tout tient sur un écran. */
+/** Le personnage au centre, quatre pièces de chaque côté, trois runes à ses pieds. Tout tient sur un écran. */
 const cell = (m, i) => { const it = S.gear[m.gear[i]]; return it ? `<button class="cell" data-rar="${tplOf(it).rarity}" data-act="gearOf" data-id="${it.uid}" data-mon="${m.id}" aria-label="${SLOTS[i].label} : ${esc(tplOf(it).name)}, niveau ${it.lvl}"><span class="in">${itemImg(it)}</span><span class="lv">${it.lvl}</span></button>` : `<button class="cell" data-act="pickGear" data-slot="${i}" data-mon="${m.id}" aria-label="${SLOTS[i].label}, vide"><span class="in">${ghost(i)}</span></button>`; };
 const sock = (m, i) => { const r = S.runes[m.runes[i]]; return r ? `<button data-act="rune" data-id="${r.uid}" aria-label="Rune ${FX[r.kind].label}, niveau ${r.lvl}">${runeImg(r.kind, r.rarity)}<small>${r.lvl}</small></button>` : `<button data-act="pickRune" data-slot="${i}" data-mon="${m.id}" aria-label="Emplacement de rune libre"><span class="void" style="display:grid;width:100%;height:100%"></span></button>`; };
-/** Ordre de défilement : l'équipe d'abord, puis les plus fortes. */
+/** Ordre de défilement : l'équipe d'abord, puis les plus forts. */
 const order = () => { const t = S.team.filter(Boolean); return [...t, ...P.ownedList().map((m) => m.id).filter((id) => !t.includes(id)).sort((a, b) => S.mons[b].lvl - S.mons[a].lvl || RARITY[byId(b).rarity].rank - RARITY[byId(a).rarity].rank)]; };
 function sheet() {
   const m = S.mons[openId], sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], cap = F.levelCap(m.rank), fu = P.fuseCheck(m), real = P.levelOf(m), inTeam = S.team.includes(m.id), cost = F.levelCost(m.lvl, sp.rarity), full = m.lvl >= cap;
-  return `<div class="hero-s" data-rar="${sp.rarity}"><div class="plate"><h1>${esc(sp.name)}</h1><p>${rankTxt(m.rank)} ${sp.types.map(typeTag).join(' ')} <small>${cls ? cls.label : role.label}</small>${m.shiny ? '<span class="shiny-mark">✦</span>' : ''}</p></div>
+  return `<div class="hero-s" data-rar="${sp.rarity}"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em><p>${rankTxt(m.rank)} ${sp.types.map(typeTag).join(' ')} <small>${cls ? cls.label : role.label}</small>${m.shiny ? '<span class="shiny-mark">✦</span>' : ''}</p></div>
     <div class="ring8"><div class="col">${[0, 1, 2, 3].map((i) => cell(m, i)).join('')}</div>
-      <div class="mid ${fu.max ? 'max' : ''}"><span class="figure" style="position:absolute;top:2px;left:0;right:0;text-align:center;font-size:27px;color:#ffe2a0;text-shadow:0 2px 6px #000">${F.fmt(P.monPower(m))}</span>${img(sp, m.shiny, sp.name)}<button class="nudge l" data-act="monStep" data-d="-1" aria-label="Précédente">‹</button><button class="nudge r" data-act="monStep" data-d="1" aria-label="Suivante">›</button></div>
+      <div class="mid ${fu.max ? 'max' : ''}"><span class="figure" style="position:absolute;top:2px;left:0;right:0;text-align:center;font-size:27px;color:#ffe2a0;text-shadow:0 2px 6px #000">${F.fmt(P.monPower(m))}</span>${img(sp, m.shiny, sp.name)}<button class="nudge l" data-act="monStep" data-d="-1" aria-label="Précédent">‹</button><button class="nudge r" data-act="monStep" data-d="1" aria-label="Suivant">›</button></div>
       <div class="col">${[4, 5, 6, 7].map((i) => cell(m, i)).join('')}</div></div>
     <div class="low-s" style="display:grid;gap:9px"><div class="sock">${[0, 1, 2].map((i) => sock(m, i)).join('')}</div>
       <div class="lvbar"><div class="lvl"><b>Niv. <span>${m.lvl}</span><small> / ${cap}${real > m.lvl ? ` (${real})` : ''}</small></b>${bar(m.lvl / cap)}</div>
@@ -120,10 +120,10 @@ function sheet() {
       <div class="orbs">${orb('auto', 'Équiper', 'autoAll', `data-id="${m.id}"`)}${orb('book', 'Sorts', 'monSkills')}${orb('stats', 'Stats', 'monStats')}${orb('heart', 'Favori', 'fav', `data-id="${m.id}" aria-pressed="${m.fav}"`, m.fav)}${orb(inTeam ? 'out' : 'plus', inTeam ? 'Retirer' : 'Équipe', 'toggleTeam', `data-id="${m.id}"`, inTeam)}</div></div></div>`;
 }
 const backBtn = () => '<button class="btn full" data-act="monBack">Retour</button>';
-const skills = () => { const sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = TYPE_KIT[sp.types[0]], alt = STATUS[kit.status]; return `<h1>${esc(sp.name)}</h1><p><b>${kit.ult}</b><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p><p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>${more('skills', `${cls ? `<p>${cls.desc}</p>` : ''}<p>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</p>`)}${backBtn()}`; };
+const skills = () => { const sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = kitOf(sp), alt = STATUS[kit.status]; return `<h1>${esc(sp.name)}</h1><p><b>${esc(kit.ult)}</b><br><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></p><p><b>${role.active.name}</b><br><small>${role.active.desc}. Recharge ${role.active.cd} tours.</small></p>${more('skills', `<p>${esc(sp.lore)}</p><p>${cls.label} : ${cls.desc}</p><p>Rang Flamme : +8 % d'attaque aux alliés ${sp.types.map((t) => TYPES[t].label).join(' et ')}. Brasier : compétences +40 %. Aube : compétences +85 %, aura doublée.</p>`)}${backBtn()}`; };
 const stats = () => { const m = S.mons[openId], c = P.monStats(m), t = c.gear, up = F.powerOf(c.battle) / F.powerOf(P.monStats(m, []).battle) - 1; return `<h1>${esc(byId(openId).name)}</h1><div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])}</b></div>`).join('')}<div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}</div>
   ${up > 0.005 ? more('gtotal', `<ul class="subs">${Object.entries(t.stats).filter(([, v]) => Math.abs(v) > 1e-6).map(([k, v]) => `<li><span>${GSTATS[k].label}</span><b class="num ${v < 0 ? 'neg' : ''}">${statText(k, v)}</b></li>`).join('')}</ul>${t.sets.filter((s) => s.n >= 2).map((s) => `<p><b>${esc(GEAR_SETS[s.id].label)}</b> ${s.n}/5</p>`).join('')}`, `Équipement : +${Math.round(up * 100)} %`) : ''}
-  ${more('iv', `<p>Nature : ${NATURES[m.nat].label}. IV : ${STATS.map((s) => `${STAT_LABEL[s]} ${m.iv[s]}`).join(', ')}.</p>`)}${backBtn()}`; };
+  ${more('iv', `<p>Caractère : ${NATURES[m.nat].label}. Potentiel : ${STATS.map((s) => `${STAT_LABEL[s]} ${m.iv[s]}`).join(', ')}.</p>`)}${backBtn()}`; };
 const fuseSheet = () => { const m = S.mons[openId], sp = byId(openId), fu = P.fuseCheck(m), frag = RARITY[sp.rarity].frags; if (fu.max) return `<h1>Rang Aube</h1><p class="rank-line">${rankTxt(m.rank)}</p>${m.copies ? `<button class="btn full" data-act="break" data-id="${m.id}">Briser 1 doublon ${resIco('frags', frag)}</button>` : ''}${backBtn()}`;
   return `<h1>${F.RANKS[m.rank]} ▸ ${F.RANKS[m.rank + 1]}</h1><p class="rank-line">${rankTxt(m.rank)} ▸ ${rankTxt(m.rank + 1)}</p><div class="odds"><span class="ok"><b>×${(F.RANK_MULT[m.rank + 1] / F.RANK_MULT[m.rank]).toFixed(2).replace('.', ',')}</b><small>stats</small></span><span class="ok"><b>${F.levelCap(m.rank + 1)}</b><small>niveau max</small></span></div>
     <div class="row wrap" style="justify-content:center"><span class="c-i ${fu.levelOk ? '' : 'no'}">Niv. ${F.levelCap(m.rank)}</span><span class="c-i ${fu.missing ? 'no' : ''}">Doublons ${m.copies}/${fu.copies}</span>${essIco(fu.type, `${fu.have}/${fu.essence}`, fu.have >= fu.essence)}${fu.larmes ? resIco('larmes', `${S.res.larmes}/1`) : ''}${fu.missing ? resIco('frags', fu.frags, `data-need="frags:${fu.frags}"`) : ''}</div>
@@ -136,12 +136,12 @@ export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialo
 /* ---------- Actions ---------- */
 const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
-action('unknown', ({ id }) => toast(`N° ${id} : à trouver en invocation`, byId(id).rarity));
+action('unknown', ({ id }) => toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
 action('scope', ({ v }) => { f.scope = v; shown = 60; drawList(); action.run('listTools'); });
 action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); });
 action('more', () => { shown += 90; drawList(); });
 action('autoTeam', () => { P.autoTeam(); autoTeamGear(); for (const id of S.team) if (id) autoEquip(id); sfx.ok(); });
-action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord une créature.'); if (r === 'last') toast('Garde au moins une créature dans l\'équipe.'); });
+action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord quelqu\'un.'); if (r === 'last') toast('Garde au moins un personnage dans l\'équipe.'); });
 action('fav', ({ id }) => P.toggleFav(id));
 action('level', ({ id, n }) => done(P.levelUp(id, Number(n))));
 action('fuse', ({ id }) => {

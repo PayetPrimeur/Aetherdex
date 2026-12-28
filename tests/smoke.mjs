@@ -2,14 +2,16 @@
 import assert from 'node:assert/strict';
 import { S, newGame, hydrate } from '../js/core/state.js';
 import * as State from '../js/core/state.js';
-import { CLASSES, classOf } from '../js/data/classes.js';
-import { roleOf } from '../js/data/skills.js';
-import { creatureSvg } from '../js/ui/sprites.js';
+import { CLASSES } from '../js/data/classes.js';
+import { STATUS, kitOf, roleOf } from '../js/data/skills.js';
+import { figureSvg } from '../js/ui/figures.js';
+import { LOST, TITANS } from '../js/data/foes.js';
+import { LEGACY, legacyRarity } from '../js/data/legacy.js';
 import { seeded, setRandomSource } from '../js/core/rng.js';
 import { on } from '../js/core/events.js';
 import * as F from '../js/core/formulas.js';
 import { TYPES, TYPE_KEYS, RARITIES } from '../js/data/types.js';
-import * as Cat from '../js/data/catalog-provider.js';
+import * as Cat from '../js/data/characters.js';
 import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
@@ -39,40 +41,35 @@ let n = 0;
 const test = async (name, fn) => { await fn(); n++; console.log('  ok', name); };
 setRandomSource(seeded(1));
 on('mons team runes gear upgrades', P.invalidateTeam);
-await Cat.loadCatalog();
 Q.initQuests();
 
-await test('bêta : 72 créatures, chaque type, rôle, rareté, classe et région bien servi, une par lignée', () => {
-  const c = Cat.all(), n = (f) => c.filter(f).length; assert.equal(c.length, 72); assert.equal(new Set(c.map((x) => x.line)).size, 72);
-  for (const t of TYPE_KEYS) { assert(n((x) => x.types.includes(t)) >= 5, t); assert(c.some((x) => x.types.includes(t) && !classOf(x) && RARITIES.indexOf(x.rarity) >= 2), `boss ${t}`); }
-  for (const r of ['gardien', 'lame', 'traqueur', 'soutien', 'arcaniste']) assert(n((x) => roleOf(x) === r) >= 13, r); for (const k of Object.keys(CLASSES)) assert(n((x) => classOf(x) === k) >= 2, k); for (let r = 1; r < 5; r++) assert.equal(n((x) => x.region === r), 18);
-  newGame(); S.res.cles = 200; for (let i = 0; i < 20; i++) for (const x of G.pull('perso', 10)) assert(c.includes(x.sp)); for (let f = 1; f <= 80; f++) for (const u of K.encounter('campaign', f).units) assert(c.some((x) => x.id === u.sp.id));
-  const old = Cat.complete().find((x) => !c.includes(x)).id; P.obtain(old); assert(hydrate(JSON.parse(JSON.stringify(S))).mons[old] && P.ownedList().some((m) => m.id === old), 'une créature hors bêta reste à son joueur');
+await test('personnages : 60, tous humanoïdes, un par élément et par classe, noms et ultimes uniques', () => {
+  const c = Cat.all(), uniq = (f) => new Set(c.map(f)).size; assert.equal(c.length, 60); assert.deepEqual(TYPE_KEYS, ['terre', 'air', 'feu', 'eau', 'ombre', 'lumiere']);
+  for (const f of [(x) => x.id, (x) => x.name, (x) => x.key, (x) => x.title, (x) => x.ult, (x) => x.types[0] + x.cls]) assert.equal(uniq(f), 60);
+  for (const x of c) { assert(x.id > LEGACY && CLASSES[x.cls] && x.types.length === 1 && x.lore.length > 20 && STATUS[kitOf(x).status], x.name); for (const v of Object.values(x.base)) assert(v > 20); }
+  for (const t of TYPE_KEYS) assert.deepEqual(RARITIES.map((r) => c.filter((x) => x.types[0] === t && x.rarity === r).length), [2, 3, 2, 2, 1], t);
+  for (const r of ['gardien', 'lame', 'traqueur', 'soutien', 'arcaniste']) for (const q of RARITIES.slice(0, 4)) assert(c.some((x) => roleOf(x) === r && x.rarity === q), `${r} ${q}`);
 });
-await test('catalogue : 493 créatures uniques, 4 régions, 18 types, 5 raretés', () => {
-  const c = Cat.complete();
-  assert.equal(c.length, 493);
-  assert.equal(new Set(c.map((x) => x.id)).size, 493);
-  assert.equal(new Set(c.map((x) => x.name)).size, 493);
-  assert.equal(new Set(c.map((x) => x.region)).size, 4);
-  for (const t of TYPE_KEYS) assert(c.some((x) => x.types.includes(t)), t);
-  for (const r of RARITIES) assert(c.some((x) => x.rarity === r), r);
+await test('portraits : personnages, tenues dorées, Égarés et titans se dessinent sans erreur', () => {
+  for (const x of [...Cat.all(), ...LOST, ...TITANS]) for (const gold of [false, true]) assert(!/undefined|NaN|null/.test(figureSvg(x, gold)), x.name);
 });
-await test('classes : 10 classes présentes, accordées au rôle, une seule par lignée, portraits valides', () => {
-  const c = Cat.complete(), seen = new Set(), line = new Map();
-  for (const s of c) {
-    const k = classOf(s);
-    if (k) { seen.add(k); assert.equal(CLASSES[k].role, roleOf(s)); }
-    if (line.has(s.line)) assert.equal(line.get(s.line), !!k, `lignée ${s.line}`); else line.set(s.line, !!k);
-    for (const shiny of [false, true]) { const svg = creatureSvg(s, shiny); assert(!/undefined|NaN/.test(svg), s.name); }
-  }
-  assert.equal(seen.size, 10);
+await test('adversaires : jamais un personnage du joueur, trois éléments au plus, un boss à chaque étage qui en demande un', () => {
+  for (let f = 1; f <= 120; f++) { const e = K.encounter('campaign', f); for (const u of e.units) { assert(!Cat.byId(u.sp.id) && (u.sp.lost || u.sp.boss), u.sp.name); assert.equal(!!u.sp.boss, !!u.boss); } assert(new Set(e.units.map((u) => u.sp.types[0])).size <= 3); }
+  assert.match(K.encounter('campaign', 5).units[0].sp.name, /Vieille-Écorce/); assert(K.encounter('raid', 1).units[0].sp.boss);
 });
-await test('affinités : ×1,35 / ×0,75 / ×1', () => {
-  assert.equal(F.affinity(['feu'], ['plante']), 1.35);
-  assert.equal(F.affinity(['plante'], ['feu']), 0.75);
-  assert.equal(F.affinity(['feu'], ['psy']), 1);
-  for (const t of TYPE_KEYS) for (const s of TYPES[t].strong) { assert(TYPES[s], s); assert(!TYPES[s].strong.includes(t), `${t}/${s}`); }
+await test('affinités : boucle feu, air, terre, eau ; ombre et lumière se craignent', () => {
+  for (const [a, b] of [['feu', 'air'], ['air', 'terre'], ['terre', 'eau'], ['eau', 'feu']]) { assert.equal(F.affinity([a], [b]), 1.35); assert.equal(F.affinity([b], [a]), 0.75); }
+  assert.equal(F.affinity(['ombre'], ['lumiere']), 1.35); assert.equal(F.affinity(['lumiere'], ['ombre']), 1.35); assert.equal(F.affinity(['feu'], ['terre']), 1); assert.equal(F.affinity(['feu'], ['feu']), 1);
+});
+await test('partie d\'avant les personnages : rareté, niveau, rang, runes, équipe et essences gardés, doublons rendus', () => {
+  newGame(); S.res.cles = 20; G.pull('perso', 10); P.autoTeam(); const tpl = Object.values(S.mons)[0], old = JSON.parse(JSON.stringify(S)); old.v = 5; old.mons = {}; old.res.gold = 0; old.res.essence = { plante: 5, sol: 7, feu: 3 }; old.res.poincons = { p_sang: 2, atk: 1 };
+  old.gear = { g1: { uid: 'g1', tpl: 'a8', rolls: [1, 1, 1, 1], exo: { k: 'r_maree', roll: 0.5 }, lvl: 4, rank: 1 } }; old.runes = { r1: { uid: 'r1', kind: 'rempart', rarity: 'rare', lvl: 3, spent: 9 } };
+  const ids = Array.from({ length: LEGACY }, (_, i) => i + 1); for (const i of ids) old.mons[i] = { ...tpl, id: i, lvl: 1 + i % 20, rank: 1, copies: i % 3, runes: [], gear: [] }; Object.assign(old.mons[7], { rank: 5, lvl: 60, runes: ['r1'], gear: ['g1'] });
+  old.team = [7, 1, 2, 3, 4]; old.presets[0].team = [4, 3, 2, 1, 7]; const h = hydrate(old), list = Object.values(h.mons);
+  assert.equal(list.length, 60); assert(list.every((m) => Cat.byId(m.id))); const n = (r) => ids.filter((i) => legacyRarity(i) === r).reduce((t, i) => t + 1 + i % 3, 0);
+  for (const r of RARITIES) assert.equal(list.filter((m) => Cat.byId(m.id).rarity === r).reduce((t, m) => t + 1 + m.copies, 0), n(r), r);
+  const top = list.find((m) => m.rank === 5); assert.equal(top.lvl, 60); assert.equal(Cat.byId(top.id).rarity, legacyRarity(7)); assert.equal(h.team[0], top.id); assert.equal(h.runes.r1.on, top.id); assert.equal(h.gear.g1.on, top.id); assert.equal(h.gear.g1.exo.k, 'r_eau');
+  assert.deepEqual(h.res.essence, { terre: 12, feu: 3 }); assert.deepEqual(h.res.poincons, { atk: 1, p_air: 2 }); assert(h.res.gold > 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
 });
 await test('invocation : taux de base et chromatiques conformes, taux affichés toujours à 100 %', () => {
   for (const key of ['perso', 'aube']) {
@@ -101,7 +98,7 @@ await test('invocation : clés d\'abord, cristaux ensuite, clé d\'aube jamais a
   S.res.cles = 4; S.res.crystals = 539; assert.equal(G.pull('perso', 10), null); assert.equal(S.res.cles, 4); assert.equal(S.res.crystals, 539);
   S.res.crystals = 1e6; assert.equal(G.pull('aube', 1), null); S.res.aube = 9; assert.equal(G.pull('aube', 10), null); assert.equal(S.res.aube, 9);
 });
-await test('doublons : exemplaires en réserve, brisés à la demande, la créature n\'est jamais touchée', () => {
+await test('doublons : exemplaires en réserve, brisés à la demande, le personnage n\'est jamais touchée', () => {
   newGame(); const id = Cat.pool('rare')[0].id, ep = Cat.pool('epique')[0].id;
   assert(P.obtain(id).isNew); for (let i = 0; i < 5; i++) assert(!P.obtain(id).isNew); assert.equal(S.mons[id].copies, 5);
   const before = S.res.frags; assert.equal(P.breakCopies(id, 2), 20); assert.equal(S.res.frags, before + 20); assert.equal(S.mons[id].copies, 3);
@@ -130,7 +127,7 @@ await test('équipement : modèles valides, jets toujours entre le minimum et le
   const T = Object.entries(Gc.GEAR); assert.equal(new Set(T.map(([, t]) => t.name)).size, T.length); for (let s = 0; s < 8; s++) for (const r of ['commun', 'rare', 'epique', 'legendaire']) if (s === 0) assert(T.some(([, t]) => t.slot === s && t.rarity === r));
   for (let s = 1; s < 8; s++) assert(T.filter(([, t]) => t.slot === s).length >= 4, Gc.SLOTS[s].label);
   for (const [k, t] of T) { assert(t.stats.every(([s, w]) => Gc.STATS[s] && w), k); assert.equal(new Set(t.stats.map(([s]) => s)).size, t.stats.length, k); if (t.fx) assert(Rc.FX[t.fx]); }
-  assert.deepEqual(Object.values(Gc.VEINS).flatMap((v) => v.types).sort(), [...TYPE_KEYS].sort());
+  for (const t of TYPE_KEYS) assert(Gc.STATS[`p_${t}`] && Gc.STATS[`r_${t}`] && T.some(([, x]) => x.stats.some(([k]) => k === `p_${t}`)), t);
   S.gear = {}; const seen = new Set(); for (let i = 0; i < 200; i++) { const it = E.createGear({ tpl: 'a19' }); seen.add(it.rolls.join()); for (const l of Gc.gearLines(it)) assert(l.v >= l.min - 1e-9 && l.v <= l.max + 1e-9 && l.min > 0 === l.w > 0); } assert(seen.size > 195);
   for (let i = 0; i < 200; i++) E.createGear({ rarity: { rare: 1 } }); assert(E.gearFull()); assert.equal(E.createGear(), null); S.gear = {};
 });
@@ -164,9 +161,9 @@ await test('effets de combat : bouclier, énergie, soins, épines, second souffl
   for (const k of Rc.FX_KEYS) { const x = B.createBattle({ allies: mk({ [k]: Rc.fxValue(k, 1) }), foes: foes.map((f) => ({ ...f, fx: { [k]: Rc.fxValue(k, 1) } })), rng: seeded(5) }); while (!x.over) { B.step(x, 0.05); for (const u of x.units) assert(Number.isFinite(u.hp) && u.hp >= 0 && u.hp <= u.max + 1e-6 && u.energy <= 100, k); } }
   // PV démultipliés : personne ne tombe, on mesure donc bien les dégâts reçus.
   const lost = (res) => { let n = 0; for (let k = 0; k < 6; k++) { const x = B.createBattle({ allies: mk({}, { res }).map((u) => ({ ...u, hp: u.hp * 50, role: 'lame' })), foes: foes.map((f) => ({ ...f, hp: f.hp * 50 })), rng: seeded(6 + k) }); for (let i = 0; i < 300; i++) B.step(x, 0.05); n += x.units.filter((u) => u.side === 0).reduce((a, u) => a + u.max - u.hp, 0); } return n; };
-  assert(lost(Object.fromEntries(Object.keys(Gc.VEINS).map((v) => [v, 0.6]))) < lost({}) * 0.6);
+  assert(lost(Object.fromEntries(TYPE_KEYS.map((v) => [v, 0.6]))) < lost({}) * 0.6);
 });
-await test('partie d\'avant l\'équipement : runes converties, poussière rendue, trois au plus par créature, équipe habillée', () => {
+await test('partie d\'avant l\'équipement : runes converties, poussière rendue, trois au plus par personnage, équipe habillée', () => {
   newGame(); S.res.cles = 10; G.pull('perso', 10); P.autoTeam(); const old = JSON.parse(JSON.stringify(S)), id = S.team[0]; old.v = 4; old.runes = {}; delete old.gear; delete old.res.eclats; delete old.res.poincons; old.res.dust = 100; for (const m of Object.values(old.mons)) delete m.gear;
   ['attaque', 'attaque', 'rage', 'rapidite', 'vie', 'x'].forEach((set, i) => { old.runes['r' + i] = { uid: 'r' + i, set, main: 'atkP', slot: i + 1, grade: 6, rarity: 'epique', lvl: 12, subs: [], spent: 50 }; }); old.mons[id].runes = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'];
   const h = hydrate(old); assert.equal(Object.keys(h.runes).length, 5); assert.equal(h.res.dust, 350); assert.deepEqual(h.mons[id].runes, ['r0', 'r2', 'r3']); assert.equal(h.runes.r1.on, null); assert(h.outfit); assert.equal(h.mons[id].gear.length, 8);
@@ -240,7 +237,7 @@ await test('veille accélérée : première gratuite, puis payante, limitée par
 await test('résonance : le 5e niveau tire la collection, dans la limite des étoiles', () => {
   assert.equal(F.resonance([30, 28, 25, 24, 21, 1]), 21); assert.equal(F.effectiveLevel({ lvl: 1, rank: 1 }, 21), 20); assert.equal(F.effectiveLevel({ lvl: 40, rank: 3 }, 21), 40);
 });
-await test('ancienne partie : créatures et runes conservées, clics remboursés', () => {
+await test('ancienne partie : personnages et runes conservées, clics remboursés', () => {
   const old = JSON.parse(JSON.stringify(S)); old.v = 1; old.runes = {}; for (const m of Object.values(old.mons)) m.runes = [null, null, null]; old.res.gold = 0; delete old.idle; old.lastSeen = Date.now() - 7200e3;
   old.upgrades = { click: 3, factor: 0, eye: 1, train: 7, gold: 2, beacon: 1 }; old.campaign = { stage: 9, best: 12, wave: 3, auto: true };
   const h = hydrate(old); assert.deepEqual(Object.values(h.mons).map((m) => [m.id, m.lvl, m.rank, m.gear]), Object.values(S.mons).map((m) => [m.id, m.lvl, m.rank, m.gear])); assert.equal(h.upgrades.train, 7); assert.equal(h.upgrades.guard, 0);
@@ -282,14 +279,6 @@ await test('sauvegarde : aller-retour fidèle, contenu invalide refusé ou netto
   bad.res.gold = 'NaN'; bad.team = [999999, '<img>', null]; bad.runes = { '"><script>': { kind: 'rempart' }, ok1: { kind: 'constructor' } };
   const h = hydrate(bad); assert.equal(h.res.gold, 0); assert.deepEqual(h.runes, {}); assert(h.team.every((x) => x === null));
 });
-await test('adaptateur externe : utilisé s\'il est valide, sinon retour au catalogue local', async () => {
-  const warn = console.warn; console.warn = () => {};
-  Cat.registerCatalogAdapter(async (p) => { p(0.5); return Array.from({ length: 493 }, (_, i) => ({ id: i + 1, name: `Test ${i}`, types: ['eau'], region: 1 + (i % 4), rarity: RARITIES[i % 5], base: { hp: 50, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 } })); });
-  await Cat.loadCatalog(); assert.equal(Cat.catalogSource(), 'externe'); assert.equal(Cat.byId(1).name, 'Test 0');
-  Cat.registerCatalogAdapter(async () => { throw new Error('réseau'); });
-  await Cat.loadCatalog(); assert.equal(Cat.catalogSource(), 'local'); assert.equal(Cat.complete().length, 493);
-  console.warn = warn;
-});
 await test('hors connexion : tous les fichiers du jeu sont dans sw.js', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const walk = (d) => readdirSync(new URL('../' + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
@@ -313,14 +302,14 @@ await test('bataille : tous agissent en même temps, l\'avant protège l\'arriè
   }
   assert(together >= 3, `${together}`);
 });
-await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, aucune créature perdue', () => {
+await test('ancienne équipe de six : cinq gardées, chacune sur sa ligne, personne de perdu', () => {
   const old = JSON.parse(JSON.stringify(S)); old.v = 2; const ids = Object.keys(old.mons).map(Number).slice(0, 6);
   ids.forEach((id) => { old.mons[id].stars = Math.min(6, RARITIES.indexOf(Cat.byId(id).rarity) + 2); old.mons[id].lvl = 20; }); old.mons[ids[1]].lvl = 5; old.team = ids; old.presets[0].team = [null, null, null, ...ids.slice(3)];
   const h = hydrate(old); assert.deepEqual(h.team, [ids[0], ids[2], ids[3], ids[4], ids[5]]); assert.deepEqual(h.presets[0].team, [null, null, ...ids.slice(3)]);
-  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, 5);
+  assert.equal(Object.keys(h.mons).length, Object.keys(old.mons).length); assert.equal(h.v, State.SAVE_VERSION);
   old.team = [null, null, null, ids[0], ids[1], ids[2]]; old.mons[ids[1]].lvl = 20; assert.equal(hydrate(old).team.filter(Boolean).length, 3);
 });
-await test('aucune capture : seules les Sphères donnent des créatures', () => {
+await test('aucune capture : seules les Sphères donnent des personnages', () => {
   const before = Object.keys(S.mons).length; strong(); S.zones.lit = ['lisiere']; for (let i = 0; i < 40; i++) fight('campaign', S.campaign.best); assert(S.campaign.best > 30); assert.equal(Object.keys(S.mons).length, before);
 });
 await test('héros : bonus appliqué à la bonne ligne, texte exact, classe et nom conservés ou nettoyés', () => {
@@ -420,7 +409,7 @@ await test('histoire : le chapitre entier se joue, sans saut ni double récompen
   S.campaign.best = 61; strong(); Wd.map().nodes.forEach((n) => Wd.pickNode(n));
   while (St.current().kind !== 'boss') { assert(St.accept()); for (const x of St.spots()) St.find(x.i); assert(St.finish()); }
   assert(K.blocker('gardien', 1)); assert(St.accept()); assert.equal(St.objective().text, CHAPTERS[0].boss);
-  const f = K.encounter('gardien', 1).units; assert.equal(f[0].sp.name, CHAPTERS[0].boss); assert(f[0].boss && f[0].sp.types.includes('sol'));
+  const f = K.encounter('gardien', 1).units; assert.equal(f[0].sp.name, CHAPTERS[0].boss); assert(f[0].boss && f[0].sp.types.includes('ombre'));
   const w = fight('gardien', 1); assert(w.win && w.loot.aube === 3 && w.loot.larmes === 1); assert.equal(K.startBattle('gardien', 1), false); assert.equal(St.guardian(), null);
   assert(St.finish()); assert.equal(St.current(), null); assert.equal(St.objective().text, 'Palier 61');
   const bad = JSON.parse(JSON.stringify(S)); bad.story = { done: ['<b>', 3, 'bois', 'bois'], on: {}, found: ['x', -1, 2], bosses: [0, 1, 99, '1'] };
@@ -433,9 +422,9 @@ await test('héros : Chanteracine soigne toute l\'équipe à chaque ultime', () 
   assert(run('chanteracine') >= 5 && run('chanteracine') > run('portecime'));
 });
 await test('anciennes étoiles : converties en rang, niveau conservé, échos rendus en doublons, garantie reprise', () => {
-  const c = Cat.pool('commun')[0].id, l = Cat.pool('legendaire')[0].id; newGame(); P.obtain(c); P.obtain(l); const old = JSON.parse(JSON.stringify(S)); old.v = 3; old.res = { gold: 5, crystals: 450, dust: 1, frags: 1, essence: {} };
-  old.mons[c] = { ...old.mons[c], stars: 6, awk: 5, echo: 0, lvl: 60 }; old.mons[l] = { ...old.mons[l], stars: 4, awk: 1, echo: 2, lvl: 38 }; old.pity = { standard: { sinceLegendaire: 12 }, event: { sinceLegendaire: 59 } };
-  const h = hydrate(old); assert.equal(h.mons[c].rank, 5); assert.equal(h.mons[c].lvl, 60); assert.equal(h.mons[l].rank, 3); assert.equal(h.mons[l].lvl, 38); assert.equal(h.mons[l].copies, 3);
+  const num = (r) => Array.from({ length: LEGACY }, (_, i) => i + 1).find((i) => legacyRarity(i) === r), c0 = num('commun'), l0 = num('legendaire'); newGame(); P.obtain(501); const old = JSON.parse(JSON.stringify(S)), one = old.mons[501]; old.v = 3; old.mons = {}; old.team = []; old.res = { gold: 5, crystals: 450, dust: 1, frags: 1, essence: {} };
+  old.mons[c0] = { ...one, id: c0, stars: 6, awk: 5, echo: 0, lvl: 60 }; old.mons[l0] = { ...one, id: l0, stars: 4, awk: 1, echo: 2, lvl: 38 }; old.pity = { standard: { sinceLegendaire: 12 }, event: { sinceLegendaire: 59 } };
+  const h = hydrate(old), of = (r) => Object.keys(h.mons).find((k) => Cat.byId(k).rarity === r), c = of('commun'), l = of('legendaire'); assert.equal(h.mons[c].rank, 5); assert.equal(h.mons[c].lvl, 60); assert.equal(h.mons[l].rank, 3); assert.equal(h.mons[l].lvl, 38); assert.equal(h.mons[l].copies, 3);
   assert.equal(h.pity.perso, 59); assert.equal(h.res.crystals, 450); assert.equal(h.res.cles, 0); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(h))).mons, h.mons);
   const bad = JSON.parse(JSON.stringify(h)); bad.pity = { perso: 9999, aube: 'x' }; bad.res.aube = 'x'; bad.mons[l].rank = 99; const b = hydrate(bad); assert.equal(b.pity.perso, 79); assert.equal(b.pity.aube, 0); assert.equal(b.res.aube, 0); assert.equal(b.mons[l].rank, 5);
 });
@@ -484,5 +473,5 @@ await test('exploration : coffres et lucioles une seule fois, zones fermées ref
   assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).world, S.world); const bad = JSON.parse(JSON.stringify(S)); bad.world.sites = { 'lisiere-echo': 99, '<b>': 1 }; bad.world.glows = ['<b>', 'lisiere-l3', 'lisiere-l3', 'lisiere-l9', 5]; bad.world.prizes = { lisiere: 50, x: 1 }; const h = hydrate(bad).world; assert.deepEqual(h.sites, { 'lisiere-echo': 2 }); assert.deepEqual(h.glows, ['lisiere-l3']); assert.deepEqual(h.prizes, { lisiere: 3 });
   S.upgrades.train = S.upgrades.guard = 0; newGame();
 });
-assert(State.SAVE_VERSION === 5);
+assert(State.SAVE_VERSION === 6);
 console.log(`${n} tests réussis`);

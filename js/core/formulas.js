@@ -1,9 +1,9 @@
 // TOUTES les formules d'équilibrage du jeu. Fonctions pures : ni état global, ni DOM.
 // Pour rééquilibrer, c'est le seul fichier à modifier (avec js/data/*).
-import { TYPES, RARITY, NATURES, STATS, COMBOS } from '../data/types.js';
-import { gearTotals, RES_CAP, veinOf } from '../data/gear-config.js';
+import { TYPES, RARITY, NATURES, STATS, COMBOS, PRISM } from '../data/types.js';
+import { gearTotals, RES_CAP } from '../data/gear-config.js';
 
-/* ---------- Créatures ---------- */
+/* ---------- Personnages ---------- */
 /** Rang : il monte en fusionnant des doublons. Il remplace étoiles et éveil. */
 export const RANKS = [null, 'Braise', 'Flamme', 'Brasier', 'Fanal', 'Aube'];
 export const MAX_RANK = 5;
@@ -16,15 +16,15 @@ export const levelCost = (lvl, rarity) => ({
   gold: Math.round(30 * 1.2 ** (lvl - 1) * RARITY[rarity].cost),
   ...(lvl >= FRAG_FROM ? { frags: Math.ceil((lvl - FRAG_FROM + 2) / 2) } : {}),
 });
-/** Fusion vers le rang suivant : exemplaires identiques, essences du premier type, et une larme d'aube pour le dernier. */
+/** Fusion vers le rang suivant : exemplaires identiques, essences de son élément, et une larme d'aube pour le dernier. */
 export const fuseCost = (rank) => ({ copies: [0, 1, 1, 4, 7][rank], essence: [0, 15, 60, 220, 700][rank], larmes: rank === 4 ? 1 : 0 });
 /** Un exemplaire manquant se remplace par des fragments : cher, mais personne n'est jamais bloqué. */
 export const copyPrice = (rarity) => ({ commun: 25, rare: 80, epique: 260, legendaire: 800, mythique: 2200 })[rarity];
 
 /**
- * Calcule les stats finales d'une créature. gear : ses objets (null = emplacement vide).
- * Stats = (base + IV + équipement) × nature × niveau × rareté × rang × chromatique
- * L'équipement s'ajoute à la base : il grandit donc avec la créature, comme les IV. Les runes ne changent aucune stat.
+ * Calcule les stats finales d'un personnage. gear : ses objets (null = emplacement vide).
+ * Stats = (base + potentiel + équipement) × caractère × niveau × rareté × rang × doré
+ * L'équipement s'ajoute à la base : il grandit donc avec le personnage, comme le potentiel. Les runes ne changent aucune stat.
  */
 export function computeMon(mon, sp, gear = [], lvl = mon.lvl) {
   const g = gearTotals(gear), b = g.stats, get = (k) => b[k] || 0;
@@ -38,7 +38,7 @@ export function computeMon(mon, sp, gear = [], lvl = mon.lvl) {
     stats[k] = Math.max(1, (sp.base[k] + (mon.iv[k] || 0) + flat[k]) * n) * (k === 'spe' ? 1 : mult);
   }
   const battle = battleStats(stats, Math.min(1, Math.max(0, 0.08 + get('crit'))), Math.max(0, 0.5 + get('cdmg')));
-  battle.atk *= 1 + Math.max(...sp.types.map((t) => get(`p_${veinOf(t)}`)));
+  battle.atk *= 1 + Math.max(...sp.types.map((t) => get(`p_${t}`)));
   battle.heal = Math.max(-0.5, get('soin'));
   battle.res = {};
   for (const [k, v] of Object.entries(b)) if (k.startsWith('r_')) battle.res[k.slice(2)] = Math.min(RES_CAP, Math.max(-RES_CAP, v));
@@ -71,7 +71,7 @@ export const RAID_RAGE = 1.1;                                  // attaque du col
 export const ADVANTAGE = 1.35;
 export const DISADVANTAGE = 0.75;
 
-/** Meilleur multiplicateur parmi les types de l'attaquant, borné à [0,75 ; 1,35]. */
+/** Meilleur multiplicateur parmi les éléments de l'attaquant, borné à [0,75 ; 1,35]. */
 export function affinity(attTypes, defTypes) {
   let best = 0;
   for (const a of attTypes) {
@@ -88,7 +88,7 @@ export function affinity(attTypes, defTypes) {
 
 export const TYPE_TIERS = [[5, 0.55], [3, 0.22], [2, 0.10]];
 
-/** membersTypes : tableau de tableaux de types (un par créature active). */
+/** membersTypes : un tableau d'éléments par personnage actif. */
 export function synergies(membersTypes) {
   const count = {};
   for (const types of membersTypes) for (const t of new Set(types)) count[t] = (count[t] || 0) + 1;
@@ -107,20 +107,20 @@ export function synergies(membersTypes) {
     }
     out.list.push({ label: c.label, effect: effects.join(', '), type: c.types[0] });
   }
-  if (membersTypes.length === TEAM_SIZE && Object.keys(count).length >= 7) {
-    out.dps += 0.2;
-    out.list.push({ label: 'Prisme', effect: '+20 % attaque (7 types différents)', type: 'fee' });
+  if (membersTypes.length === TEAM_SIZE && Object.keys(count).length >= PRISM.need) {
+    out.dps += PRISM.dps;
+    out.list.push({ label: 'Prisme', effect: `+${Math.round(PRISM.dps * 100)} % attaque (${PRISM.need} éléments différents)`, type: 'lumiere' });
   }
   return out;
 }
 
-/** Effets de rang en combat : aura pour les alliés de même type, puis compétences plus fortes. */
+/** Effets de rang en combat : aura pour les alliés de même élément, puis compétences plus fortes. */
 export const passiveAura = (rank) => (rank >= 5 ? 0.16 : rank >= 2 ? 0.08 : 0);
 export const skillPower = (rank) => [0, 1, 1.08, 1.4, 1.55, 1.85][rank];
-export const RANK_PERK = [null, null, '+8 % d\'attaque aux alliés de même type', 'compétences +40 %', 'compétences +55 %', 'compétences +85 %, aura doublée'];
+export const RANK_PERK = [null, null, '+8 % d\'attaque aux alliés de même élément', 'compétences +40 %', 'compétences +55 %', 'compétences +85 %, aura doublée'];
 
 /* ---------- Résonance ---------- */
-/** Les cinq plus hauts niveaux tirent les autres : une créature neuve est jouable tout de suite. */
+/** Les cinq plus hauts niveaux tirent les autres : un personnage neuf est jouable tout de suite. */
 export const resonance = (levels) => (levels.length < TEAM_SIZE ? 1 : [...levels].sort((a, b) => b - a)[TEAM_SIZE - 1]);
 export const effectiveLevel = (mon, res) => Math.max(mon.lvl, Math.min(res, levelCap(mon.rank)));
 

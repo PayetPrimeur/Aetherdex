@@ -11,25 +11,15 @@ export const SLOTS = [
 ];
 export const slotOf = (key) => SLOTS.findIndex((s) => s.key === key);
 
-/** Les 18 types se répartissent en 5 Veines. Puissance et résistance des objets portent sur une Veine. */
-export const VEINS = {
-  sang:   { label: 'Sang',   color: '#d8685f', types: ['normal', 'combat', 'acier', 'roche'] },
-  braise: { label: 'Braise', color: '#ee9350', types: ['feu', 'electrique', 'dragon'] },
-  maree:  { label: 'Marée',  color: '#5fa9e6', types: ['eau', 'glace', 'vol'] },
-  seve:   { label: 'Sève',   color: '#7cc26a', types: ['plante', 'insecte', 'sol', 'fee'] },
-  ombre:  { label: 'Ombre',  color: '#a488dc', types: ['tenebres', 'spectre', 'poison', 'psy'] },
-};
-const BY_TYPE = Object.fromEntries(Object.entries(VEINS).flatMap(([v, x]) => x.types.map((t) => [t, v])));
-export const veinOf = (type) => BY_TYPE[type];
-export const veinTypes = (v) => VEINS[v].types.map((t) => TYPES[t].label).join(', ');
+/** Puissance et résistance des objets portent sur un élément. */
 
 // u : valeur d'UN point de poids, au jet maximal, pour un multiplicateur de 1.
 const pct = true;
 export const STATS = {
   atk:  { label: 'Force', u: 5 }, mag: { label: 'Magie', u: 5 }, hp: { label: 'Vitalité', u: 5 }, def: { label: 'Armure', u: 3.6 }, spd: { label: 'Vitesse', u: 1 },
   crit: { label: 'Critique', u: 0.01, pct }, cdmg: { label: 'Dégâts critiques', u: 0.028, pct }, soin: { label: 'Soins', u: 0.03, pct }, loot: { label: 'Butin', u: 0.008, pct },
-  ...Object.fromEntries(Object.entries(VEINS).map(([v, x]) => [`p_${v}`, { label: `Puissance ${x.label}`, u: 0.016, pct, vein: v }])),
-  ...Object.fromEntries(Object.entries(VEINS).map(([v, x]) => [`r_${v}`, { label: `Résistance ${x.label}`, u: 0.011, pct, vein: v }])),
+  ...Object.fromEntries(Object.entries(TYPES).map(([v, x]) => [`p_${v}`, { label: `Puissance ${x.label}`, u: 0.016, pct, el: v }])),
+  ...Object.fromEntries(Object.entries(TYPES).map(([v, x]) => [`r_${v}`, { label: `Résistance ${x.label}`, u: 0.011, pct, el: v }])),
 };
 export const RES_CAP = 0.6;
 export const statText = (k, v) => {
@@ -48,23 +38,23 @@ export const GEAR = {};
 const WEAPONS = [
   // Les légendaires et mythiques portent en plus un effet de combat (voir runes-config.js).
   ['commun', 'Bâton de marche', 'atk4 mag4 hp3'], ['commun', 'Couteau à pain', 'atk6 crit3 def1'], ['commun', 'Bougie sur un manche', 'mag6 soin3 hp2'],
-  ['rare', 'Pelle du fossoyeur', 'atk7 hp3 p_sang2'], ['rare', 'Canne à brume', 'mag7 spd3 p_maree2'], ['rare', 'Serpe d\'écorce', 'atk5 mag3 p_seve4'], ['rare', 'Tisonnier', 'atk4 mag5 p_braise3'], ['rare', 'Aiguille noire', 'atk5 crit5 p_ombre2'],
-  ['epique', 'Longue rancune', 'atk9 cdmg4 spd-2 p_sang3'], ['epique', 'Registre noyé', 'mag9 p_maree4 crit2 def-1'], ['epique', 'Branche marraine', 'mag5 soin6 hp4'], ['epique', 'Pan de falaise', 'def7 hp6 atk3 spd-2'], ['epique', 'Deux mensonges', 'atk6 crit5 spd3 p_ombre2 hp-2'], ['epique', 'Cœur de cheminée', 'mag8 p_braise4 cdmg2'],
-  ['legendaire', 'Serment brisé', 'atk11 cdmg5 p_sang3 def-2', 'acharne'], ['legendaire', 'Lampe du gué', 'mag6 soin6 spd4 hp3', 'veille'], ['legendaire', 'Griffes de ronce', 'atk8 crit4 p_seve4 spd2', 'sangsue'], ['legendaire', 'Marée haute', 'mag10 p_maree5 spd2', 'premier'], ['legendaire', 'Porte de cave', 'def8 hp8 r_ombre2 r_braise2 spd-2', 'lanterne'],
+  ['rare', 'Pelle du fossoyeur', 'atk7 hp3 p_terre2'], ['rare', 'Canne à brume', 'mag7 spd3 p_air2'], ['rare', 'Serpe d\'écorce', 'atk5 mag3 p_terre4'], ['rare', 'Tisonnier', 'atk4 mag5 p_feu3'], ['rare', 'Aiguille noire', 'atk5 crit5 p_ombre2'],
+  ['epique', 'Longue rancune', 'atk9 cdmg4 spd-2 p_air3'], ['epique', 'Registre noyé', 'mag9 p_eau4 crit2 def-1'], ['epique', 'Branche marraine', 'mag5 soin6 hp4'], ['epique', 'Pan de falaise', 'def7 hp6 atk3 spd-2'], ['epique', 'Deux mensonges', 'atk6 crit5 spd3 p_ombre2 hp-2'], ['epique', 'Cœur de cheminée', 'mag8 p_feu4 cdmg2'],
+  ['legendaire', 'Serment brisé', 'atk11 cdmg5 p_lumiere3 def-2', 'acharne'], ['legendaire', 'Lampe du gué', 'mag6 soin6 spd4 hp3', 'veille'], ['legendaire', 'Griffes de ronce', 'atk8 crit4 p_terre4 spd2', 'sangsue'], ['legendaire', 'Marée haute', 'mag10 p_eau5 spd2', 'premier'], ['legendaire', 'Porte de cave', 'def8 hp8 r_ombre2 r_feu2 spd-2', 'lanterne'],
   ['mythique', 'Dernière aube', 'atk7 mag7 crit4 cdmg4 spd2', 'moisson'], ['mythique', 'Le Premier Réverbère', 'mag8 soin7 hp5 spd3', 'veille'], ['mythique', 'Dent du Mangeur', 'atk12 cdmg6 p_ombre4 hp-3 spd2', 'sangsue'],
 ];
 WEAPONS.forEach(([rarity, name, stats, fx], i) => { GEAR[`a${i}`] = { name, slot: 0, rarity, set: null, stats: parse(stats), fx: fx || null }; });
 
 // Panoplies : 5 pièces chacune, bonus à 2, 3 et 5 pièces.
 export const GEAR_SETS = {
-  cueilleur: { label: 'Le Cueilleur', rarity: 'commun', bonus: { 2: 'hp4', 3: 'loot4', 5: 'atk4 mag4' }, pieces: { casque: ['Chapeau de paille', 'hp4 def2 loot2'], cape: ['Châle rapiécé', 'hp4 r_maree3'], plastron: ['Tablier à poches', 'hp5 def3'], ceinture: ['Corde nouée', 'atk3 mag3 hp2'], bottes: ['Sabots crottés', 'spd4 hp2 def2'] } },
-  lisiere:   { label: 'Gens de la Lisière', rarity: 'commun', bonus: { 2: 'def4', 3: 'atk3 mag3', 5: 'spd4 hp3' }, pieces: { casque: ['Capuche de pluie', 'def3 r_maree3 spd1'], plastron: ['Veste de feuilles', 'def4 hp3 r_seve2'], bottes: ['Semelles muettes', 'spd5 crit2'], amulette: ['Gland percé', 'mag4 atk2 hp1'], anneau: ['Bague de ficelle', 'atk4 mag2 crit1'] } },
-  rodeur:    { label: 'Le Rôdeur', rarity: 'rare', bonus: { 2: 'crit4', 3: 'atk5', 5: 'cdmg6 spd3' }, pieces: { casque: ['Masque de bandit', 'crit4 atk4 def1'], cape: ['Cape de fuite', 'spd5 crit3 r_sang2'], ceinture: ['Ceinture à lames', 'atk6 crit3'], bottes: ['Bottes à l\'envers', 'spd7 atk3 def-1'], anneau: ['Bague volée', 'atk5 loot3 crit2'] } },
-  veilleur:  { label: 'Le Veilleur', rarity: 'rare', bonus: { 2: 'hp5', 3: 'def6', 5: 'hp6 r_sang3 r_ombre3' }, pieces: { casque: ['Heaume cabossé', 'def6 hp3'], cape: ['Manteau de garde', 'hp5 r_ombre3 r_sang2'], plastron: ['Plaque de tour', 'def7 hp4 spd-1'], ceinture: ['Trousseau de clés', 'hp6 def3'], amulette: ['Sifflet d\'alerte', 'spd3 hp4 def2'] } },
-  braisier:  { label: 'Le Braisier', rarity: 'epique', bonus: { 2: 'p_braise4', 3: 'mag6', 5: 'p_braise5 crit4' }, pieces: { casque: ['Couronne de suie', 'mag6 p_braise3 crit1'], cape: ['Traîne ardente', 'mag5 p_braise3 r_maree3 hp-1'], plastron: ['Robe de cendre', 'mag5 hp5 r_braise2'], amulette: ['Charbon ardent', 'mag6 cdmg4'], anneau: ['Anneau de four', 'p_braise5 mag3 crit2'] } },
-  racine:    { label: 'La Vieille Racine', rarity: 'epique', bonus: { 2: 'soin5', 3: 'hp7', 5: 'soin6 p_seve4 spd3' }, pieces: { casque: ['Couronne de mousse', 'soin4 mag4 hp2'], plastron: ['Écorce vivante', 'hp7 def4 r_seve2'], ceinture: ['Lierre tressé', 'soin4 hp5'], bottes: ['Pas de racine', 'spd5 hp4 soin2'], amulette: ['Graine têtue', 'mag5 soin4 p_seve2'] } },
+  cueilleur: { label: 'Le Cueilleur', rarity: 'commun', bonus: { 2: 'hp4', 3: 'loot4', 5: 'atk4 mag4' }, pieces: { casque: ['Chapeau de paille', 'hp4 def2 loot2'], cape: ['Châle rapiécé', 'hp4 r_eau3'], plastron: ['Tablier à poches', 'hp5 def3'], ceinture: ['Corde nouée', 'atk3 mag3 hp2'], bottes: ['Sabots crottés', 'spd4 hp2 def2'] } },
+  lisiere:   { label: 'Gens de la Lisière', rarity: 'commun', bonus: { 2: 'def4', 3: 'atk3 mag3', 5: 'spd4 hp3' }, pieces: { casque: ['Capuche de pluie', 'def3 r_eau3 spd1'], plastron: ['Veste de feuilles', 'def4 hp3 r_terre2'], bottes: ['Semelles muettes', 'spd5 crit2'], amulette: ['Gland percé', 'mag4 atk2 hp1'], anneau: ['Bague de ficelle', 'atk4 mag2 crit1'] } },
+  rodeur:    { label: 'Le Rôdeur', rarity: 'rare', bonus: { 2: 'crit4', 3: 'atk5', 5: 'cdmg6 spd3' }, pieces: { casque: ['Masque de bandit', 'crit4 atk4 def1'], cape: ['Cape de fuite', 'spd5 crit3 r_air2'], ceinture: ['Ceinture à lames', 'atk6 crit3'], bottes: ['Bottes à l\'envers', 'spd7 atk3 def-1'], anneau: ['Bague volée', 'atk5 loot3 crit2'] } },
+  veilleur:  { label: 'Le Veilleur', rarity: 'rare', bonus: { 2: 'hp5', 3: 'def6', 5: 'hp6 r_lumiere3 r_ombre3' }, pieces: { casque: ['Heaume cabossé', 'def6 hp3'], cape: ['Manteau de garde', 'hp5 r_ombre3 r_lumiere2'], plastron: ['Plaque de tour', 'def7 hp4 spd-1'], ceinture: ['Trousseau de clés', 'hp6 def3'], amulette: ['Sifflet d\'alerte', 'spd3 hp4 def2'] } },
+  braisier:  { label: 'Le Braisier', rarity: 'epique', bonus: { 2: 'p_feu4', 3: 'mag6', 5: 'p_feu5 crit4' }, pieces: { casque: ['Couronne de suie', 'mag6 p_feu3 crit1'], cape: ['Traîne ardente', 'mag5 p_feu3 r_eau3 hp-1'], plastron: ['Robe de cendre', 'mag5 hp5 r_feu2'], amulette: ['Charbon ardent', 'mag6 cdmg4'], anneau: ['Anneau de four', 'p_feu5 mag3 crit2'] } },
+  racine:    { label: 'La Vieille Racine', rarity: 'epique', bonus: { 2: 'soin5', 3: 'hp7', 5: 'soin6 p_terre4 spd3' }, pieces: { casque: ['Couronne de mousse', 'soin4 mag4 hp2'], plastron: ['Écorce vivante', 'hp7 def4 r_terre2'], ceinture: ['Lierre tressé', 'soin4 hp5'], bottes: ['Pas de racine', 'spd5 hp4 soin2'], amulette: ['Graine têtue', 'mag5 soin4 p_lumiere2'] } },
   eclipse:   { label: 'L\'Éclipse', rarity: 'legendaire', bonus: { 2: 'crit5', 3: 'p_ombre6', 5: 'cdmg9 atk5 mag5' }, pieces: { casque: ['Front voilé', 'atk5 mag5 p_ombre2 crit1'], cape: ['Nuit sans lune', 'crit5 spd4 p_ombre3'], ceinture: ['Boucle d\'éclipse', 'atk6 cdmg5 hp1'], amulette: ['Œil éteint', 'mag6 p_ombre4 cdmg3'], anneau: ['Couronne solaire', 'crit5 cdmg4 atk4 def-1'] } },
-  cairn:     { label: 'Le Grand Cairn', rarity: 'legendaire', bonus: { 2: 'def7', 3: 'hp8', 5: 'hp6 def6 r_braise3 r_maree3 r_seve3' }, pieces: { cape: ['Drap de pierre', 'def6 hp5 r_braise2'], plastron: ['Torse de falaise', 'def9 hp6 spd-2'], ceinture: ['Ceinture du doyen', 'hp8 def4'], bottes: ['Pieds de montagne', 'def5 hp5 spd2 r_seve2'], anneau: ['Pierre qui regarde', 'hp5 def3 atk3 mag3'] } },
+  cairn:     { label: 'Le Grand Cairn', rarity: 'legendaire', bonus: { 2: 'def7', 3: 'hp8', 5: 'hp6 def6 r_feu3 r_eau3 r_air3' }, pieces: { cape: ['Drap de pierre', 'def6 hp5 r_feu2'], plastron: ['Torse de falaise', 'def9 hp6 spd-2'], ceinture: ['Ceinture du doyen', 'hp8 def4'], bottes: ['Pieds de montagne', 'def5 hp5 spd2 r_terre2'], anneau: ['Pierre qui regarde', 'hp5 def3 atk3 mag3'] } },
 };
 for (const [id, s] of Object.entries(GEAR_SETS)) {
   s.steps = Object.entries(s.bonus).map(([n, txt]) => [Number(n), parse(txt)]);

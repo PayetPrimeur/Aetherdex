@@ -5,7 +5,7 @@ import { fmt, pct, levelCap, RANKS, MAX_RANK } from '../core/formulas.js';
 import { RARITY, RARITIES } from '../data/types.js';
 import { FX, fxText } from '../data/runes-config.js';
 import * as G from '../data/gear-config.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import * as E from '../systems/gear.js';
 import { canPay, ownedList } from '../systems/progression.js';
 import { $, action, ask, esc, img, openDialog, closeDialog, monCard, costTxt, more, icon, rankTxt, resIco } from './dom.js';
@@ -126,7 +126,7 @@ action('gearBreak', () => {
 action('gearTo', () => openDialog(() => `<h2>Équiper sur</h2><div class="grid">${ownedList().sort((a, b) => S.team.includes(b.id) - S.team.includes(a.id) || b.rank - a.rank || b.lvl - a.lvl).slice(0, 60).map((m) => monCard(m, { act: 'gearOn', tag: S.team.includes(m.id) ? 'Équipe' : '' })).join('')}</div>`));
 action('gearOn', ({ id }) => { if (E.equipGear(current, Number(id))) sfx.ok(); openDialog(sheet); });
 
-/* Choix d'une pièce depuis la fiche d'une créature */
+/* Choix d'une pièce depuis la fiche d'un personnage */
 action('pickGear', ({ slot, mon }) => openDialog(() => {
   const l = E.gearList().filter((i) => G.tplOf(i).slot === Number(slot) && i.on !== Number(mon)).sort((a, b) => (a.on != null) - (b.on != null) || SORT.rar(a, b)).slice(0, 40);
   return `<h1>${G.SLOTS[slot].label}</h1>${l.length ? `<div class="cells">${l.map((i) => gearTile(i, 'gearHere', `data-mon="${mon}"`)).join('')}</div>` : `<div class="empty">Rien en réserve.<br><button class="btn main" data-act="go" data-to="${Number(slot) ? 'donjons' : 'spheres'}">${Number(slot) ? 'Fonderie noyée' : 'Invoquer'}</button></div>`}<button class="btn full" data-act="mon" data-id="${mon}">Retour</button>`;

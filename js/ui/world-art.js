@@ -1,8 +1,8 @@
 // Dessins provisoires du monde : formes simples, pré-rendues une fois. À remplacer lors de l'étape design.
-import { artOf, creatureSvg } from './sprites.js';
+import { figureSvg } from './figures.js';
+import { artOf } from './sprites.js';
 import { ART } from '../data/art-list.js';
-import { complete } from '../data/catalog-provider.js';
-import { classOf } from '../data/classes.js';
+import { lookOf } from '../data/characters.js';
 import { NPCS } from '../data/story-config.js';
 
 const cache = new Map();
@@ -109,18 +109,19 @@ export const placeArt = (id) => { const [w, h, fn] = PLACE[id]; return bake('b' 
 
 /* ---------- Personnages : les portraits existants, convertis une fois en image ---------- */
 export function actor(sp, shiny = false) {
-  const key = `a${sp.art || sp.id}${shiny}`;
+  const key = `a${sp.key}${shiny}`;
   if (!cache.has(key)) {
     const out = { img: null, w: 100, h: 100 };
     cache.set(key, out);
     const im = new Image();
     im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 220; c.getContext('2d').drawImage(im, 0, 0, 220, 220); out.img = c; };
-    im.src = artOf(sp, shiny) || (sp.sprite ? (shiny && sp.spriteShiny) || sp.sprite : 'data:image/svg+xml,' + encodeURIComponent(creatureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="220" height="220" ')));
+    im.src = artOf(sp, shiny) || 'data:image/svg+xml,' + encodeURIComponent(figureSvg(sp, shiny).replace(/<ellipse cx="60" cy="110"[^>]*>/, '').replace('<svg ', '<svg width="220" height="220" '));
   }
   return cache.get(key);
 }
-/** Apparence du héros selon sa classe : un portrait existant, en attendant l'étape design. */
+/** Apparence provisoire du héros, par classe : la même personne, qui change de tenue. */
 const looks = {};
-export const heroLook = (cls) => (looks[cls] ||= { ...(complete().find((s) => classOf(s) === (cls || 'lanternier') && s.stage === 1) || complete().find((s) => classOf(s) === cls) || complete()[0]), art: `heros/${cls || 'arrivee'}` });
-/** Portrait provisoire d'un personnage. */
-export const npcLook = (id) => { const c = NPCS[id], list = complete().filter((s) => classOf(s) === c.cls); return (looks['pnj' + id] ||= { ...(list[c.look % list.length] || complete()[0]), art: `personnages/${id}` }); };
+const HERO = { rougeserment: 'feu', portecime: 'terre', tissebraise: 'feu', passebrume: 'air', chanteracine: 'terre' };
+export const heroLook = (cls) => (looks[cls] ||= { id: 900, key: `heros-${cls || 'arrivee'}`, name: 'Héros', cls: cls || 'lanternier', rarity: cls ? 'epique' : 'commun', types: [HERO[cls] || 'lumiere'], look: lookOf('m 1 meches brun'), art: `heros/${cls || 'arrivee'}` });
+/** Portrait provisoire d'un habitant. */
+export const npcLook = (id) => (looks['pnj' + id] ||= { id: 910 + Object.keys(NPCS).indexOf(id), key: `pnj-${id}`, name: NPCS[id].name, cls: NPCS[id].cls, rarity: 'rare', types: [NPCS[id].el], look: lookOf(NPCS[id].look), art: `pnj/${id}` });

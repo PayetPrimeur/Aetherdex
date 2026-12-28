@@ -1,6 +1,6 @@
 # AetherDex
 
-Web app : équipe de cinq à placer avant chaque combat, coffre qui se remplit en ton absence, gacha, runes et donjons. 493 créatures originales. Site statique, sans dépendance, installable et jouable hors connexion.
+Web app : équipe de cinq à placer avant chaque combat, coffre qui se remplit en ton absence, gacha, runes et donjons. 60 personnages originaux, 6 éléments. Site statique, sans dépendance, installable et jouable hors connexion.
 
 ## Mettre en ligne sur GitHub Pages
 
@@ -43,7 +43,7 @@ js/
   main.js                 assemblage et démarrage
   platform/ platform.js   web, web app ou iOS
   core/     state  formulas  events  loop  rng  audio
-  data/     catalog-provider  fallback-catalog  types  skills  classes  banners
+  data/     characters  foes  legacy  types  skills  classes  banners
             runes-config  dungeons  events-config  world-config
   systems/  battle.js      moteur de bataille pur
             combat.js      campagne, donjons, récompenses, balayage
@@ -55,5 +55,5 @@ js/
   firebase/ firebase-config  cloud-save  firestore.rules.commented
 tests/      smoke.mjs  sim.mjs
 tools/      build.mjs
-docs/       GDD  PLAN  IOS  ADAPTATEUR
+docs/       GDD  PLAN  IOS
 ```

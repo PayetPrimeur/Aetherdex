@@ -13,12 +13,13 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 ## Direction
 - Ordre décidé par Romain : base et concept, puis classes et design, puis objets et équilibrage. Une seule chose à la fois.
 - Le jeu doit se sentir comme un jeu, pas comme un site : monde plein écran, lieux à visiter, pas de barre d'onglets ni de page qui défile.
-- Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 créatures (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les créatures viennent des Sphères.
+- Déplacement simple sur une carte 2D (rond et toucher). Le héros ne combat pas : équipe de 5 personnages (2 devant, 3 derrière) placée avant chaque combat, puis combat automatique avec ultimes. Aucune capture : les personnages viennent des Sphères.
 - Histoire : 9 terres, 9 gardiens, 1 classe par terre, obtenue à mi-chapitre, avec niveaux et talents. Bêta : première terre et 2 classes (`js/data/story-config.js`).
 - Rangs : Braise, Flamme, Brasier, Fanal, Aube (jamais d'étoiles pour les personnages). Trois bannières : Personnages 80, Armes 80, Aube 40 (clé jamais achetable).
-- L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par créature).
+- L'équipement donne la force (8 pièces, jets aléatoires, forge), les runes donnent des effets (3 par personnage).
 - **Un décor par biome, tiré de son world boss** (`BIOMES` dans `js/data/world-config.js`) ; ses 6 zones le partagent, les traces du boss augmentent vers lui. Dire « biome » et « zone », jamais « contrée ».
-- Bêta limitée à 72 créatures sur 493 (`js/data/roster.js`, validé par Romain). `all()` = celles en jeu, `complete()` = tout le catalogue.
+- **Uniquement des personnages humanoïdes** (décision de Romain : rien qui rappelle Pokémon). 60 pour la bêta dans `js/data/characters.js`, un par élément et par classe, avec nom, titre et ultime à lui. Ennemis : Égarés sans visage ; boss : titans humanoïdes (`js/data/foes.js`). Dire « personnage », jamais « créature » ni « type ».
+- **Six éléments** : Terre, Air, Feu, Eau, Ombre, Lumière. Feu > Air > Terre > Eau > Feu ; Ombre et Lumière se craignent.
 - Biome = 6 zones. L'histoire n'a pas de limite de temps ; les donjons ont des essais par jour ; un mini-boss contrôle la puissance entre deux zones.
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.
@@ -39,5 +40,5 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - `--mono` Share Tech Mono : chiffres, puissance, coûts, pity, runes (rôles dans `css/type.css`).
 
 ## Contenu
-- Univers, noms, créatures, classes et visuels 100 % originaux : rien de repris d'un autre jeu.
+- Univers, noms, personnages, classes et visuels 100 % originaux : rien de repris d'un autre jeu.
 - Fantasy peinte et lumineuse, brume sombre, traits doux (voir `docs/DIRECTION.md`). Interface élégante, phrases simples, pas d'étiquettes en capitales.

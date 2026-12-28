@@ -1,11 +1,11 @@
-// Runes : trois effets de combat par créature. Sac, amélioration, équipement, recyclage.
+// Runes : trois effets de combat par personnage. Sac, amélioration, équipement, recyclage.
 import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { RARITY, RARITIES } from '../data/types.js';
 import { FX, FX_KEYS, FX_FOR, MAX_RUNE_LEVEL, fxText, recycleValue, runeForce, upgradeCost } from '../data/runes-config.js';
 import { ROLES, roleOf } from '../data/skills.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import * as R from '../systems/runes.js';
 import { ownedList } from '../systems/progression.js';
 import { $, action, ask, img, resIco, openDialog, closeDialog, monCard, more } from './dom.js';
@@ -42,7 +42,7 @@ function sheet() {
 }
 export function openRune(id) { current = id; if (S.runes[id]) openDialog(sheet); }
 action('rune', ({ id }) => openRune(id));
-action('runeTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">${sel('kind', 'Effet', [['', 'Tous'], ...FX_KEYS.map((k) => [k, FX[k].label])])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('state', 'État', [['', 'Toutes'], ['free', 'Libres'], ['on', 'Équipées']])}</div><button class="btn main full" data-act="close">Voir</button>${more('runeh', '<p>L\'équipement donne la force, les runes donnent un effet en combat. Trois par créature, toutes différentes.</p>')}`));
+action('runeTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">${sel('kind', 'Effet', [['', 'Tous'], ...FX_KEYS.map((k) => [k, FX[k].label])])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('state', 'État', [['', 'Toutes'], ['free', 'Libres'], ['on', 'Équipées']])}</div><button class="btn main full" data-act="close">Voir</button>${more('runeh', '<p>L\'équipement donne la force, les runes donnent un effet en combat. Trois par personnage, toutes différentes.</p>')}`));
 action('runeFilter', ({ k, value }) => { f[k] = value; shown = 40; if (root) draw(); });
 action('moreRunes', () => { shown += 80; draw(); });
 action('runeUp', () => { if (R.upgradeRune(current)) sfx.ok(); else sfx.no(); });
@@ -52,7 +52,7 @@ action('runeSell', () => { const g = R.recycle([current]); closeDialog(); toast(
 action('runeTo', () => openDialog(() => `<h2>Équiper sur</h2><div class="grid">${ownedList().sort((a, b) => S.team.includes(b.id) - S.team.includes(a.id) || b.rank - a.rank || b.lvl - a.lvl).slice(0, 60).map((m) => monCard(m, { act: 'runeOn', tag: S.team.includes(m.id) ? 'Équipe' : '' })).join('')}</div>`));
 action('runeOn', ({ id }) => { R.equip(current, Number(id)); sfx.ok(); openDialog(sheet); });
 
-/* Choix d'une rune depuis la fiche d'une créature : les effets conseillés d'abord. */
+/* Choix d'une rune depuis la fiche d'un personnage : les effets conseillés d'abord. */
 action('pickRune', ({ slot, mon }) => openDialog(() => {
   const m = S.mons[mon], want = FX_FOR[roleOf(byId(m.id))], on = m.runes.filter(Boolean).map((u) => S.runes[u].kind);
   const l = R.runeList().filter((r) => r.on == null && !on.includes(r.kind)).sort((a, b) => want.includes(b.kind) - want.includes(a.kind) || runeForce(b) - runeForce(a)).slice(0, 40);

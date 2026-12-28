@@ -9,7 +9,7 @@ Une étape à la fois, validée par Romain avant de passer à la suivante.
 ## Idées notées pour plus tard
 
 ## 0.3 : direction artistique (en cours)
-- Fait : fantasy sombre aux traits doux, humanoïdes, 10 classes originales, nouveaux monstres et décors.
+- Fait : fantasy sombre aux traits doux, humanoïdes, 10 classes originales, titans et décors.
 - Reste :
 - Animations d'attaque propres à chaque silhouette, pose d'ultime, décors par région.
 - Tout passe par `js/ui/sprites.js` et `js/ui/battle-view.js` : le moteur ne change pas.
@@ -30,7 +30,6 @@ Une étape à la fois, validée par Romain avant de passer à la suivante.
 - Boutique de raid avec sa propre monnaie.
 
 ## 0.7 : catalogue externe
-- Suivre `ADAPTATEUR.md`.
 - Mettre le résultat en cache dans IndexedDB pour un démarrage immédiat.
 
 ## 1.0 : app iOS

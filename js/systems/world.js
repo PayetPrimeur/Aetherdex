@@ -6,7 +6,7 @@ import * as W from '../data/world-config.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { idleRates } from '../core/formulas.js';
 import { TYPE_KEYS } from '../data/types.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { eventMult } from '../data/events-config.js';
 import { grant, track } from './progression.js';
 

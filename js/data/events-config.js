@@ -15,7 +15,7 @@ export function secondsToMidnight(now = Date.now()) {
 
 // mult : multiplicateurs lus par les systèmes via eventMult('shiny' | 'runes' | 'essence' | 'gold' | 'xp').
 const DEF = {
-  chroma:  { label: 'Double Chromatique', desc: 'Chances de chromatique ×2', mult: { shiny: 2 } },
+  chroma:  { label: 'Semaine dorée', desc: 'Chances de doré ×2', mult: { shiny: 2 } },
   runes:   { label: 'Boost Runes',        desc: 'Runes obtenues ×2 en donjon', mult: { runes: 2 } },
   essence: { label: 'Double Essences',    desc: 'Essences ×2 partout', mult: { essence: 2 } },
   gold:    { label: 'Ruée vers l\'or',    desc: 'Or ×1,5', mult: { gold: 1.5 } },

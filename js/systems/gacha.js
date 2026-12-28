@@ -1,16 +1,16 @@
-// Invocations : clés, taux, garanties, vedettes, chromatiques.
+// Invocations : clés, taux, garanties, vedettes, dorés.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { rand, chance, pick } from '../core/rng.js';
 import { BANNERS, KEYS, TEN_MIN_RANK, featured } from '../data/banners.js';
 import { eventMult } from '../data/events-config.js';
 import { RARITIES, RARITY } from '../data/types.js';
-import { all, pool } from '../data/catalog-provider.js';
+import { all, pool } from '../data/characters.js';
 import { GEAR, GEAR_CAP } from '../data/gear-config.js';
 import { createGear, gearList } from './gear.js';
 import { obtain, track } from './progression.js';
 
-/** Les armes, présentées comme des espèces : { id, name, rarity, slot… }. */
+/** Les armes, présentées comme des personnages : { id, name, rarity, slot… }. */
 export const WEAPONS = Object.entries(GEAR).filter(([, t]) => t.slot === 0).map(([id, t]) => ({ id, ...t }));
 const stock = (key, rarity) => (BANNERS[key].weapons ? WEAPONS.filter((w) => w.rarity === rarity) : pool(rarity));
 

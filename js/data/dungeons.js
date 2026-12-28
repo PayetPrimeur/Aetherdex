@@ -2,14 +2,14 @@
 export const DUNGEONS = {
   forge: {
     label: 'La Fonderie noyée', desc: 'Pièces d\'équipement et éclats. Chaque pièce a ses propres jets.',
-    tries: 2, floors: 10, sweep: true, unlock: 2, types: ['feu', 'eau', 'acier'], mult: (f) => 0.7 * 1.85 ** (f - 1),
+    tries: 2, floors: 10, sweep: true, unlock: 2, types: ['feu', 'eau', 'terre'], mult: (f) => 0.7 * 1.85 ** (f - 1),
   },
   runes: {
     label: 'Donjon de Runes', desc: 'Runes à effet et poussière. Les étages hauts en donnent de plus rares.',
-    tries: 2, floors: 10, sweep: true, unlock: 3, types: ['roche', 'acier', 'dragon'], mult: (f) => 0.75 * 1.85 ** (f - 1),
+    tries: 2, floors: 10, sweep: true, unlock: 3, types: ['terre', 'ombre', 'lumiere'], mult: (f) => 0.75 * 1.85 ** (f - 1),
   },
   eveil: {
-    label: 'Donjon d\'Éveil', desc: 'Essences du type choisi, pour éveiller les créatures.',
+    label: 'Donjon d\'Éveil', desc: 'Essences de l\'élément choisi, pour les fusions.',
     tries: 2, floors: 10, sweep: true, unlock: 7, chooseType: true, mult: (f) => 0.65 * 1.85 ** (f - 1),
   },
   tour: {
