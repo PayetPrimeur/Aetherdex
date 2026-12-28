@@ -4,7 +4,7 @@ import { emit } from '../core/events.js';
 import { pick, weighted, uid } from '../core/rng.js';
 import { RARITY } from '../data/types.js';
 import * as R from '../data/runes-config.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { roleOf } from '../data/skills.js';
 import { pay, grant, track } from './progression.js';
 
@@ -20,7 +20,7 @@ export function createRune({ rarity = { commun: 1 }, kind } = {}) {
   track('rune'); changed('runes');
   return rune;
 }
-/** Une créature ne porte jamais deux fois le même effet : la nouvelle rune prend la place de l'ancienne. */
+/** Un personnage ne porte jamais deux fois le même effet : la nouvelle rune prend la place de l'ancienne. */
 export function equip(runeId, monId, slot = null) {
   const rune = S.runes[runeId], mon = S.mons[monId];
   if (!rune || !mon) return false;

@@ -1,7 +1,5 @@
-// Classes des humanoïdes : univers propre à AetherDex.
-// Elles habillent les 5 rôles (silhouette, tenue, histoire) sans changer les règles de combat.
-import { seeded } from '../core/rng.js';
-import { roleOf } from './skills.js';
+// Classes des personnages : univers propre à AetherDex.
+// Deux par rôle : elles fixent la silhouette, la tenue, l'arme et le profil de statistiques.
 
 export const CLASSES = {
   portecime:   { label: 'Portecime',   role: 'gardien',   gear: 'pavois',   desc: 'Porte sur le bras un pan de la montagne où il est né.' },
@@ -16,18 +14,5 @@ export const CLASSES = {
   lanternier:  { label: 'Lanternier',  role: 'soutien',   gear: 'lanterne', desc: 'Éclaire le chemin de ceux qui allaient renoncer.' },
 };
 
-/** Part de lignées humanoïdes dans le catalogue. */
-const HUMAN_SHARE = 0.42;
-const cache = new WeakMap();
-/** Classe d'une créature, ou null pour un monstre. Stable : une lignée est entièrement humanoïde ou entièrement monstrueuse. */
-export function classOf(sp) {
-  if (cache.has(sp)) return cache.get(sp);
-  const rng = seeded((sp.look ^ 0x5f3a) >>> 0);
-  let out = null;
-  if (!sp.sprite && rng() < HUMAN_SHARE) {
-    const role = roleOf(sp), list = Object.keys(CLASSES).filter((k) => CLASSES[k].role === role);
-    out = list[Math.floor(rng() * list.length)];
-  }
-  cache.set(sp, out);
-  return out;
-}
+/** Classe d'un personnage. */
+export const classOf = (sp) => sp.cls || null;

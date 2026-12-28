@@ -4,7 +4,7 @@ import { emit } from '../core/events.js';
 import { randInt, pick } from '../core/rng.js';
 import * as F from '../core/formulas.js';
 import { RARITY, STATS, NATURES } from '../data/types.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { ROLES, roleOf } from '../data/skills.js';
 import { FX, RUNE_SLOTS, fxValue, runeForce } from '../data/runes-config.js';
 import { SLOTS, tplOf, weaponFx } from '../data/gear-config.js';
@@ -38,9 +38,9 @@ export function grant(reward) {
 export const ownedList = () => Object.values(S.mons).filter((m) => byId(m.id));
 
 /**
- * Règle des doublons : la première fois, la créature rejoint la collection ; ensuite, chaque doublon est un exemplaire en réserve.
+ * Règle des doublons : la première fois, le personnage rejoint la collection ; ensuite, chaque doublon est un exemplaire en réserve.
  * On le fusionne (rang) ou on le brise (fragments, pour les niveaux). Rien n'est converti sans que le joueur le demande.
- * Un doublon garde toujours le meilleur IV de chaque stat, et transmet le chromatique.
+ * Un doublon garde toujours le meilleur potentiel de chaque stat, et transmet la tenue dorée.
  */
 export function obtain(id, shiny = false) {
   const sp = byId(id);
@@ -95,7 +95,7 @@ export function fuse(id) {
   track('fuse'); changed('res', 'mons'); emit('key');
   return true;
 }
-/** Brise n exemplaires en réserve. Renvoie les fragments gagnés. La créature elle-même n'est jamais touchée. */
+/** Brise n exemplaires en réserve. Renvoie les fragments gagnés. Le personnage lui-même n'est jamais touché. */
 export function breakCopies(id, n = 1) {
   const m = S.mons[id], k = Math.min(m?.copies || 0, n);
   if (k <= 0) return 0;
@@ -147,7 +147,7 @@ export function toggleTeam(id) {
   changed('team');
   return 'ok';
 }
-/** Les créatures sont jugées sans équipement, puisqu'il passe librement de l'une à l'autre.
+/** Les personnages sont jugés sans équipement, puisqu'il passe librement de l'un à l'autre.
  * Meilleure équipe : puissance et synergies, avec un gardien et un soutien quand c'est rentable, puis placement par rôle. */
 export function autoTeam(skip = () => false) {
   const solo = new Map(ownedList().filter((m) => !skip(m.id)).map((m) => [m.id, F.powerOf(monStats(m, []).battle)]));

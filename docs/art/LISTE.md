@@ -18,20 +18,22 @@ Commencer par le **lot 1** : une trentaine d'images suffisent à juger le résul
 | heros/arrivee.webp | Le héros à son arrivée : jeune adulte en vêtements modernes simples, perdu, une petite lanterne à la main |
 | heros/rougeserment.webp | Héros Guerrier (Rougeserment) : A juré sur une épée trop lourde pour un seul homme. |
 | heros/portecime.webp | Héros Défenseur (Portecime) : Porte sur le bras un pan de la montagne où il est né. |
-| personnages/ysee.webp | Ysée, Allumeuse |
-| personnages/tobin.webp | Tobin, Bûcheron sans forêt |
-| personnages/nerine.webp | Nérine, Accordeuse de souches |
-| personnages/aldo.webp | Aldo, Passeur |
-| personnages/corvane.webp | Corvane, Empileuse de pierres |
-| personnages/jorn.webp | Jorn, Gardien de verger |
-| personnages/eteint.webp | L'Éteint, Ancien Appelé |
-| creatures/boss-mangeur.webp | Le Mangeur d'aubes, world boss du premier biome. À dessiner en premier : tout le décor vient de lui |
+| pnj/ysee.webp | Ysée, Allumeuse |
+| pnj/tobin.webp | Tobin, Bûcheron sans forêt |
+| pnj/nerine.webp | Nérine, Accordeuse de souches |
+| pnj/aldo.webp | Aldo, Passeur |
+| pnj/corvane.webp | Corvane, Empileuse de pierres |
+| pnj/jorn.webp | Jorn, Gardien de verger |
+| pnj/eteint.webp | L'Éteint, Ancien Appelé |
+| boss/mangeur.webp | Le Mangeur d'aubes, titan humanoïde, world boss du premier biome. À dessiner en premier : tout le décor vient de lui |
 | monde/sol-aube.webp | Sol répétable du premier biome : terre pâle, mousse éteinte |
 | monde/monument-lisiere.webp | Monument : La Porte de sève |
-| creatures/244.webp | Fumbikaïr. Humanoïde, chanteracine (Réveille les vieilles racines pour refermer les plaies.). Types Feu. Mythique. Soutien |
-| creatures/245.webp | Sablrioriel. Monstre. Types Sol et Spectre. Mythique. Arcaniste |
-| creatures/372.webp | Pelvosoléan. Humanoïde, passebrume (Traverse les lignes avant que la brume ne retombe.). Types Normal. Mythique. Traqueur |
-| creatures/373.webp | Purgithyr. Monstre. Types Poison et Fée. Mythique. Soutien |
+| personnages/orsalde.webp | Orsalde, La Montagne debout. femme, peau mate, cheveux tresses argent, cornes, couronne. Terre, mythique, Portecime (pavois). Le col s'est effondré derrière elle. Elle est restée là, à la place du col. |
+| personnages/eolan.webp | Éolan, La Flèche sans retour. homme, peau très claire, cheveux long argent, oreilles, couronne. Air, mythique, Corvarcher (arc). Il a tiré une flèche il y a sept ans. Elle vole encore, et il sait où. |
+| personnages/vaelric.webp | Vaelric, Le Roi sans couronne. homme, peau très claire, cheveux long roux, barbe, cornes. Feu, mythique, Rougeserment (espadon). Il a fondu sa couronne pour en faire une lame. Il ne regrette que le poids. |
+| personnages/ondeline.webp | Ondeline, La Mère des sources. femme, peau très claire, cheveux vagues bleu, couronne, branchies. Eau, mythique, Chanteracine (baton). Chaque rivière porte un de ses noms. Elle répond à tous. |
+| personnages/sepharin.webp | Sépharin, L'Auteur des ténèbres. homme, peau lavande, cheveux long blanc, cornes, couronne. Ombre, mythique, Scribe du voile (livre). Il écrit la nuit, et la nuit fait ce qui est écrit. |
+| personnages/liorelle.webp | Liorelle, Le Croissant d'aurore. femme, peau très claire, cheveux long blond, halo, couronne. Lumière, mythique, Ferrelune (croissant). Sa lame a coupé la nuit en deux. L'autre moitié la cherche encore. |
 
 ## Premier biome : territoire du Mangeur d'aubes
 
@@ -208,99 +210,101 @@ Un seul décor pour les six zones.
 | heros/passebrume.webp | Éclaireur (Passebrume) : Traverse les lignes avant que la brume ne retombe. |
 | heros/chanteracine.webp | Guérisseur (Chanteracine) : Réveille les vieilles racines pour refermer les plaies. |
 
-## Créatures mythiques (6)
+## Personnages, du plus rare au plus commun
+
+Les six mythiques sont dans le lot 1. « -dore » à la fin du nom pour la tenue dorée, facultative.
 
 | Fichier | Sujet |
 |---|---|
-| creatures/244.webp | Fumbikaïr. Humanoïde, chanteracine (Réveille les vieilles racines pour refermer les plaies.). Types Feu. Mythique. Soutien |
-| creatures/245.webp | Sablrioriel. Monstre. Types Sol et Spectre. Mythique. Arcaniste |
-| creatures/372.webp | Pelvosoléan. Humanoïde, passebrume (Traverse les lignes avant que la brume ne retombe.). Types Normal. Mythique. Traqueur |
-| creatures/373.webp | Purgithyr. Monstre. Types Poison et Fée. Mythique. Soutien |
-| creatures/492.webp | Pelvudrôm. Monstre. Types Normal. Mythique. Arcaniste |
-| creatures/493.webp | Toxlidrôm. Monstre. Types Poison et Acier. Mythique. Lame |
+| personnages/varoc.webp | Varoc, L'Épée du tremblement. homme, peau noire, cheveux crane noir, barbe, balafre. Terre, légendaire, Rougeserment (espadon). Quand il plante sa lame, le village d'à côté range sa vaisselle. |
+| personnages/ambrun.webp | Ambrun, Porteur du miel fossile. homme, peau noire, cheveux boucles blond, barbe. Terre, légendaire, Lanternier (lanterne). Sa lanterne brûle un été vieux de dix mille ans. |
+| personnages/aldebrand.webp | Aldebrand, Le Bouclier du haut vent. homme, peau très claire, cheveux tresses blond, barbe, plumes. Air, légendaire, Portecime (pavois). Il s'adosse au vent, et c'est le vent qui fatigue. |
+| personnages/ivanelle.webp | Ivanelle, La Foudre à pied. femme, peau claire, cheveux pics blond, masque. Air, légendaire, Passebrume (dagues). Quand on l'entend arriver, elle est déjà repartie. |
+| personnages/ardane.webp | Ardane, Danseuse des braises. femme, peau brune, cheveux queue roux, couronne. Feu, légendaire, Ferrelune (croissant). Personne n'a vu le troisième pas. Pas longtemps, en tout cas. |
+| personnages/kessia.webp | Kessia, L'Ombre de l'incendie. femme, peau bleu-vert, cheveux carre blanc, capuche, masque. Feu, légendaire, Passebrume (dagues). On la voit après. Jamais pendant. |
+| personnages/nereval.webp | Néréval, Gardien des noyés. homme, peau bleu-vert, cheveux long blanc, couronne, branchies. Eau, légendaire, Veilleur d'os (masse). Ceux que la mer a pris marchent derrière lui, en silence. |
+| personnages/naelle.webp | Naëlle, L'Œil du récif. femme, peau brune, cheveux long vert, branchies. Eau, légendaire, Corvarcher (arc). Elle retient son souffle avant de tirer. Le record est de deux heures. |
+| personnages/ombeline.webp | Ombeline, Fileuse de cauchemars. femme, peau lavande, cheveux vagues noir, cornes. Ombre, légendaire, Tissebraise (orbe). Elle tisse ce dont tu rêveras. Elle est navrée d'avance. |
+| personnages/belladone.webp | Belladone, Jardinière des poisons. femme, peau bleu-vert, cheveux long violet, fleurs. Ombre, légendaire, Chanteracine (baton). Tout est dans la dose. Elle, elle est du bon côté de la dose. |
+| personnages/celestin.webp | Célestin, Gardien des reliques. homme, peau noire, cheveux crane blanc, barbe, halo. Lumière, légendaire, Veilleur d'os (masse). Il porte les reliques de mille saints, et connaît leurs petits défauts. |
+| personnages/theodora.webp | Théodora, Scribe des étoiles. femme, peau noire, cheveux chignon noir, halo. Lumière, légendaire, Scribe du voile (livre). Elle relie les étoiles entre elles. Parfois, elles bougent pour lui faire plaisir. |
+| personnages/stelian.webp | Stélian, Archiviste des strates. homme, peau très claire, cheveux long blanc, lunettes. Terre, épique, Scribe du voile (livre). Il lit la roche comme d'autres le journal, et il en connaît la fin. |
+| personnages/edrine.webp | Édrine, La Voix des mousses. femme, peau bleu-vert, cheveux long vert, fleurs. Terre, épique, Chanteracine (baton). Elle chante bas. Les blessures se penchent pour écouter. |
+| personnages/zephora.webp | Zéphora, Faucheuse de nuages. femme, peau noire, cheveux queue blanc, plumes. Air, épique, Ferrelune (croissant). Le ciel était trop chargé, elle a commencé par là. |
+| personnages/sylvaire.webp | Sylvaire, Poète des courants. homme, peau très claire, cheveux vagues vert, plumes. Air, épique, Scribe du voile (livre). Ses mots ne pèsent rien. Ils frappent fort quand même. |
+| personnages/morvane.webp | Morvane, Gardienne du bûcher. femme, peau brune, cheveux carre noir, masque. Feu, épique, Veilleur d'os (masse). Elle veille les feux que tout le monde a quittés. |
+| personnages/romaric.webp | Romaric, Guérisseur des cendres. homme, peau mate, cheveux long brun, fleurs. Feu, épique, Chanteracine (baton). Il soigne par la chaleur. Ça pique un peu. |
+| personnages/haldor.webp | Haldor, Le Harponneur. homme, peau claire, cheveux tresses blond, barbe, balafre. Eau, épique, Rougeserment (espadon). Il cherche une baleine. Il ne dit pas ce qu'elle lui a pris. |
+| personnages/saphie.webp | Saphie, Contrebandière. femme, peau noire, cheveux pics bleu, masque. Eau, épique, Passebrume (dagues). Elle passerait une horloge devant un douanier. À minuit. |
+| personnages/grimaud.webp | Grimaud, Le Porte-tombe. homme, peau lavande, cheveux long noir, capuche. Ombre, épique, Portecime (pavois). Son bouclier est une dalle. Le nom est encore à graver. |
+| personnages/adhemar.webp | Adhémar, Le Duelliste déchu. homme, peau très claire, cheveux queue noir, balafre. Ombre, épique, Rougeserment (espadon). Il a perdu un seul duel, contre son propre reflet. |
+| personnages/aureane.webp | Auréane, Le Mur de l'aube. femme, peau mate, cheveux tresses blond, couronne. Lumière, épique, Portecime (pavois). Chaque matin commence exactement derrière elle. |
+| personnages/vesperine.webp | Vespérine, Archère du couchant. femme, peau brune, cheveux vagues roux, oreilles. Lumière, épique, Corvarcher (arc). Elle tire à l'heure où les ombres sont longues, et vise les ombres. |
+| personnages/grevin.webp | Grevin, Fossoyeur du vieux mont. homme, peau claire, cheveux court gris, barbe. Terre, rare, Veilleur d'os (masse). Il creuse droit, il parle peu, et il n'a jamais oublié un nom. |
+| personnages/ocrine.webp | Ocrine, Potière des golems. femme, peau noire, cheveux chignon noir, bandeau. Terre, rare, Tissebraise (orbe). Ses pots marchent. Certains reviennent. |
+| personnages/rouvre.webp | Rouvre, Archer des cimes. homme, peau brune, cheveux queue brun, oreilles. Terre, rare, Corvarcher (arc). Il a grandi dans un arbre, au sens strict. |
+| personnages/carille.webp | Carille, Sonneuse de cloches. femme, peau mate, cheveux carre brun, bandeau. Air, rare, Veilleur d'os (masse). Sa masse est un battant de cloche. Midi sonne quand elle veut. |
+| personnages/elior.webp | Élior, Attrapeur d'éclairs. homme, peau mate, cheveux pics blanc, lunettes. Air, rare, Tissebraise (orbe). Il garde ses orages dans des bocaux. Il a oublié lequel est lequel. |
+| personnages/brisea.webp | Briséa, Chanteuse d'altitude. femme, peau brune, cheveux vagues roux, plumes. Air, rare, Chanteracine (baton). En haut, il n'y a presque plus d'air. Elle a appris à le partager. |
+| personnages/fornac.webp | Fornac, Forgeron sans patron. homme, peau noire, cheveux crane noir, barbe, lunettes. Feu, rare, Portecime (pavois). Son bouclier est la porte de son premier four. |
+| personnages/escarine.webp | Escarine, Allumeuse de tempêtes. femme, peau très claire, cheveux pics roux, lunettes. Feu, rare, Tissebraise (orbe). Elle dit toujours « juste une petite ». Toujours. |
+| personnages/tarquin.webp | Tarquin, Archer du phare. homme, peau mate, cheveux meches noir, bandeau. Feu, rare, Corvarcher (arc). Il tirait des fusées pour sauver les bateaux. Il vise mieux, maintenant. |
+| personnages/marilis.webp | Marilis, Lame des marées. femme, peau claire, cheveux queue bleu. Eau, rare, Ferrelune (croissant). Elle frappe, elle recule, elle frappe. La mer lui a appris. |
+| personnages/isidore.webp | Isidore, Cartographe des fonds. homme, peau noire, cheveux crane blanc, lunettes, barbe. Eau, rare, Scribe du voile (livre). Il a dessiné tout ce qui se trouve sous l'eau, et refuse de nager. |
+| personnages/corentin.webp | Corentin, Gardien de phare. homme, peau claire, cheveux meches brun, capuche. Eau, rare, Lanternier (lanterne). Il a quitté son phare pour la première fois. La lumière est venue avec lui. |
+| personnages/velda.webp | Velda, Moissonneuse de minuit. femme, peau lavande, cheveux carre violet. Ombre, rare, Ferrelune (croissant). Elle ne travaille qu'une minute par jour. Elle suffit. |
+| personnages/mirabelle.webp | Mirabelle, Voleuse de reflets. femme, peau mate, cheveux pics violet, masque. Ombre, rare, Passebrume (dagues). Vérifie ton miroir. S'il est vide, elle est passée. |
+| personnages/ansgar.webp | Ansgar, Le Veilleur aveugle. homme, peau bleu-vert, cheveux long gris, bandeau-yeux, barbe. Ombre, rare, Lanternier (lanterne). Il porte la lanterne pour les autres. Lui n'en a jamais eu besoin. |
+| personnages/galeran.webp | Galéran, Chevalier du serment. homme, peau claire, cheveux vagues brun. Lumière, rare, Rougeserment (espadon). Il a promis tellement de choses qu'il n'a plus le temps de mourir. |
+| personnages/lysandre.webp | Lysandre, Le Rayon furtif. homme, peau mate, cheveux queue blond. Lumière, rare, Passebrume (dagues). On ne se cache jamais aussi bien que dans la lumière. |
+| personnages/honorin.webp | Honorin, Allumeur de lanternes. homme, peau brune, cheveux court gris, barbe, chapeau. Lumière, rare, Lanternier (lanterne). Il en a rallumé quatre mille. Il se souvient surtout de la première. |
+| personnages/maelin.webp | Maelin, Faucheur d'orge. homme, peau brune, cheveux meches brun, paille. Terre, commun, Ferrelune (croissant). Avant la brume, il fauchait des champs. Le geste est resté le même. |
+| personnages/sorbe.webp | Sorbe, Chapardeuse des vergers. femme, peau mate, cheveux couettes roux, capuche. Terre, commun, Passebrume (dagues). On ne l'a jamais prise. On a seulement retrouvé les noyaux. |
+| personnages/martinet.webp | Martinet, Chevalier des girouettes. homme, peau claire, cheveux pics blond. Air, commun, Rougeserment (espadon). Il change souvent d'avis, mais toujours avec panache. |
+| personnages/colombe.webp | Colombe, Messagère. femme, peau claire, cheveux couettes brun, capuche. Air, commun, Lanternier (lanterne). Elle livre par tous les temps, et la brume n'est qu'un temps de plus. |
+| personnages/theobald.webp | Théobald, Copiste roussi. homme, peau claire, cheveux court roux, lunettes. Feu, commun, Scribe du voile (livre). Trois bibliothèques, trois incendies. Une coïncidence, dit-il. |
+| personnages/lucette.webp | Lucette, Fille du four. femme, peau claire, cheveux chignon blond, bandeau. Feu, commun, Lanternier (lanterne). Sa lanterne sent la brioche, et l'équipe la suivrait n'importe où. |
+| personnages/barnabe.webp | Barnabé, Docker du vieux port. homme, peau brune, cheveux court brun, barbe, bandeau. Eau, commun, Portecime (pavois). Il a porté des navires. Des petits, précise-t-il. |
+| personnages/perline.webp | Perline, Souffleuse de bulles. femme, peau très claire, cheveux couettes bleu. Eau, commun, Tissebraise (orbe). Ses bulles éclatent toujours au bon moment. Surtout pour elle. |
+| personnages/osselin.webp | Osselin, Apprenti fossoyeur. homme, peau lavande, cheveux meches noir. Ombre, commun, Veilleur d'os (masse). Il a peur du noir. Il a choisi ce métier pour se soigner. |
+| personnages/lothar.webp | Lothar, Braconnier de lune. homme, peau noire, cheveux crane noir, capuche, balafre. Ombre, commun, Corvarcher (arc). Il a touché la lune une fois. Elle a gardé la marque. |
+| personnages/miro.webp | Miro, Faiseur d'arcs-en-ciel. homme, peau bleu-vert, cheveux boucles roux, lunettes. Lumière, commun, Tissebraise (orbe). Il cherche une huitième couleur. Il en a presque deux. |
+| personnages/blandine.webp | Blandine, Cueilleuse de rosée. femme, peau claire, cheveux tresses blond, fleurs. Lumière, commun, Chanteracine (baton). Il lui faut une matinée pour remplir une fiole. Et une seconde pour te la donner. |
 
-## Créatures légendaires (12)
-
-| Fichier | Sujet |
-|---|---|
-| creatures/6.webp | Sablrogloire. Monstre. Types Sol et Roche. Légendaire. Gardien |
-| creatures/19.webp | Vénrodûr. Monstre. Types Poison et Eau. Légendaire. Traqueur |
-| creatures/35.webp | Plumrodûr. Humanoïde, rougeserment (A juré sur une épée trop lourde pour un seul homme.). Types Vol et Insecte. Légendaire. Lame |
-| creatures/127.webp | Noclakaïr. Humanoïde, veilleur d'os (Garde les tombes oubliées et en porte les reliques.). Types Ténèbres et Sol. Légendaire. Gardien |
-| creatures/135.webp | Corvrithorn. Humanoïde, ferrelune (Forge sa lame courbe les nuits sans étoile.). Types Ténèbres. Légendaire. Lame |
-| creatures/243.webp | Basalvothyr. Monstre. Types Roche et Psy. Légendaire. Soutien |
-| creatures/289.webp | Lamrigorn. Monstre. Types Acier et Insecte. Légendaire. Gardien |
-| creatures/353.webp | Onirvidûr. Monstre. Types Psy. Légendaire. Lame |
-| creatures/368.webp | Glaislukaïr. Humanoïde, corvarcher (Ses flèches sont empennées par ses propres corbeaux.). Types Sol. Légendaire. Traqueur |
-| creatures/402.webp | Glaçoraxe. Monstre. Types Glace. Légendaire. Arcaniste |
-| creatures/440.webp | Boulonrudard. Monstre. Types Acier et Poison. Légendaire. Arcaniste |
-| creatures/490.webp | Voltrovael. Monstre. Types Électrique et Ténèbres. Légendaire. Soutien |
-
-## Créatures épiques (18)
-
-| Fichier | Sujet |
-|---|---|
-| creatures/56.webp | Cagnadûr. Humanoïde, scribe du voile (Écrit ce que les morts n'ont pas eu le temps de dire.). Types Normal et Acier. Épique. Arcaniste |
-| creatures/78.webp | Nuagrozarque. Monstre. Types Vol. Épique. Traqueur |
-| creatures/105.webp | Wyvrozane. Monstre. Types Dragon et Fée. Épique. Traqueur |
-| creatures/114.webp | Féerlinyx. Humanoïde, chanteracine (Réveille les vieilles racines pour refermer les plaies.). Types Fée et Combat. Épique. Soutien |
-| creatures/117.webp | Ombrlinore. Monstre. Types Spectre. Épique. Arcaniste |
-| creatures/170.webp | Escarbagloire. Monstre. Types Feu et Eau. Épique. Soutien |
-| creatures/175.webp | Sombrvigorn. Monstre. Types Ténèbres et Plante. Épique. Gardien |
-| creatures/184.webp | Molbimandre. Monstre. Types Normal et Poison. Épique. Gardien |
-| creatures/219.webp | Fulmothorn. Monstre. Types Électrique. Épique. Soutien |
-| creatures/237.webp | Suairlanet. Humanoïde, tissebraise (File la chaleur des ruines entre ses doigts.). Types Spectre. Épique. Arcaniste |
-| creatures/270.webp | Moussuzane. Monstre. Types Plante. Épique. Arcaniste |
-| creatures/296.webp | Tisonore. Humanoïde, corvarcher (Ses flèches sont empennées par ses propres corbeaux.). Types Feu. Épique. Traqueur |
-| creatures/326.webp | Frimonore. Monstre. Types Glace et Fée. Épique. Lame |
-| creatures/358.webp | Torgovelle. Monstre. Types Combat et Fée. Épique. Lame |
-| creatures/438.webp | Essorluthorn. Monstre. Types Vol et Plante. Épique. Gardien |
-| creatures/463.webp | Serprigloire. Monstre. Types Dragon et Électrique. Épique. Lame |
-| creatures/468.webp | Songligloire. Monstre. Types Psy et Spectre. Épique. Soutien |
-| creatures/484.webp | Névridard. Humanoïde, corvarcher (Ses flèches sont empennées par ses propres corbeaux.). Types Glace. Épique. Traqueur |
-
-## Créatures rares (20)
-
-| Fichier | Sujet |
-|---|---|
-| creatures/21.webp | Tarasvomasque. Humanoïde, rougeserment (A juré sur une épée trop lourde pour un seul homme.). Types Dragon. Rare. Lame |
-| creatures/29.webp | Cognazane. Monstre. Types Combat et Feu. Rare. Gardien |
-| creatures/41.webp | Caillravelle. Humanoïde, tissebraise (File la chaleur des ruines entre ses doigts.). Types Roche et Glace. Rare. Arcaniste |
-| creatures/63.webp | Liananore. Monstre. Types Plante et Poison. Rare. Traqueur |
-| creatures/74.webp | Embranore. Monstre. Types Eau. Rare. Lame |
-| creatures/110.webp | Eidromasque. Monstre. Types Psy et Poison. Rare. Lame |
-| creatures/120.webp | Lamrupic. Humanoïde, lanternier (Éclaire le chemin de ceux qui allaient renoncer.). Types Acier. Rare. Soutien |
-| creatures/141.webp | Pelvazane. Monstre. Types Normal et Sol. Rare. Traqueur |
-| creatures/148.webp | Sylvumasque. Monstre. Types Plante. Rare. Soutien |
-| creatures/164.webp | Rivetrazane. Monstre. Types Acier. Rare. Arcaniste |
-| creatures/205.webp | Essorlogorn. Humanoïde, lanternier (Éclaire le chemin de ceux qui allaient renoncer.). Types Vol et Électrique. Rare. Soutien |
-| creatures/223.webp | Vénrabin. Monstre. Types Poison. Rare. Gardien |
-| creatures/236.webp | Bagaravelle. Humanoïde, tissebraise (File la chaleur des ruines entre ses doigts.). Types Combat. Rare. Arcaniste |
-| creatures/257.webp | Fourblavelle. Monstre. Types Ténèbres. Rare. Gardien |
-| creatures/285.webp | Marvonore. Humanoïde, scribe du voile (Écrit ce que les morts n'ont pas eu le temps de dire.). Types Eau et Sol. Rare. Arcaniste |
-| creatures/301.webp | Élytromasque. Humanoïde, chanteracine (Réveille les vieilles racines pour refermer les plaies.). Types Insecte et Vol. Rare. Soutien |
-| creatures/332.webp | Terjulier. Monstre. Types Sol et Dragon. Rare. Traqueur |
-| creatures/444.webp | Silvazane. Humanoïde, portecime (Porte sur le bras un pan de la montagne où il est né.). Types Roche. Rare. Gardien |
-| creatures/465.webp | Feujilier. Monstre. Types Plante et Électrique. Rare. Traqueur |
-| creatures/474.webp | Marvimi. Humanoïde, ferrelune (Forge sa lame courbe les nuits sans étoile.). Types Eau. Rare. Lame |
-
-## Créatures communes (16)
+## Égarés : une image par métier
 
 | Fichier | Sujet |
 |---|---|
-| creatures/13.webp | Soivuzane. Humanoïde, veilleur d'os (Garde les tombes oubliées et en porte les reliques.). Types Insecte. Commun. Gardien |
-| creatures/82.webp | Froidlapic. Humanoïde, ferrelune (Forge sa lame courbe les nuits sans étoile.). Types Glace. Commun. Lame |
-| creatures/179.webp | Antenlipic. Humanoïde, rougeserment (A juré sur une épée trop lourde pour un seul homme.). Types Insecte. Commun. Lame |
-| creatures/196.webp | Lutrobin. Monstre. Types Combat. Commun. Gardien |
-| creatures/212.webp | Fournotille. Humanoïde, scribe du voile (Écrit ce que les morts n'ont pas eu le temps de dire.). Types Feu. Commun. Arcaniste |
-| creatures/259.webp | Dynibin. Humanoïde, passebrume (Traverse les lignes avant que la brume ne retombe.). Types Électrique. Commun. Traqueur |
-| creatures/272.webp | Lucidriquin. Humanoïde, portecime (Porte sur le bras un pan de la montagne où il est né.). Types Psy. Commun. Gardien |
-| creatures/275.webp | Clochvapic. Monstre. Types Fée. Commun. Lame |
-| creatures/293.webp | Granlami. Monstre. Types Roche. Commun. Arcaniste |
-| creatures/347.webp | Ryvrimi. Monstre. Types Dragon. Commun. Soutien |
-| creatures/394.webp | Spirlalou. Humanoïde, veilleur d'os (Garde les tombes oubliées et en porte les reliques.). Types Spectre. Commun. Gardien |
-| creatures/396.webp | Ecumimasque. Humanoïde, passebrume (Traverse les lignes avant que la brume ne retombe.). Types Eau. Commun. Traqueur |
-| creatures/413.webp | Chitromi. Monstre. Types Insecte. Commun. Traqueur |
-| creatures/433.webp | Hantvumasque. Monstre. Types Spectre et Dragon. Commun. Arcaniste |
-| creatures/446.webp | Cendrumi. Monstre. Types Feu. Commun. Soutien |
-| creatures/453.webp | Amprumasque. Humanoïde, lanternier (Éclaire le chemin de ceux qui allaient renoncer.). Types Électrique. Commun. Soutien |
+| ennemis/garde.webp | Garde égaré : arme de Portecime (pavois) |
+| ennemis/fossoyeur.webp | Fossoyeur égaré : arme de Veilleur d'os (masse) |
+| ennemis/faucheur.webp | Faucheur égaré : arme de Ferrelune (croissant) |
+| ennemis/soldat.webp | Soldat égaré : arme de Rougeserment (espadon) |
+| ennemis/mage.webp | Mage égaré : arme de Tissebraise (orbe) |
+| ennemis/scribe.webp | Scribe égaré : arme de Scribe du voile (livre) |
+| ennemis/rodeur.webp | Rôdeur égaré : arme de Passebrume (dagues) |
+| ennemis/archer.webp | Archer égaré : arme de Corvarcher (arc) |
+| ennemis/chantre.webp | Chantre égaré : arme de Chanteracine (baton) |
+| ennemis/veilleur.webp | Veilleur égaré : arme de Lanternier (lanterne) |
+
+## Titans
+
+| Fichier | Sujet |
+|---|---|
+| boss/le-carrier.webp | Le Carrier, titan. Terre |
+| boss/la-reine-humus.webp | La Reine Humus, titan. Terre |
+| boss/cornebraise.webp | Cornebraise, titan. Feu |
+| boss/le-maitre-de-forge.webp | Le Maître de forge, titan. Feu |
+| boss/le-noyeur.webp | Le Noyeur, titan. Eau |
+| boss/la-dame-des-vannes.webp | La Dame des vannes, titan. Eau |
+| boss/hurle-cime.webp | Hurle-Cime, titan. Air |
+| boss/la-bourrasque.webp | La Bourrasque, titan. Air |
+| boss/sans-visage.webp | Sans-Visage, titan. Ombre |
+| boss/mache-nuit.webp | Mâche-Nuit, titan. Ombre |
+| boss/lune-pale.webp | Lune-Pâle, titan. Lumière |
+| boss/le-plein-midi.webp | Le Plein Midi, titan. Lumière |
+| boss/vieille-ecorce.webp | Vieille-Écorce, titan de l'histoire. Terre |
+| boss/la-chorale-creuse.webp | La Chorale creuse, titan de l'histoire. Air |
+| boss/dame-vase.webp | Dame Vase, titan de l'histoire. Eau |
+| boss/le-compte-pierres.webp | Le Compte-pierres, titan de l'histoire. Terre |
+| boss/c-ur-de-suie.webp | Cœur-de-suie, titan de l'histoire. Feu |
+| boss/mere-racine.webp | Mère-Racine, titan de l'histoire. Terre |

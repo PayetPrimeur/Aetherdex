@@ -4,13 +4,13 @@ import { on, emit } from '../core/events.js';
 import { sfx } from '../core/audio.js';
 import { MAX_RANK, fmt, duration, affinity, isFront, TEMPO } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
-import { STATUS, TYPE_KIT, ROLES, roleOf } from '../data/skills.js';
+import { STATUS, kitOf, ROLES, roleOf } from '../data/skills.js';
 import { DUNGEONS } from '../data/dungeons.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import * as K from '../systems/combat.js';
 import * as P from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, img } from './dom.js';
+import { $, action, esc, img, bust, elIco } from './dom.js';
 import { sceneUrl, spriteUrl } from './sprites.js';
 import { lootHtml } from './arena-view.js';
 import { classChip, heroLine } from './hero-view.js';
@@ -28,7 +28,7 @@ const place = (slot, foe) => { const [x, y] = POS[slot]; return `left:${foe ? 10
 
 const title = (x) => (x.title || x.enc?.title ? esc(x.title || x.enc.title) : x.key === 'campaign' ? `Palier ${x.floor}` : x.key === 'raid' ? DUNGEONS.raid.label : `${DUNGEONS[x.key].label}, ${x.key === 'tour' ? 'palier' : 'étage'} ${x.floor}`);
 
-/* ---------- Préparation : on place ses cinq créatures face à l'équipe ennemie ---------- */
+/* ---------- Préparation : on place ses cinq personnages face à l'équipe ennemie ---------- */
 let prep = null;
 /** Ouvre la préparation d'un combat. Renvoie false si ce combat est impossible. */
 export function prepare(key = 'campaign', floor = S.campaign.best, type = null) {
@@ -37,7 +37,7 @@ export function prepare(key = 'campaign', floor = S.campaign.best, type = null) 
   drawPrep();
   return true;
 }
-/** Bilan d'affinité d'une de mes créatures face à l'équipe adverse. */
+/** Bilan d'affinité d'un de mes personnages face à l'équipe adverse. */
 function edge(sp) {
   const v = prep.enc.units.reduce((s, f) => s + affinity(sp.types, f.sp.types) - affinity(f.sp.types, sp.types), 0) / prep.enc.units.length;
   return v > 0.12 ? '<i class="edge plus" title="Avantage de type">▲</i>' : v < -0.12 ? '<i class="edge minus" title="Désavantage de type">▼</i>' : '';
@@ -53,9 +53,9 @@ function drawPrep() {
   d.innerHTML = `<div class="bt prep">
     <div class="bt-top"><button class="btn" data-act="leave">Quitter</button><div class="bt-title"><b>${title(prep)}</b><small><span class="num ${mine >= enc.power ? 'good' : 'bad'}">${fmt(mine)}</span> contre <span class="num">${fmt(enc.power)}</span></small></div><button class="btn" data-act="prepBest">Auto</button></div>
     <div class="bfield" style='background-image:${sceneUrl(enc.region)}'>${S.team.map((_, i) => slot(i)).join('')}
-      ${enc.units.map((u) => `<div class="unit foe ${u.boss ? 'boss' : ''}" style="${place(u.slot, true)}"><img src="${esc(spriteUrl(u.sp, false))}" alt="${esc(u.sp.name)}" draggable="false"><small>${u.sp.types.map((t) => `<i class="dot" style="background:${TYPES[t].color}"></i>`).join('')}${TYPES[u.sp.types[0]].label}</small></div>`).join('')}</div>
+      ${enc.units.map((u) => `<div class="unit foe ${u.boss ? 'boss' : ''}" style="${place(u.slot, true)}"><img src="${esc(spriteUrl(u.sp, false))}" alt="${esc(u.sp.name)}" draggable="false"><small>${u.sp.types.map((t) => `${elIco(t)}`).join('')}${TYPES[u.sp.types[0]].label}</small></div>`).join('')}</div>
     <div class="prep-foot">${enc.trait ? `<p class="trait">${esc(traitText(enc.trait))}</p>` : ''}${classChip()}<p id="prep-hint" role="status" ${!prep.hint && prep.pick == null && (enc.trait || prep.key !== 'campaign' || !LESSONS[prep.floor]) ? 'hidden' : ''}>${prep.hint || (prep.pick == null ? (prep.key === 'campaign' && LESSONS[prep.floor]) || '' : `Ligne ${isFront(prep.pick) ? 'avant' : 'arrière'}`)}</p>
-      <div class="bench" id="bench">${prep.list.map((id) => { const m = S.mons[id], sp = byId(id); return `<button class="${S.team.includes(id) ? 'in' : ''} ${down(id) ? 'fallen' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-act="bench" data-id="${id}" data-rar="${sp.rarity}" aria-pressed="${S.team.includes(id)}" aria-label="${esc(sp.name)}, ${ROLES[roleOf(sp)].label}, niveau ${P.levelOf(m)}">${img(sp, m.shiny)}${edge(sp)}<small class="num">${P.levelOf(m)}</small>${life(id)}</button>`; }).join('')}</div>
+      <div class="bench" id="bench">${prep.list.map((id) => { const m = S.mons[id], sp = byId(id); return `<button class="${S.team.includes(id) ? 'in' : ''} ${down(id) ? 'fallen' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-act="bench" data-id="${id}" data-rar="${sp.rarity}" aria-pressed="${S.team.includes(id)}" aria-label="${esc(sp.name)}, ${ROLES[roleOf(sp)].label}, niveau ${P.levelOf(m)}">${bust(sp, m.shiny)}${edge(sp)}<small class="num">${P.levelOf(m)}</small>${life(id)}</button>`; }).join('')}</div>
       <button class="btn main full" data-act="engage">Combattre</button></div></div>`;
   $('#bench').scrollLeft = scroll;
   if (!d.open) d.showModal();
@@ -73,7 +73,7 @@ action('bench', ({ id }) => {
   if (prep.pick != null) { P.setSlot(prep.pick, id); prep.pick = null; } else {
     const r = P.toggleTeam(id);
     if (r === 'full') prep.hint = 'Équipe complète : touche d\'abord la place à changer.';
-    if (r === 'last') prep.hint = 'Il faut au moins une créature.';
+    if (r === 'last') prep.hint = 'Il faut au moins un personnage.';
   }
   haptic(); drawPrep();
 });
@@ -95,7 +95,7 @@ function build() {
       ${b.units.map((u) => { return `<div class="unit ${!u.side && S.mons[u.id]?.rank >= MAX_RANK ? 'dawn' : ''} ${u.side ? 'foe' : 'ally'} ${u.boss ? 'boss' : ''} ${u.shiny ? 'shiny' : ''}" id="u${u.uid}" ${u.side ? `data-act="focus" data-id="${u.uid}"` : ''} style="${place(u.slot, u.side)}">
         <div class="body"><img src="${esc(spriteUrl(u.sp, u.shiny))}" alt="${esc(u.sp.name)}" draggable="false"></div><div class="st"></div><div class="hp"><i></i><u></u></div>${u.side ? '' : '<div class="en"><i></i></div>'}${u.shell ? `<div class="shell-pips">${'<i></i>'.repeat(SHELL.hits)}</div>` : ''}</div>`; }).join('')}
       <canvas id="bt-fx"></canvas><div class="cut" id="cut" hidden></div></div>
-    <div class="ults" id="ults">${b.units.filter((u) => !u.side).sort((p, q) => p.slot - q.slot).map((u) => `<button class="ult" data-act="ult" data-id="${u.uid}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="Ultime de ${esc(u.sp.name)} : ${TYPE_KIT[u.sp.types[0]].ult}"><span class="ring"></span>${img(u.sp, u.shiny)}</button>`).join('')}</div>
+    <div class="ults" id="ults">${b.units.filter((u) => !u.side).sort((p, q) => p.slot - q.slot).map((u) => `<button class="ult" data-act="ult" data-id="${u.uid}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="Ultime de ${esc(u.sp.name)} : ${kitOf(u.sp).ult}"><span class="ring"></span>${bust(u.sp, u.shiny)}</button>`).join('')}</div>
     <div id="bt-end"></div></div>`;
   if (!d.open) d.showModal();
   el = { d, field: $('#field'), time: $('#bt-time'), cut: $('#cut'), fx: $('#bt-fx'), end: $('#bt-end'), ults: [...$('#ults').children] };
@@ -120,7 +120,7 @@ function close() { const was = prep?.key || result?.key || C.ctx?.key; clearTime
 const unit = (uid) => C.battle.units.find((u) => u.uid === uid);
 function centre(uid) { const u = unit(uid), [x, y] = POS[u.slot]; return [W * (u.side ? 100 - x : x) / 100, H * y / 100 - (u.boss ? 80 : 42)]; }
 function play(node, cls) { if (calm.matches) return; node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
-/** Une créature de mêlée court frapper sa cible, puis revient à sa place. */
+/** Un personnage de mêlée court frapper sa cible, puis revient à sa place. */
 function dash(node, e) {
   if (calm.matches) return;
   const [ax, ay] = centre(e.u), [bx, by] = centre(e.to), side = unit(e.u).side, gap = Math.min(54, Math.abs(bx - ax) * 0.5);
@@ -229,7 +229,7 @@ on('battleEnd', (r) => {
   el.end.innerHTML = `<div class="bt-end ${r.win ? 'win' : ''}"><div class="bt-card">
     <h1>${head}</h1><p class="small">${title(r)}, ${duration(r.time)}${r.key === 'raid' ? `. ${fmt(r.score)} dégâts, rang ${r.tier}` : ''}</p>
     ${r.win ? lootHtml(r.loot) + heroLine() : r.key === 'exped' ? '<p>Tu gardes ce que tu as trouvé.</p>' : `<p>${r.boss ? 'Renforce ton équipe, puis reviens.' : 'Rien n\'est perdu.'}</p>`}
-    <ul class="mvp">${r.mvp.map((u) => `<li>${img(u.sp, u.shiny)}<div class="bar"><i style="transform:scaleX(${((u.dealt + u.healed) / peak).toFixed(3)});background:${TYPES[u.sp.types[0]].color}"></i></div><small>${fmt(u.dealt)}${u.healed >= 1 ? ` et ${fmt(u.healed)} soins` : ''}</small></li>`).join('')}</ul>
+    <ul class="mvp">${r.mvp.map((u) => `<li>${bust(u.sp, u.shiny)}<div class="bar"><i style="transform:scaleX(${((u.dealt + u.healed) / peak).toFixed(3)});background:${TYPES[u.sp.types[0]].color}"></i></div><small>${fmt(u.dealt)}${u.healed >= 1 ? ` et ${fmt(u.healed)} soins` : ''}</small></li>`).join('')}</ul>
     ${next ? `<label class="check"><input type="checkbox" data-change="chainSet" ${S.settings.chain ? 'checked' : ''}> Enchaîner automatiquement</label>` : ''}
     <div class="row"><button class="btn line grow" data-act="leave">${r.key === 'exped' && !r.done ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${next ? '<button class="btn main grow" data-act="nextFight">Palier suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Changer la formation</button>`}</div></div></div>`;
   if (next && S.settings.chain) chain = setTimeout(nextFight, 1600);

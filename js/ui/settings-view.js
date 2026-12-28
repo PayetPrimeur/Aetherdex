@@ -1,6 +1,6 @@
 // Réglages, export/import et synchronisation cloud (dans une fenêtre).
 import { S, markDirty, exportSave, importSave, resetSave } from '../core/state.js';
-import { catalogSource, all } from '../data/catalog-provider.js';
+import { all } from '../data/characters.js';
 import * as Cloud from '../firebase/cloud-save.js';
 import { on } from '../core/events.js';
 import { $, action, ask, closeDialog, openDialog, refreshDialog, esc } from './dom.js';
@@ -40,7 +40,7 @@ const sheet = () => `<h1>Réglages</h1>
     <div class="row wrap"><button class="btn grow" data-act="importText">Importer le texte</button><button class="btn grow" data-act="importPick">Choisir un fichier</button><input type="file" id="import-file" accept=".json,application/json" data-change="importFile" hidden></div>
     <p class="small">Importer remplace la partie de cet appareil.</p></section>
   <button class="btn danger" data-act="reset">Effacer la partie</button>
-  <p class="small">AetherDex, prototype. Catalogue ${catalogSource()}, ${all().length} créatures.</p>`;
+  <p class="small">AetherDex, prototype. Bêta : ${all().length} personnages.</p>`;
 
 export function openSettings() { open = true; openDialog(sheet); }
 

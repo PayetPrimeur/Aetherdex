@@ -4,7 +4,7 @@
 - Bannières Personnages (80) et Aube (40), clés, doublons à briser ou fusionner, 5 rangs avec cadre au maximum.
 - Donjons : 2 essais gratuits par jour et par donjon, puis 2 de plus en cristaux.
 - Équipement : 8 pièces à jets variables, forge à poinçons, panoplies, bannière Armes (80).
-- Runes : 3 par créature, des effets de combat.
+- Runes : 3 par personnage, des effets de combat.
 
 ## Ensuite, dans cet ordre
 1. **Tour de 400 étages** : jamais de blocage. Cent étages correspondent à peu près à la puissance d'un chapitre ; dépasser un peu n'est pas grave. Autres étages plus tard.

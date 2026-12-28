@@ -144,49 +144,50 @@ export const carried = () => hold?.item || null;
 
 /* ---------- Dessin ---------- */
 const slab = (g, x, y, w, h, top, side) => { g.fillStyle = side; g.beginPath(); g.roundRect(x - w / 2, y - h / 2 + 5, w, h, 7); g.fill(); g.fillStyle = top; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 7); g.fill(); };
-export function draw({ g, items, lights, inside, clock, calm, baked, mark }) {
+export function draw({ g, items, floors, overs, lights, inside, clock, calm, baked, mark, project }) {
   const wave = (k) => (calm ? 0 : Math.sin(clock * 2 + k));
   for (const q of E.glows()) if (inside(q.x, q.y) && E.glowFree(q)) {
-    const x = q.x + wave(q.x) * 9, y = q.y - 22 + wave(q.y * 2) * 6;
-    items.push([q.y, () => { g.globalAlpha = 0.35; g.fillStyle = '#d9ffb0'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#f7ffe2'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }]);
-    lights.push([x, y, 48, 0.7]);
+    const x = q.x + wave(q.x) * 9, y = q.y - 26 + wave(q.y * 2) * 6;
+    items.push([q.y, () => { g.globalAlpha = 0.35; g.fillStyle = '#d9ffb0'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#f7ffe2'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }, q.x]);
+    lights.push([x, q.y, 48, 0.7, 26]);
   }
   for (const s of E.open()) {
     if (!inside(s.x, s.y, 330)) continue;
     const mine = live?.s.id === s.id;
-    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); items.push([c.y, () => { baked(Art.nodeArt('coffre'), c.x, c.y, 1.6); mark(c.x, c.y - 80); }]); lights.push([c.x, c.y - 20, 170, 1]); continue; }
-    if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }]); lights.push([s.x, s.y - 30, 135, 0.8]); }
+    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); items.push([c.y, () => { baked(Art.nodeArt('coffre'), c.x, c.y, 1.6); mark(c.x, c.y - 80); }, c.x]); lights.push([c.x, c.y, 170, 1, 20]); continue; }
+    if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }, s.x]); lights.push([s.x, s.y, 135, 0.8, 30]); }
     if (s.stones) s.stones.forEach((q, i) => {
       const on = mine && live.glow?.k === i;
-      items.push([q.y - 60, () => { g.fillStyle = '#39424e'; g.beginPath(); g.ellipse(q.x, q.y + 5, 34, 16, 0, 0, 7); g.fill(); g.fillStyle = '#5a6574'; g.beginPath(); g.ellipse(q.x, q.y, 34, 16, 0, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.45; g.fillStyle = NOTES[i]; g.beginPath(); g.ellipse(q.x, q.y - 1, 23, 10, 0, 0, 7); g.fill(); g.globalAlpha = 1; }]);
+      floors.push([() => { g.fillStyle = '#39424e'; g.beginPath(); g.arc(q.x, q.y + 7, 34, 0, 7); g.fill(); g.fillStyle = '#5a6574'; g.beginPath(); g.arc(q.x, q.y, 34, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.5; g.fillStyle = NOTES[i]; g.beginPath(); g.arc(q.x, q.y - 1, 23, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]);
       lights.push([q.x, q.y, on ? 130 : 54, on ? 1 : 0.55]);
     });
-    if (mine && s.fires) s.fires.forEach((f, i) => { if (live.got.has(i)) return; const y = f.y - 20 + wave(i) * 5; items.push([f.y, () => { g.globalAlpha = 0.4; g.fillStyle = '#7fe0ff'; g.beginPath(); g.arc(f.x, y, 17, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(f.x, y, 7.5, 0, 7); g.fill(); }]); lights.push([f.x, y, 120, 1]); });
+    if (mine && s.fires) s.fires.forEach((f, i) => { if (live.got.has(i)) return; const y = f.y - 20 + wave(i) * 5; items.push([f.y, () => { g.globalAlpha = 0.4; g.fillStyle = '#7fe0ff'; g.beginPath(); g.arc(f.x, y, 17, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(f.x, y, 7.5, 0, 7); g.fill(); }, f.x]); lights.push([f.x, f.y, 120, 1, 20]); });
     if (s.kind === 'dalles') {
       const st = board(s), jolt = st.shake && !calm ? Math.sin(clock * 60) * 3 : 0;
       for (const c of st.tiles) { const q = E.cellPos(s, st.w, st.h, c % st.w, Math.floor(c / st.w)), on = st.done.includes(c), last = st.done.at(-1) === c, first = !st.done.length && c === st.start;
-        items.push([s.y - 400, () => { slab(g, q.x + jolt, q.y, 54, 52, st.shake ? '#8a5252' : on ? '#cfe6f5' : '#5b6675', on ? '#7fa3ba' : '#363f4b'); if (first) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }]);
+        floors.push([() => { slab(g, q.x + jolt, q.y, 54, 52, st.shake ? '#8a5252' : on ? '#cfe6f5' : '#5b6675', on ? '#7fa3ba' : '#363f4b'); if (first) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }, q.x, q.y]);
         if (on || first) lights.push([q.x, q.y, 62, 0.9]); }
       lights.push([s.x, s.y, 190, 0.75]);
     }
     if (s.kind === 'miroirs') {
       const st = board(s), b = E.beam(st), P = (c) => mirAt(s, { x: c[0], y: c[1] }), a = P([st.src.x, st.src.y]), z = P([st.goal.x, st.goal.y]);
-      items.push([s.y + 1000, () => { g.lineCap = g.lineJoin = 'round'; for (const [w, c, o] of [[15, '#ffe9a8', 0.28], [5, '#fff6d6', 0.95]]) { g.globalAlpha = o; g.lineWidth = w; g.strokeStyle = c; g.beginPath(); b.cells.forEach((k, i) => { const q = P(k); g[i ? 'lineTo' : 'moveTo'](q.x, q.y - 34); }); g.stroke(); } g.globalAlpha = 1; }]);
-      items.push([a.y, () => baked(Art.siteArt('source'), a.x, a.y)]); items.push([z.y, () => baked(Art.siteArt(b.hit ? 'cristalOn' : 'cristal'), z.x, z.y)]);
-      st.statues.forEach((m, i) => { const q = mirAt(s, m); items.push([q.y, () => { baked(Art.siteArt('veilleur'), q.x, q.y); const [vx, vy] = E.DIRS[m.d]; g.fillStyle = b.lit.includes(i) ? '#fff0b8' : '#9fe3e6'; g.beginPath(); g.moveTo(q.x + vx * 25, q.y - 34 + vy * 25); g.lineTo(q.x + vx * 11 - vy * 9, q.y - 34 + vy * 11 + vx * 9); g.lineTo(q.x + vx * 11 + vy * 9, q.y - 34 + vy * 11 - vx * 9); g.closePath(); g.fill(); }]); lights.push([q.x, q.y - 20, b.lit.includes(i) ? 100 : 60, 0.8]); });
-      lights.push([a.x, a.y - 30, 130, 1], [z.x, z.y - 30, b.hit ? 180 : 90, 0.9], [s.x, s.y, 210, 0.5]);
+      overs.push(() => { const at = b.cells.map((k) => { const q = P(k); return project(q.x, q.y, 34); }); if (at.some((o) => !o || o.v > 900)) return; const k = at[0].s; g.lineCap = g.lineJoin = 'round'; for (const [w, c, o] of [[15, '#ffe9a8', 0.28], [5, '#fff6d6', 0.95]]) { g.globalAlpha = o * Math.min(1, (900 - at[0].v) / 300); g.lineWidth = w * k; g.strokeStyle = c; g.beginPath(); at.forEach((o, i) => g[i ? 'lineTo' : 'moveTo'](o.x, o.y)); g.stroke(); } g.globalAlpha = 1; });
+      items.push([a.y, () => baked(Art.siteArt('source'), a.x, a.y), a.x]); items.push([z.y, () => baked(Art.siteArt(b.hit ? 'cristalOn' : 'cristal'), z.x, z.y), z.x]);
+      st.statues.forEach((m, i) => { const q = mirAt(s, m); items.push([q.y, () => { baked(Art.siteArt('veilleur'), q.x, q.y); const [vx, vy] = E.DIRS[m.d]; g.fillStyle = b.lit.includes(i) ? '#fff0b8' : '#9fe3e6'; g.beginPath(); g.moveTo(q.x + vx * 25, q.y - 34 + vy * 25); g.lineTo(q.x + vx * 11 - vy * 9, q.y - 34 + vy * 11 + vx * 9); g.lineTo(q.x + vx * 11 + vy * 9, q.y - 34 + vy * 11 - vx * 9); g.closePath(); g.fill(); }, q.x]); lights.push([q.x, q.y, b.lit.includes(i) ? 100 : 60, 0.8, 20]); });
+      lights.push([a.x, a.y, 130, 1, 30], [z.x, z.y, b.hit ? 180 : 90, 0.9, 30], [s.x, s.y, 210, 0.5]);
     }
     if (s.kind === 'offrande') {
       const st = board(s), dx = bump?.s.id === s.id && !calm ? Math.sin(clock * 50) * 4 : 0;
-      items.push([s.y, () => { baked(Art.siteArt('autel'), s.x + dx, s.y); mark(s.x, s.y - 74, '#9fe3e6'); }]); lights.push([s.x, s.y - 20, 190, 0.85]);
-      st.items.forEach((o, i) => { if (hold?.s.id === s.id && hold.i === i) return; items.push([o.y, () => baked(Art.siteArt('i_' + o.item), o.x, o.y)]); lights.push([o.x, o.y - 14, 70, 0.85]); });
+      items.push([s.y, () => { baked(Art.siteArt('autel'), s.x + dx, s.y); mark(s.x, s.y - 74, '#9fe3e6'); }, s.x]); lights.push([s.x, s.y, 190, 0.85, 20]);
+      st.items.forEach((o, i) => { if (hold?.s.id === s.id && hold.i === i) return; items.push([o.y, () => baked(Art.siteArt('i_' + o.item), o.x, o.y), o.x]); lights.push([o.x, o.y, 70, 0.85, 14]); });
     }
     if (s.kind === 'statues') {
       const st = board(s), n = E.STATUE_GRID;
-      items.push([s.y - 400, () => { slab(g, s.x, s.y, n * X.CELL + 12, n * X.CELL + 12, '#3d4752', '#262e37'); g.strokeStyle = '#4c5866'; g.lineWidth = 2; for (let i = 1; i < n; i++) { const o = (i - n / 2) * X.CELL, h = n * X.CELL / 2; g.beginPath(); g.moveTo(s.x + o, s.y - h); g.lineTo(s.x + o, s.y + h); g.moveTo(s.x - h, s.y + o); g.lineTo(s.x + h, s.y + o); g.stroke(); } }]);
-      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); items.push([s.y - 399, () => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.55 + wave(k.x) * 0.15; g.beginPath(); g.ellipse(q.x, q.y, 25, 21, 0, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.ellipse(q.x, q.y, 16, 13, 0, 0, 7); g.fill(); }]); lights.push([q.x, q.y, 75, 0.9]); }
-      for (const k of st.rocks) { const q = boxAt(s, k); items.push([q.y, () => baked(Art.prop('rocher', 1), q.x, q.y + 14, 0.72)]); }
-      st.boxes.forEach((b, i) => { let q = boxAt(s, b); if (st.slide?.i === i) { const o = boxAt(s, st.slide), k = st.slide.t; q = { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k }; } items.push([q.y + 6, () => baked(Art.siteArt('dormeur'), q.x, q.y + 20)]); });
+      // Une dalle par case : chacune suit exactement la perspective.
+      for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) { const q = boxAt(s, { x: cx, y: cy }); floors.push([() => { g.fillStyle = '#4c5866'; g.fillRect(q.x - X.CELL / 2 - 1, q.y - X.CELL / 2 - 1, X.CELL + 2, X.CELL + 2); g.fillStyle = (cx + cy) % 2 ? '#3d4752' : '#434e5b'; g.fillRect(q.x - X.CELL / 2 + 1, q.y - X.CELL / 2 + 1, X.CELL - 2, X.CELL - 2); }, q.x, q.y]); }
+      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); floors.push([() => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.55 + wave(k.x) * 0.15; g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); }, q.x, q.y]); lights.push([q.x, q.y, 75, 0.9]); }
+      for (const k of st.rocks) { const q = boxAt(s, k); items.push([q.y, () => baked(Art.prop('rocher', 1), q.x, q.y + 14, 0.72), q.x]); }
+      st.boxes.forEach((b, i) => { let q = boxAt(s, b); if (st.slide?.i === i) { const o = boxAt(s, st.slide), k = st.slide.t; q = { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k }; } items.push([q.y + 6, () => baked(Art.siteArt('dormeur'), q.x, q.y + 20), q.x]); });
       lights.push([s.x, s.y, 230, 0.85]);
     }
   }

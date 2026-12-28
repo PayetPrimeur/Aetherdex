@@ -215,3 +215,23 @@ select, input[type='text'], textarea { background: #0b0f1d; border-color: #6b562
 #dialog { overflow: hidden auto; } #dialog.stage { border-radius: 0; }
 @media (max-height: 460px) { .orb-lab { min-width: 44px; } .orb-lab i { width: 42px; height: 42px; } .orb-lab i svg { width: 36px; height: 36px; padding: 8px; } .lvbar { grid-template-columns: 1fr 1fr; } .lvbar .lvl { grid-column: 1 / -1; } .hold { min-width: 0; } .sock button { width: 44px; height: 44px; } .call .pulls { align-self: end; } .gate .low { align-content: center; min-width: 0; } .gate .vs { flex-direction: column; gap: 0; align-items: center; } .gate .step { gap: 0; } }
 .cell[data-act="pickGear"] { --rar: #46547a; }
+
+/* ---------- Personnages : buste sur les cartes, emblème d'élément ---------- */
+.bust { display: block; width: 100%; aspect-ratio: 1 / 1.04; overflow: hidden; }
+.card .bust img, .pulls-grid .card .bust img { display: block; width: 100%; max-width: none; transform: scale(1.62); transform-origin: 50% 9%; }
+.el { width: 19px; height: 19px; flex: none; vertical-align: -4px; filter: drop-shadow(0 1px 2px #000a); }
+.card > .el { position: absolute; top: 5px; left: 5px; width: 25px; height: 25px; }
+.card .tag { top: 5px; left: auto; right: 5px; }
+.card .el + .tag { position: relative; top: auto; right: auto; margin: -17px 0 1px; }
+.bench .bust img, .ult .bust img, .mvp .bust img { display: block; width: 100%; transform: scale(1.9); transform-origin: 50% 8%; }
+.ult .bust, .mvp .bust { border-radius: 50%; aspect-ratio: 1; } .bench .bust { height: 100%; aspect-ratio: auto; }
+.pulls-row .c-i, .summon .btn .c-i { font-size: 13px; }
+.card .dup { top: 30px; }
+.type { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 2px; background: color-mix(in srgb, var(--t) 34%, #12182c); color: #fff; box-shadow: inset 0 0 0 1px var(--t); }
+.plate em { font: 500 15px/1.2 var(--font); color: #ffe2a0; font-style: normal; text-shadow: 0 1px 4px #000; }
+.wheel6 { display: flex; justify-content: center; align-items: center; gap: 7px; }
+.wheel6 span { display: grid; justify-items: center; gap: 2px; font-size: 13px; } .wheel6 .el { width: 38px; height: 38px; } .wheel6 i { font-style: normal; color: #ffe2a0; margin-bottom: 16px; }
+.punches .el { width: 26px; height: 26px; }
+.bench small, .bench .edge { z-index: 1; }
+@media (max-height: 460px) { .plate em { display: none; } }
+@media (max-width: 360px) { #dialog .row .btn { padding-inline: 8px; font-size: 14px; } }

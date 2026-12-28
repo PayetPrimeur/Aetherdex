@@ -6,7 +6,7 @@ import { chance } from '../core/rng.js';
 import * as F from '../core/formulas.js';
 import { TYPE_KEYS } from '../data/types.js';
 import { dayKey, eventMult } from '../data/events-config.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { teamStats, grant, playerXp, track, pay } from './progression.js';
 import { createRune } from './runes.js';
 import { createGear } from './gear.js';

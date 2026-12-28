@@ -24,7 +24,7 @@ export const BANNERS = {
   armes: {
     label: 'Armes', key: 'armes', shiny: 0, goal: 'legendaire', soft: 60, hard: 80, step: 0.05, star: 0.5, weapons: true,
     rates: { commun: 0.556, rare: 0.32, epique: 0.11, legendaire: 0.012, mythique: 0.002 },
-    desc: 'L\'arme vedette est garantie au plus tard au 80ᵉ tirage. Toutes les créatures peuvent la porter.',
+    desc: 'L\'arme vedette est garantie au plus tard au 80ᵉ tirage. Tous les personnages peuvent la porter.',
   },
 };
 /** Cinématiques d'invocation : chemin d'une vidéo par meilleure rareté du tirage, ou null. base sert quand la rareté n'a pas la sienne. Voir docs/CINEMATIQUE.md. */

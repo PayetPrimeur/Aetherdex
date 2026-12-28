@@ -3,7 +3,7 @@
 import { S, newGame } from '../js/core/state.js';
 import { setRandomSource, seeded } from '../js/core/rng.js';
 import { on } from '../js/core/events.js';
-import { loadCatalog, byId } from '../js/data/catalog-provider.js';
+import { byId } from '../js/data/characters.js';
 import * as P from '../js/systems/progression.js';
 import * as K from '../js/systems/combat.js';
 import * as G from '../js/systems/gacha.js';
@@ -22,7 +22,7 @@ const days = Number(process.argv[2] || 14), per = Number(process.argv[3] || 4);
 setRandomSource(seeded(Number(process.env.GRAINE || 7)));
 let now = new Date(2027, 0, 4, 8).getTime();
 Date.now = () => now;
-await loadCatalog(); newGame();
+newGame();
 S.hero.cls = 'rougeserment';                  // argv[4] = portecime : change de classe dès qu'elle s'éveille ; argv[5] = talents, par exemple 01
 S.settings.speed = 1;
 on('mons team runes gear upgrades hero', P.invalidateTeam);

@@ -4,11 +4,10 @@ import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { rand, chance, pick, randInt, seeded } from '../core/rng.js';
 import * as F from '../core/formulas.js';
-import { RARITY, STATS } from '../data/types.js';
+import { RARITY, STATS, TYPE_KEYS } from '../data/types.js';
 import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
-import { all, regionList } from '../data/catalog-provider.js';
-import { classOf } from '../data/classes.js';
+import { TITANS, LOST, namedBoss } from '../data/foes.js';
 import { CHAPTERS } from '../data/story-config.js';
 import { MINIBOSS } from '../data/zones-config.js';
 import * as Exp from './expedition.js';
@@ -26,7 +25,7 @@ import * as B from './battle.js';
 
 /** Combat en cours (jamais sauvegardé). */
 export const C = { battle: null, ctx: null, wait: 0 };
-export const regionOf = (stage) => (Math.floor((stage - 1) / 10) % Math.max(1, regionList().length)) + 1;
+export const regionOf = (stage) => (Math.floor((stage - 1) / 10) % 4) + 1;
 
 /* ---------- Rencontres ---------- */
 function foe(sp, slot, mult, boss = false, stage = 999) {
@@ -57,27 +56,24 @@ export function encounter(key, floor, type = null) {
   const mult = d ? d.mult(floor) : F.foeMult(lvl);
   const boss = key === 'raid' || (sp ? sp.boss : d ? key !== 'tour' || floor % 10 === 0 : F.isBossStage(floor));
   const region = d ? 1 + (floor % 4) : sp?.region || regionOf(Math.max(1, Math.floor(lvl)));
-  const types = type ? [type] : d?.types;
-  const from = all().filter((c) => (types ? c.types.some((t) => types.includes(t)) : c.region === region));
+  // Trois éléments par rencontre au plus : l'équipe à opposer se lit d'un coup d'œil.
+  const types = type ? [type] : d?.types || [0, 1, 2].map(() => pick(TYPE_KEYS, rng));
+  const from = LOST.filter((c) => types.includes(c.types[0])), wild = TITANS.filter((c) => types.includes(c.types[0]));
   const choose = (ranks, row) => {
-    const ok = (from.length ? from : all()).filter((c) => ranks.includes(RARITY[c.rarity].rank));
+    const ok = from.filter((c) => ranks.includes(RARITY[c.rarity].rank));
     const placed = ok.filter((c) => ROLES[roleOf(c)].row === row);
-    return pick(placed.length ? placed : ok.length ? ok : all(), rng);
+    return pick(placed.length ? placed : ok, rng);
   };
   let units;
   const row = (s) => (F.isFront(s) ? 'front' : 'back');
   if (sp?.boss) {
-    // Un boss porte son propre nom. Son corps vient du catalogue : un monstre rare de son type (le plus rare pour un gardien).
-    const pool = all().filter((c) => (!type || c.types.includes(type)) && !classOf(c) && RARITY[c.rarity].rank >= 2).sort((p, q) => RARITY[q.rarity].rank - RARITY[p.rarity].rank);
-    const body = { ...((key === 'gardien' ? pool[0] : pick(pool.length ? pool : all(), rng)) || all()[0]) };
-    if (sp.name) body.name = sp.name;
-    if (sp.art) body.art = `creatures/${sp.art}`;
+    const body = sp.name ? namedBoss(type, sp.name, sp.art, key === 'gardien') : pick(wild.filter((x) => x.rarity === 'epique'), rng);
     const ranks = lvl > 40 ? [1, 2] : [0, 1];
     units = [{ ...foe(body, 0, mult, true, lvl), trait: sp.trait || null }, ...[3, 1, 4, 2].slice(0, sp.adds).map((k) => foe(choose(ranks, row(k)), k, mult * 0.75, false, lvl))];
-  } else if (key === 'raid') units = [foe(choose([4, 3], 'front'), 0, mult, true)];
+  } else if (key === 'raid') units = [foe(pick(TITANS.filter((x) => x.rarity === 'legendaire'), rng), 0, mult, true)];
   else if (boss) {
     const adds = d || floor >= 20 ? [1, 2, 3, 4] : floor >= 10 ? [2, 4] : [3];
-    units = [foe(choose([2, 3], 'front'), 0, mult, true, d ? 999 : floor), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75, false, d ? 999 : floor))];
+    units = [foe(pick(wild, rng), 0, mult, true, d ? 999 : floor), ...adds.map((s) => foe(choose([0, 1], row(s)), s, mult * 0.75, false, d ? 999 : floor))];
   } else {
     const n = d ? F.TEAM_SIZE : Math.min(F.TEAM_SIZE, lvl === 1 ? 2 : 2 + Math.ceil(lvl / 3));
     units = [0, 3, 1, 4, 2].slice(0, n).map((s) => foe(choose(lvl > 30 ? [1, 2] : [0, 1], row(s)), s, mult, false, d ? 999 : lvl));

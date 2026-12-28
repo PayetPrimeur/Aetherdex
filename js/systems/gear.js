@@ -1,11 +1,11 @@
-// Équipement : création, port, niveaux, fusion, forge, bris. Toutes les créatures peuvent tout porter.
+// Équipement : création, port, niveaux, fusion, forge, bris. Tous les personnages peuvent tout porter.
 import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { rand, chance, pick, weighted, uid } from '../core/rng.js';
 import * as G from '../data/gear-config.js';
 import { levelCap, MAX_RANK, powerOf } from '../core/formulas.js';
 import { RARITY } from '../data/types.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { roleOf } from '../data/skills.js';
 import { canPay, pay, grant, track, monStats } from './progression.js';
 
@@ -59,7 +59,7 @@ export function unequipGear(id, silent = false) {
 
 // Ce que chaque rôle attend (exposants d'attaque, de résistance, de vitesse et de soins).
 const WANT = { gardien: [0.3, 1, 0.3, 0], lame: [0.9, 0.5, 0.4, 0], arcaniste: [1, 0.3, 0.5, 0], traqueur: [1, 0.2, 0.6, 0], soutien: [0.7, 0.6, 0.7, 0.8] };
-/** Valeur d'un ensemble d'objets pour cette créature. */
+/** Valeur d'un ensemble d'objets pour ce personnage. */
 export function fit(mon, gear) {
   const b = monStats(mon, gear).battle, [a, e, v, h] = WANT[roleOf(byId(mon.id))];
   const res = Object.values(b.res).reduce((x, y) => x + y, 0) / 5;
@@ -193,7 +193,7 @@ export function breakGear(ids) {
 export const massGear = (maxRank) => gearList().filter((i) => !i.lock && i.on == null && !i.forged && i.lvl === 1 && i.rank === 1 && RARITY[G.tplOf(i).rarity].rank <= maxRank);
 
 /* ---------- Toute l'équipe ---------- */
-/** Habille l'équipe avec ce qu'il y a de mieux. Les créatures hors équipe rendent leurs pièces ; la plus puissante se sert en premier. */
+/** Habille l'équipe avec ce qu'il y a de mieux. Les personnages hors équipe rendent leurs pièces ; le plus puissant se sert en premier. */
 export function autoTeamGear() {
   for (const it of gearList()) if (it.on != null && !S.team.includes(it.on)) unequipGear(it.uid, true);
   let n = 0;
@@ -201,7 +201,7 @@ export function autoTeamGear() {
   changed('gear', 'mons');
   return n;
 }
-/** Partie d'avant l'équipement : un jeu complet pour chaque créature de l'équipe, à la mesure du chemin parcouru. */
+/** Partie d'avant l'équipement : un jeu complet pour chaque personnage de l'équipe, à la mesure du chemin parcouru. */
 export function outfit() {
   const rar = S.campaign.best > 50 ? 'epique' : S.campaign.best > 15 ? 'rare' : 'commun', lvl = Math.min(20, 1 + Math.floor(S.campaign.best / 4));
   for (const id of S.team) if (id) for (let s = 0; s < G.SLOTS.length; s++) { const it = createGear({ slot: s, rarity: { [rar]: 1 } }); if (it) { it.lvl = lvl; it.spent = G.eclatsTo(lvl); } }

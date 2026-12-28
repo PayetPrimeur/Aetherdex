@@ -4,13 +4,13 @@ import { on } from '../core/events.js';
 import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
-import { byId } from '../data/catalog-provider.js';
+import { byId } from '../data/characters.js';
 import { BLESSINGS, EXPED, EXTRAS, PIECES, expedFirst, expedReward, traitText } from '../data/zones-config.js';
 import { effectText } from '../data/hero-config.js';
 import * as Exp from '../systems/expedition.js';
 import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
-import { action, ask, closeDialog, esc, img, openDialog, more, rewardIco, rewardTxt } from './dom.js';
+import { action, ask, closeDialog, esc, img, openDialog, more, rewardIco, rewardTxt, elIco } from './dom.js';
 import { prepare } from './battle-view.js';
 import { toast } from './toasts.js';
 
@@ -23,7 +23,7 @@ function gate() {
     ${top ? `<div class="row between"><button class="btn" data-act="exTier" data-d="-1" ${tier > 1 ? '' : 'disabled'} aria-label="Moins profond">−</button><b>Profondeur <span class="num">${tier}</span></b><button class="btn" data-act="exTier" data-d="1" ${tier <= top ? '' : 'disabled'} aria-label="Plus profond">+</button></div>` : ''}
     <div class="note"><b>Au bout</b><br>${rewardIco(expedReward(tier))}${first ? `<br>Première fois : ${rewardIco(expedFirst(tier))}${tier === 1 && c.piece ? `, et ${PIECES[c.piece].name} de la lanterne` : ''}` : ''}</div>
     <button class="btn main full" data-act="exStart" ${S.team.some(Boolean) ? '' : 'disabled'}>${S.team.some(Boolean) ? 'Descendre' : 'Il te faut une équipe'}</button>
-    ${more('exped', `<p>${EXPED.steps} étapes. Les blessures restent d'un combat à l'autre, et tu peux remplacer une créature tombée. Aucune limite : recommence autant que tu veux.</p>`)}`;
+    ${more('exped', `<p>${EXPED.steps} étapes. Les blessures restent d'un combat à l'autre, et tu peux remplacer un personnage tombé. Aucune limite : recommence autant que tu veux.</p>`)}`;
 }
 function team() {
   return `<ul class="ex-team" aria-label="État de l'équipe">${S.team.filter(Boolean).map((id) => { const hp = Exp.hpOf(id), sp = byId(id); return `<li class="${hp <= 0 ? 'down' : ''}" aria-label="${esc(sp.name)}, ${Math.round(hp * 100)} % de ses PV">${img(sp, S.mons[id].shiny)}<span class="hpb ${hp < 0.35 ? 'low' : ''}"><i style="transform:scaleX(${hp})"></i></span></li>`; }).join('')}</ul>`;
@@ -34,7 +34,7 @@ function door(d, i) {
   else if (d.kind === 'tresor') sub = 'Or et poussière';
   else {
     const e = K.encounter('exped', i, Exp.token(i)), types = [...new Set(e.units.map((u) => u.sp.types[0]))].slice(0, 4);
-    sub = `Puissance <span class="num">${fmt(e.power)}</span><br><span class="types">${types.map((t) => `<i class="dot" style="background:${TYPES[t].color}"></i>${TYPES[t].label}`).join(' ')}</span>${d.kind === 'elite' ? '<br>Or, fragments et poussière' : ''}${e.trait ? `<br>${esc(traitText(e.trait))}` : ''}`;
+    sub = `Puissance <span class="num">${fmt(e.power)}</span><br><span class="types">${types.map((t) => `${elIco(t)}${TYPES[t].label}`).join(' ')}</span>${d.kind === 'elite' ? '<br>Or, fragments et poussière' : ''}${e.trait ? `<br>${esc(traitText(e.trait))}` : ''}`;
   }
   return `<button class="door ${d.kind}" data-act="exDoor" data-i="${i}"><b>${esc(d.name || LABEL[d.kind])}</b><small>${sub}</small></button>`;
 }
@@ -63,7 +63,7 @@ action('exDoor', ({ i }) => {
   if (!d) return;
   if (Exp.isFight(d)) {
     closeDialog();
-    if (!prepare('exped', Number(i), Exp.token(Number(i)))) { toast('Place au moins une créature debout.'); redraw(); }
+    if (!prepare('exped', Number(i), Exp.token(Number(i)))) { toast('Place au moins un personnage debout.'); redraw(); }
     return;
   }
   sfx.ok(); haptic();
