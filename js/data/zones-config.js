@@ -20,21 +20,21 @@ export const MINIBOSS = {
 };
 
 export const PIECES = {
-  meche: { name: 'la mèche', from: 'au fond de la Ravine aux racines' },
-  huile: { name: 'l\'huile', from: 'au Camp des rôdeurs' },
-  verre: { name: 'le verre', from: 'chez Vieille-Écorce, au bout du sentier' },
+  meche: { name: 'la mèche', from: 'Ravine' },
+  huile: { name: 'l\'huile', from: 'Rôdeurs' },
+  verre: { name: 'le verre', from: 'Vieille-Écorce' },
 };
 
-// f : hauteur dans la zone (0 = nord). side : côté du sentier. hidden : invisible de loin.
+// Leur place est choisie dans systems/terrain.js. hidden : invisible de loin.
 export const EXTRAS = {
   lisiere: {
     lamp: ['meche', 'huile', 'verre'],
-    expedition: { name: 'La Ravine aux racines', f: 0.45, side: -1, level: 8, piece: 'meche', boss: { name: 'Mère-Racine', type: 'terre', trait: { nest: true } } },
+    expedition: { name: 'La Ravine aux racines', level: 8, piece: 'meche', boss: { name: 'Mère-Racine', type: 'terre', trait: { nest: true } } },
     detours: [
-      { id: 'rodeurs', name: 'Camp des rôdeurs', f: 0.66, side: -1, level: 6, piece: 'huile', reward: { gold: 500, dust: 40 } },
-      { id: 'terrier', name: 'Un terrier gardé', f: 0.54, side: 1, level: 7, hidden: true, reward: { cles: 1, dust: 40 } },
-      { id: 'guet', name: 'Le Guet oublié', f: 0.36, side: 1, level: 8, reward: { frags: 12, dust: 60 } },
-      { id: 'solitaire', name: 'Le Solitaire', f: 0.2, side: 1, level: 11, elite: true, hidden: true, reward: { cles: 2, frags: 40 } },
+      { id: 'rodeurs', name: 'Camp des rôdeurs', level: 6, piece: 'huile', reward: { gold: 500, dust: 40 } },
+      { id: 'terrier', name: 'Un terrier gardé', level: 7, hidden: true, reward: { cles: 1, dust: 40 } },
+      { id: 'guet', name: 'Le Guet oublié', level: 8, reward: { frags: 12, dust: 60 } },
+      { id: 'solitaire', name: 'Le Solitaire', level: 11, elite: true, hidden: true, reward: { cles: 2, frags: 40 } },
     ],
   },
 };

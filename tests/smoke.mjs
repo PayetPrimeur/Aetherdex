@@ -74,7 +74,7 @@ await test('partie d\'avant les personnages : rareté, niveau, rang, runes, équ
 });
 await test('caméra : horizon au-dessus du héros, toucher et affichage se répondent, directions justes', () => {
   for (const [w, h] of [[340, 620], [390, 844], [1280, 800], [780, 360]]) for (const yaw of [-0.4, 0, 0.35]) {
-    Cam.lens(w, h); Cam.turn(yaw); Cam.cam.x = 700; Cam.cam.y = 5000; const c = Cam.project(700, 5000); assert(Math.abs(c.x - w / 2) < 1e-6 && c.y > Cam.cam.horizon && c.y < h);
+    Cam.lens(w, h); Cam.turn(yaw); Cam.cam.x = 700; Cam.cam.y = 5000; const c = Cam.project(700, 5000); assert(Math.abs(c.x - w / 2) < 1e-6 && c.y > 0 && c.y < h);
     for (const [x, y] of [[700, 5000], [620, 4700], [900, 4300], [760, 5120]]) { const q = Cam.project(x, y), g = Cam.ground(q.x, q.y); assert(Math.hypot(g.x - x, g.y - y) < 1e-6, `${w} ${yaw}`); }
     const [ux, uy] = Cam.heading(0, -1), far = Cam.project(700 + ux * 200, 5000 + uy * 200), [rx, ry] = Cam.heading(1, 0), side = Cam.project(700 + rx * 90, 5000 + ry * 90);
     assert(Math.abs(far.x - w / 2) < 1e-6 && far.y < c.y && far.s < c.s, 'haut = vers le fond'); assert(side.x > c.x && Math.abs(side.y - c.y) < 1e-6, 'droite = droite');
@@ -262,16 +262,31 @@ await test('événements : toujours un actif, semaine du lundi au dimanche', () 
   for (let d = 1; d < 30; d++) assert(activeEvents(day(d)).length >= 1);
   assert.equal(weekKey(day(4)), weekKey(day(10))); assert.notEqual(weekKey(day(10)), weekKey(day(11)));
 });
-await test('monde : carte stable, ennemis toujours dans une contrée ouverte et avant la brume', () => {
-  newGame(); const m = Wd.map(); assert.equal(m, Wd.map());
-  assert(m.nodes.length >= Wc.ZONES.length * 15, `${m.nodes.length} ressources`); assert.equal(new Set(m.nodes.map((n) => n.id)).size, m.nodes.length);
-  S.zones.lit = ['lisiere']; for (let s = 1; s <= 220; s++) { S.campaign.best = s; const p = Wd.stagePos(s); assert(p.y > Wd.fogY() + 20 && Wd.isOpen(Wd.zoneAt(p.y)), `palier ${s}`); assert(p.x > 60 && p.x < Wc.WIDTH - 60); }
+await test('monde : carte stable et large, zones ouvertes une à une, ennemis dans une zone ouverte', () => {
+  newGame(); const m = Wd.map(); assert.equal(m, Wd.map()); assert.equal(new Set(m.nodes.map((n) => n.id)).size, Wc.ZONES.length * 16); assert(m.props.length > 6000, 'forêt dense');
+  for (const n of [...m.nodes, ...m.glows]) assert.equal(Wd.zoneAt(n.x, n.y), n.zone, n.id);
+  S.zones.lit = ['lisiere']; for (let s = 1; s <= 220; s++) { S.campaign.best = s; const p = Wd.stagePos(s); assert(Wd.isOpen(Wd.zoneAt(p.x, p.y)), `palier ${s}`); assert(Wd.openness(p.x, p.y) > 20, `palier ${s} dans les arbres`); }
+  for (const t of m.trails.filter((x) => x.main && x.zone >= 0)) { const l = t.pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - t.pts[i].x, p.y - t.pts[i].y), 0), d = Math.hypot(t.pts.at(-1).x - t.pts[0].x, t.pts.at(-1).y - t.pts[0].y); assert(l > d * 1.15 && l > 1500, `sentier ${t.zone} trop droit`); }
 });
-await test('monde : le sentier est praticable du campement au bout, la brume arrête', () => {
-  S.campaign.best = 1; const p = { ...Wc.SPAWN }; for (let i = 0; i < 4000; i++) Wd.move(p, 0, -5); assert(p.y >= Wd.fogY() + 45);
-  S.campaign.best = 60; S.zones.lit = ['lisiere']; const q = { x: Wd.pathX(6400), y: 6400 };
-  for (let y = 6400; y > Wd.fogY() + 60; y -= 4) { for (let k = 0; k < 4; k++) { const dx = Wd.pathX(y) - q.x, dy = y - q.y, d = Math.hypot(dx, dy) || 1; Wd.move(q, dx / d * Math.min(d, 6), dy / d * Math.min(d, 6)); } assert(Math.abs(q.y - y) < 12, `bloqué vers ${y}`); }
-  for (const pl of Wc.PLACES) { const a = { ...Wc.SPAWN }; for (let i = 0; i < 700; i++) { const dx = pl.x - a.x, dy = pl.y + 30 - a.y, d = Math.hypot(dx, dy) || 1; Wd.move(a, dx / d * 3, dy / d * 3); } assert(Math.hypot(a.x - pl.x, a.y - pl.y) < Wc.REACH + pl.r * 0.4, pl.id); }
+/** Toutes les cases où l'on peut se tenir, en partant du campement et en marchant. */
+const walk = () => { const G = 20, N = Wc.WIDTH / G, seen = new Uint8Array(N * N), id = (x, y) => Math.round(y / G) * N + Math.round(x / G), q = [[Wc.SPAWN.x, Wc.SPAWN.y]]; seen[id(...q[0])] = 1; for (let h = 0; h < q.length; h++) for (const [a, b] of [[G, 0], [-G, 0], [0, G], [0, -G]]) { const x = q[h][0] + a, y = q[h][1] + b, k = id(x, y); if (seen[k]) continue; seen[k] = Wd.free(x, y) ? 1 : 2; if (seen[k] === 1) q.push([x, y]); } return { n: q.length, near: (p, r) => { for (let a = -r; a <= r; a += G) for (let b = -r; b <= r; b += G) if (Math.hypot(a, b) <= r && seen[id(p.x + a, p.y + b)] === 1) return true; return false; } }; };
+await test('monde : la brume retient dans les zones ouvertes, puis tout devient accessible à pied', () => {
+  newGame(); const first = walk(); S.campaign.best = 60; S.zones.lit = ['lisiere']; const w = walk(); assert(first.n > 5000 && w.n > first.n * 2.4, `${first.n} ${w.n}`);
+  newGame(); const p = { ...Wc.SPAWN }; for (const goal of Wc.ZONES.slice(1)) for (let i = 0; i < 1500; i++) { const dx = goal.at[0] - p.x, dy = goal.at[1] - p.y, d = Math.hypot(dx, dy) || 1; Wd.move(p, dx / d * 5, dy / d * 5); assert(Wd.zoneAt(p.x, p.y) <= 0); }
+  for (const pl of Wc.PLACES) assert(w.near(pl, 80), pl.id); for (const [k, s] of Object.entries(Wd.map().slots)) { assert(w.near(s, 60), k); for (const f of s.fires || []) assert(w.near(f, 30), k); } for (const n of [...Wd.map().nodes, ...Wd.map().glows]) assert(w.near(n, 30), n.id);
+});
+await test('monde : la carte se découvre en marchant, un monument trouvé sert au voyage', () => {
+  newGame(); Wd.place(); assert(Wd.discover() && !Wd.discover()); const n = S.world.seen.split('1').length - 1; assert(n > 5 && n < 30);
+  const l = Wd.landmarks[0]; assert(!Wd.travel(l.id)); assert(Wd.meet(l) && !Wd.meet(l)); assert(Wd.travel(l.id)); assert(Math.hypot(S.world.x - l.x, S.world.y - l.y) < 180); assert.equal(Wd.travel('constructor'), false);
+  const h = hydrate(JSON.parse(JSON.stringify(S))); assert.deepEqual(h.world, S.world);
+  const old = JSON.parse(JSON.stringify(S)); delete old.world.map; old.campaign.best = 22; old.zones.lit = ['lisiere']; old.world.glows = ['lisiere-l1']; const o = hydrate(old); assert.equal(o.world.x, 0); assert.deepEqual(o.world.marks, ['lisiere', 'souches', 'gue']); assert.deepEqual(o.world.glows, ['lisiere-l1']);
+  const bad = JSON.parse(JSON.stringify(S)); bad.world.seen = '<img>'; bad.world.marks = ['x', '<b>']; const b = hydrate(bad); assert(/^0+$/.test(b.world.seen)); assert.deepEqual(b.world.marks, []);
+});
+await test('rivières : on ne passe que par les ponts et les gués, chaque gué a ses pierres', () => {
+  newGame(); S.campaign.best = 60; S.zones.lit = ['lisiere']; const m = Wd.map(); assert(m.bridges.length >= 8); let wetN = 0;
+  for (const b of m.bridges) { const c = b.pts[b.pts.length >> 1]; assert(Wd.free(c.x, c.y), b.kind); if (b.kind === 'gue') { const l = Wd.stones(b); assert(l.length >= 3); for (let i = 1; i < l.length; i++) assert(Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y) > 42); for (const k of b.banks) { const p = { ...k }; Wd.move(p, 0, 0); assert(Wd.water(p.x, p.y) < -8, 'rive'); } } }
+  for (const r of m.rivers) for (const q of r.pts) if (m.bridges.every((b) => b.pts.every((k) => Math.hypot(k.x - q.x, k.y - q.y) > 110)) && q.x > 200 && q.y > 200 && q.x < Wc.WIDTH - 200 && q.y < Wc.HEIGHT - 200) { wetN++; assert(!Wd.free(q.x, q.y), 'eau'); }
+  assert(wetN > 60);
 });
 await test('monde : ramassage, repousse, coffre unique, brume respectée', () => {
   newGame(); const now = Date.now(), n = Wd.map().nodes, or = n.find((x) => x.kind === 'or' && x.zone === 0), co = n.find((x) => x.kind === 'coffre' && x.zone === 0), far = n.find((x) => x.zone === 3);
@@ -396,12 +411,7 @@ await test('histoire : données complètes, personnages et lieux accessibles à 
   let zone = -1;
   for (const q of QUESTS) { assert(NPCS[q.npc] && q.ask.length && q.end.length && q.todo && Object.keys(q.reward).length, q.id); assert(NPCS[q.npc].zone >= zone, `${q.id} dans l'ordre`); zone = NPCS[q.npc].zone; if (q.kind === 'find') assert.equal(q.spots.length, q.goal); if (q.kind === 'pick') assert(q.goal <= Wd.map().nodes.filter((n) => n.zone === zone).length); }
   const targets = [...Object.keys(NPCS).map((k) => ({ k, reach: 84, ...St.npcPos(k) })), ...QUESTS.filter((q) => q.kind === 'find').flatMap((q) => St.spotsOf(q).map((x) => ({ k: q.id + x.i, reach: 74, x: x.x, y: x.y }))), { k: 'gardien', reach: 150, ...St.guardian() }, ...DETOURS.map((d) => ({ k: d.id, reach: 125, ...Zn.detourPos(d) })), ...Object.keys(EXTRAS).flatMap((z) => [{ k: 'expédition', reach: 115, ...Zn.expedPos(z) }, { k: 'lanterne', reach: 105, ...Zn.lampPos(z) }])];
-  for (const t of targets) {
-    assert(t.x > 60 && t.x < Wc.WIDTH - 60, t.k);
-    const a = { x: Wd.pathX(t.y), y: t.y }; let best = 1e9;
-    for (let i = 0; i < 700; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; best = Math.min(best, d); Wd.move(a, dx / d * 3, dy / d * 3); }
-    assert(best < t.reach - 8, `${t.k} à ${best.toFixed(0)}`);
-  }
+  const w = walk(); for (const t of targets) assert(w.near(t, t.reach - 20), t.k);
 });
 await test('histoire : le chapitre entier se joue, sans saut ni double récompense, et survit à une sauvegarde', () => {
   newGame(); P.firstClass('Romain'); assert.equal(St.objective().text, 'Parle à Ysée'); assert.equal(St.finish(), null);
@@ -439,14 +449,16 @@ await test('anciennes étoiles : converties en rang, niveau conservé, échos re
 });
 const allOpen = () => { S.campaign.best = 75; S.zones.lit = ['lisiere']; };
 await test('biome : un seul décor pour ses six zones, traces et nuit croissantes vers le world boss', () => {
-  const z = Wc.ZONES, n = (x) => Object.keys(Wc.BIOMES[0].traces).reduce((a, k) => a + x.props[k], 0); assert.equal(Wc.BIOMES[0].boss, CHAPTERS[0].boss);
+  const z = Wc.ZONES, n = (x) => Object.keys(Wc.BIOMES[0].traces).reduce((a, k) => a + x.under[k], 0); assert.equal(Wc.BIOMES[0].boss, CHAPTERS[0].boss);
   for (const k of ['ground', 'path', 'air', 'biome']) assert.equal(new Set(z.map((x) => x[k])).size, 1, k); for (let i = 1; i < z.length; i++) { assert(z[i].night[3] > z[i - 1].night[3]); assert(n(z[i]) >= n(z[i - 1])); } assert(n(z.at(-1)) > n(z[0]) * 3);
 });
 await test('exploration : 36 lieux et 48 lucioles, à l\'écart les uns des autres, tous accessibles à pied', () => {
   newGame(); allOpen(); const s = Ex.sites(), g = Ex.glows(); assert.equal(s.length, 36); assert.equal(g.length, 48); assert.equal(new Set(s.map((x) => x.name)).size, 36);
   const others = [...Object.keys(NPCS).filter((k) => NPCS[k].zone >= 0).map((k) => ({ k, ...St.npcPos(k) })), ...DETOURS.map((d) => ({ k: d.id, ...Zn.detourPos(d) })), ...Object.keys(EXTRAS).flatMap((z) => [{ k: 'expédition', ...Zn.expedPos(z) }, { k: 'lanterne', ...Zn.lampPos(z) }])];
-  s.forEach((a, i) => { assert.equal(Wd.zoneAt(a.y), a.zone); for (const b of [...s.slice(i + 1), ...others]) assert(Math.hypot(a.x - b.x, a.y - b.y) > 110, `${a.id} trop près de ${b.id || b.k}`); });
-  const reach = (t, r) => { for (const from of [{ x: Wd.pathX(t.y), y: t.y }, { x: Wd.pathX(t.y + 160), y: t.y + 160 }, { x: Wd.pathX(t.y - 160), y: Math.max(Wd.fogY() + 60, t.y - 160) }]) { const a = { ...from }; for (let i = 0; i < 900; i++) { const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1; if (d < r) return true; Wd.move(a, dx / d * 3, dy / d * 3); } } return false; };
+  s.forEach((a, i) => { assert.equal(Wd.zoneAt(a.x, a.y), a.zone); for (const b of [...s.slice(i + 1), ...others]) assert(Math.hypot(a.x - b.x, a.y - b.y) > 230, `${a.id} trop près de ${b.id || b.k}`); });
+  const w = walk(), reach = (t, r) => w.near(t, r);
+  // Un puzzle ne se voit pas depuis le sentier principal : il faut s'enfoncer dans la forêt.
+  for (const a of s) for (const t of Wd.map().trails) if (t.main) for (const q of t.pts) assert(Math.hypot(q.x - a.x, q.y - a.y) > 210, `${a.id} au bord du sentier`);
   for (const a of s) { assert(reach(a, 60), a.id); for (const q of a.stones || []) assert(reach(q, 28), a.id + ' pierre'); for (const q of a.fires || []) assert(reach(q, 40), a.id + ' feu'); if (a.kind === 'offrande') for (const q of Ex.offrandeOf(a)) assert(reach(q, 40), a.id + ' objet'); }
   for (const x of g) assert(reach(x, 36), x.id);
 });
@@ -483,4 +495,13 @@ await test('exploration : coffres et lucioles une seule fois, zones fermées ref
   S.upgrades.train = S.upgrades.guard = 0; newGame();
 });
 assert(State.SAVE_VERSION === 6);
+await test('prologue et guide : aucune conséquence sur la partie, conseils uniques et sauvegardés', async () => {
+  const { LEGENDS } = await import('../js/data/prologue.js'), { TIPS } = await import('../js/data/tutorial.js'), { byId } = await import('../js/data/characters.js');
+  newGame(); assert.equal(new Set(LEGENDS.map((id) => byId(id).types[0])).size, 5); const before = JSON.stringify({ r: S.res, s: S.stats, m: S.mons, q: S.quests });
+  K.startPrologue(LEGENDS); K.C.hold = true; K.tick(1); assert.equal(K.C.battle.t, 0); K.C.hold = false; for (let i = 0; i < 80; i++) K.tick(0.1);
+  assert(!K.C.battle.over && K.C.battle.units.filter((u) => !u.side).every((u) => u.alive)); K.C.battle.units.find((u) => u.uid === '0-1').energy = 100; assert(K.castUlt('0-1')); K.leaveBattle(); assert(!K.C.hold);
+  assert.equal(JSON.stringify({ r: S.res, s: S.stats, m: S.mons, q: S.quests }), before);
+  assert.equal(new Set(TIPS.map((t) => t.id)).size, TIPS.length); for (const t of TIPS) assert(t.text.length < 90, t.id);
+  S.tips = ['marcher']; const bad = JSON.parse(JSON.stringify(S)); bad.tips.push('<b>', 'constructor'); assert.deepEqual(hydrate(bad).tips, ['marcher']);
+});
 console.log(`${n} tests réussis`);

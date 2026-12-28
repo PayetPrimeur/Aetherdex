@@ -54,8 +54,36 @@ Un seul décor pour les six zones.
 
 | Fichier | Sujet |
 |---|---|
+| monde/decor-hetre0.webp à decor-hetre2.webp | hêtre, couleurs naturelles |
+| monde/decor-pommier0.webp à decor-pommier2.webp | pommier, couleurs naturelles |
+| monde/decor-cerisier0.webp à decor-cerisier2.webp | cerisier en fleurs, couleurs naturelles |
+| monde/decor-saule0.webp à decor-saule2.webp | saule pleureur, couleurs naturelles |
+| monde/decor-erable0.webp à decor-erable2.webp | érable, couleurs naturelles |
+| monde/decor-peuplier0.webp à decor-peuplier2.webp | peuplier, couleurs naturelles |
+| monde/decor-pin0.webp à decor-pin2.webp | pin sylvestre, couleurs naturelles |
+| monde/decor-geant0.webp à decor-geant2.webp | très vieux chêne creux, lumière chaude dans le tronc, couleurs naturelles |
+| monde/decor-voute0.webp à decor-voute2.webp | racines en voûte au-dessus du sentier, couleurs naturelles |
+| monde/decor-hortensia0.webp à decor-hortensia2.webp | hortensia, couleurs naturelles |
+| monde/decor-rosier0.webp à decor-rosier2.webp | rosier, couleurs naturelles |
+| monde/decor-baies0.webp à decor-baies2.webp | buisson à baies, couleurs naturelles |
+| monde/decor-clochette0.webp à decor-clochette2.webp | jacinthes des bois, couleurs naturelles |
+| monde/decor-lys0.webp à decor-lys2.webp | lys, couleurs naturelles |
+| monde/decor-tournelune0.webp à decor-tournelune2.webp | grandes marguerites et tournesols, couleurs naturelles |
+| monde/decor-spores0.webp à decor-spores2.webp | petits champignons des bois, couleurs naturelles |
+| monde/decor-nenuphars0.webp à decor-nenuphars2.webp | nénuphars, couleurs naturelles |
+| monde/decor-barque0.webp | barque échouée au milieu des fleurs |
+| monde/decor-geantdort0.webp | géant de pierre endormi, couvert de mousse |
+| monde/decor-source0.webp | source de pierre claire |
+| monde/decor-horloge0.webp | vieille horloge perdue en forêt |
+| monde/decor-escalier0.webp | marches de pierre qui montent dans le vide |
+| monde/decor-aurore0.webp | grands cristaux d'aurore |
 | monde/decor-sapin0.webp à decor-sapin2.webp | sapin sombre |
 | monde/decor-arbre0.webp à decor-arbre2.webp | arbre nu |
+| monde/decor-chene0.webp à decor-chene2.webp | grand chêne rond et moussu, le plus courant |
+| monde/decor-bouleau0.webp à decor-bouleau2.webp | bouleau |
+| monde/decor-herbe0.webp à decor-herbe2.webp | touffe d'herbes hautes |
+| monde/decor-tronc0.webp à decor-tronc2.webp | tronc couché couvert de mousse |
+| monde/decor-mare0.webp | mare vue de haut, nénuphars et roseaux |
 | monde/decor-souche0.webp à decor-souche2.webp | souche |
 | monde/decor-rocher0.webp à decor-rocher2.webp | rocher |
 | monde/decor-cairn0.webp à decor-cairn2.webp | tas de pierres |
@@ -73,7 +101,6 @@ Un seul décor pour les six zones.
 | monde/lieu-lanterne.webp | La Dernière Lanterne |
 | monde/lieu-cercle.webp | Le Cercle d'appel |
 | monde/lieu-tente.webp | La Grande Tente |
-| monde/lieu-graveur.webp | Le Graveur de runes |
 | monde/lieu-forge.webp | La Forge |
 | monde/lieu-arche.webp | L'Arche des profonds |
 | monde/lieu-tableau.webp | Le Mur des promesses |

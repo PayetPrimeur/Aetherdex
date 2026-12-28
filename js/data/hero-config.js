@@ -87,6 +87,6 @@ export const PROLOGUE = [
   { light: 0.08, title: 'Panne de courant', text: 'Ta rue est noire d\'un bout à l\'autre. Il reste une lumière, tout au fond, que tu n\'avais jamais remarquée.' },
   { light: 0.25, title: 'Tu marches vers elle', text: 'Le goudron devient de l\'herbe. L\'air sent la pluie et la cendre. Quand tu te retournes, il n\'y a plus de rue.' },
   { light: 0.5, title: 'Le dernier Veilleur', text: 'Un vieil homme tient debout contre une lanterne immense. « J\'ai appelé aussi loin que j\'ai pu. D\'autres viendront peut-être. Toi, tu es là. »' },
-  { light: 0.75, title: 'Le Mangeur d\'aubes', text: '« Neuf gardiens soufflent la brume, un par biome. Le nôtre dort au bout de celle-ci. Rallume les zones, une par une, jusqu\'à lui. »' },
+  { light: 0.75, title: 'Le Mangeur d\'aubes', text: '« Il y a cent ans, il a dévoré les cinq plus grands. Leurs échos dorment dans les Sphères. Réveille-les, et rallume les zones jusqu\'à lui. »' },
   { light: 1, title: 'La flamme', text: 'Sa main s\'ouvre, et il n\'y a plus personne. La flamme, elle, brûle encore. Elle attend ton nom.' },
 ];

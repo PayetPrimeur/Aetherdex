@@ -148,7 +148,8 @@ function begin(B, u, kind) {
   if (kind === 'active') u.cd = ROLES[u.role].active.cd;
   // Pour l'affichage : un personnage de mêlée court jusqu'à sa cible.
   const to = kind !== 'ult' && !ROLES[u.role].reach ? single(B, u)?.uid : null;
-  say(B, 'act', { u: u.uid, kind, name, to });
+  const aim = single(B, u, u.role === 'traqueur' && kind === 'active' ? 'back' : null)?.uid;
+  say(B, 'act', { u: u.uid, kind, name, to, aim });
 }
 
 /** Début de tour : altérations, puis choix de l'action. */

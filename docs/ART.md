@@ -59,7 +59,7 @@ Hexagonal carved stone rune with one simple invented glowing symbol suggesting: 
 
 **Décor posé sur la carte** : 512 × 512 (monument : 1024 × 1024), fond transparent
 ```
-Game world prop seen from slightly above (about 25 degrees), facing the camera like a standing cutout, base centered at the bottom of the image,
+Game world prop seen from above (about 40 degrees), facing the camera like a standing cutout, base centered at the bottom of the image,
 standing upright, no ground around it, very soft contact shadow only. Transparent background. Subject: [SUJET]
 ```
 

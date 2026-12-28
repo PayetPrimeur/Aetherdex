@@ -8,6 +8,7 @@ import { RARITY, STATS, TYPE_KEYS } from '../data/types.js';
 import { roleOf, ROLES } from '../data/skills.js';
 import * as D from '../data/dungeons.js';
 import { TITANS, LOST, namedBoss } from '../data/foes.js';
+import { byId } from '../data/characters.js';
 import { CHAPTERS } from '../data/story-config.js';
 import { MINIBOSS } from '../data/zones-config.js';
 import * as Exp from './expedition.js';
@@ -24,7 +25,7 @@ import { armorRarity } from '../data/gear-config.js';
 import * as B from './battle.js';
 
 /** Combat en cours (jamais sauvegardé). */
-export const C = { battle: null, ctx: null, wait: 0 };
+export const C = { battle: null, ctx: null, wait: 0, hold: false };      // hold : tout s'arrête, quelqu'un parle
 export const regionOf = (stage) => (Math.floor((stage - 1) / 10) % 4) + 1;
 
 /* ---------- Rencontres ---------- */
@@ -142,24 +143,33 @@ export function startBattle(key = 'campaign', floor = S.campaign.best, type = nu
   emit('battleStart', C);
   return true;
 }
+/** Le combat du prologue : cinq légendes contre le gardien. Mis en scène par ui/prologue.js, sans butin ni conséquence. */
+export function startPrologue(ids) {
+  const c = CHAPTERS[0], body = namedBoss(c.type, c.boss, c.art, true), adds = [1, 3, 4].map((k) => foe(LOST.filter((l) => l.types[0] === 'ombre')[k], k, 6));
+  const allies = ids.map((id, slot) => { const u = foe(byId(id), slot, 90); return { ...u, id, spd: u.spd * 1.25, skill: 2 }; }), big = { ...foe(body, 0, 40, true), trait: null };
+  big.hp = allies.reduce((n, u) => n + u.atk, 0) * 60; for (const u of adds) { u.hp = allies[1].atk * 5; u.atk = allies[0].hp * 0.012; } big.atk = allies[0].hp * 0.03;
+  C.ctx = { key: 'prologue', floor: 1, type: null, region: 1, boss: true, power: 0, title: c.boss };
+  C.battle = B.createBattle({ allies, foes: [big, ...adds], time: 9999 }); C.wait = 0.5; C.hold = false;
+  emit('battleStart', C);
+}
 /** Appelé par la boucle de jeu. */
 export function tick(dt) {
   const b = C.battle;
-  if (!b || b.over) return;
+  if (!b || b.over || C.hold) return;
   if (C.wait > 0) { C.wait -= dt; return; }
-  b.auto = S.settings.autoUlt;
+  b.auto = C.ctx.key !== 'prologue' && S.settings.autoUlt;
   for (let left = dt * S.settings.speed; left > 1e-6 && !b.over; left -= 0.05) B.step(b, Math.min(0.05, left));
   if (b.out.length) { emit('battle', b.out); b.out = []; }
   if (b.over) finish();
 }
 export function castUlt(uid) {
   if (!C.battle || !B.castUlt(C.battle, uid)) return false;
-  track('skill');
+  if (C.ctx.key !== 'prologue') track('skill');
   return true;
 }
 export const setFocus = (uid) => C.battle && B.setFocus(C.battle, uid);
 /** Abandon : rien n'est perdu, sauf un essai de raid déjà entamé. */
-export function leaveBattle() { C.battle = null; C.ctx = null; }
+export function leaveBattle() { C.battle = null; C.ctx = null; C.hold = false; }
 
 const emptyLoot = () => ({ gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [] });
 /** Ajoute des pièces d'armure au butin. */

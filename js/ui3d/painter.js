@@ -1,0 +1,37 @@
+// Assemble l'image : le décor, puis les personnages dessinés à la pleine finesse de l'écran, avec leur trait de plume.
+import * as T from '../vendor/three.module.min.js';
+import { clamp } from './light.js';
+
+export function makePainter(renderer, folk) {
+  const RT = (o = {}) => new T.WebGLRenderTarget(4, 4, { depthBuffer: false, ...o }), rt = RT({ type: T.HalfFloatType, samples: 4, depthBuffer: true }), flat = RT(), gens = RT({ type: T.HalfFloatType, samples: 4, depthBuffer: true }), gflat = RT(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), s = new T.Scene(); s.add(quad); quad.frustumCulled = false; rt.depthTexture = new T.DepthTexture(4, 4); gens.depthTexture = new T.DepthTexture(4, 4);
+  const vertexShader = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', px = { value: new T.Vector2() }, U = (value) => ({ value }), M = (uniforms, fragmentShader) => new T.ShaderMaterial({ vertexShader, depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms, fragmentShader });
+  // Tons du moodboard : ombres froides, lumières de miel, noirs jamais tout à fait noirs
+  const TONS = `
+    vec3 aces(vec3 x) { x *= .92; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
+    vec3 tons(vec3 x) { vec3 c = pow(aces(max(x, 0.)), vec3(1./2.2)); float l = dot(c, vec3(.3,.59,.11)); c = mix(vec3(l), c, .74); c *= vec3(.985,.965,1.03); c = mix(c, c*vec3(.72,.98,1.1) + vec3(.0,.012,.035), (1. - smoothstep(.05,.55,l))*.6); c = mix(c, c*vec3(1.05,1.01,.92), smoothstep(.45,.9,l)*.7); c = mix(c, c*c*(3.-2.*c), .22); return c; }
+`;
+  const Zf = 'float Zd(float d) { return .5*160./(160. - d*159.5); }\n';
+  const grade = M({ a: U(rt.texture) }, `varying vec2 v; uniform sampler2D a; ${TONS} void main() { vec3 c = tons(texture2D(a, v).rgb); gl_FragColor = vec4(c, dot(c, vec3(.3,.59,.11))); }`);
+  const gradeG = M({ a: U(gens.texture) }, `varying vec2 v; uniform sampler2D a; ${TONS} void main() { vec4 c = texture2D(a, v); float k = clamp(c.a, 0., 1.); gl_FragColor = vec4(k > .004 ? tons(c.rgb/k) : vec3(0.), k); }`);
+  // Dernière main : la toile est agrandie sans marches d'escalier, puis les personnages sont posés dessus à la pleine finesse de l'écran
+  const last = M({ a: U(flat.texture), g: U(gflat.texture), gz: U(gens.depthTexture), wz: U(rt.depthTexture), px, gp: U(new T.Vector2()), box: U(new T.Vector4()), ink: { value: 0.9 }, full: U(new T.Vector2()) }, `varying vec2 v; uniform sampler2D a, g, gz, wz; uniform vec2 px, gp, full; uniform vec4 box; uniform float ink; ${Zf}
+    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x), mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x), f.y); }
+    vec3 lisse(vec2 u) { vec2 p = u/px, c = floor(p-.5)+.5, f = p-c, w0 = f*(-.5+f*(1.-.5*f)), w1 = 1.+f*f*(-2.5+1.5*f), w2 = f*(.5+f*(2.-1.5*f)), w3 = f*f*(-.5+.5*f), w12 = w1+w2, t0 = (c-1.)*px, t3 = (c+2.)*px, t12 = (c+w2/w12)*px;
+      vec4 r = vec4(texture2D(a, vec2(t12.x,t0.y)).rgb, 1.)*w12.x*w0.y + vec4(texture2D(a, vec2(t0.x,t12.y)).rgb, 1.)*w0.x*w12.y + vec4(texture2D(a, t12).rgb, 1.)*w12.x*w12.y + vec4(texture2D(a, vec2(t3.x,t12.y)).rgb, 1.)*w3.x*w12.y + vec4(texture2D(a, vec2(t12.x,t3.y)).rgb, 1.)*w12.x*w3.y; return clamp(r.rgb/r.a, 0., 1.); }
+    void main() { vec3 c = lisse(v); vec2 w = v*full; float vg = smoothstep(.5, 1.05, length((v-.5)*vec2(1.05,1.))); c = mix(c, c*vec3(.42,.62,.7), vg*.55); vec2 q0 = (v - box.xy)/box.zw;
+      if (q0.x > 0. && q0.x < 1. && q0.y > 0. && q0.y < 1.) { vec4 o0 = texture2D(g, q0); if (o0.a > .004) {
+        float zc = Zd(texture2D(gz, q0).r), see = 0.; if (zc > 150.) zc = min(min(Zd(texture2D(gz, q0+vec2(gp.x,0.)).r), Zd(texture2D(gz, q0-vec2(gp.x,0.)).r)), min(Zd(texture2D(gz, q0+vec2(0.,gp.y)).r), Zd(texture2D(gz, q0-vec2(0.,gp.y)).r))); for (int i = 0; i < 4; i++) { vec2 d = vec2(i < 2 ? -.5 : .5, i == 0 || i == 2 ? -.5 : .5)*px; see += .25*step(zc, Zd(texture2D(wz, v+d).r) + .42); }
+        float s1 = 0., s2 = 0., w1 = 0., w2 = 0., fw = 0.; vec3 fl = vec3(0.); for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) { vec2 q = vec2(float(i), float(j)); vec4 t = texture2D(g, q0 + q*gp*ink); float l = dot(t.rgb, vec3(.3,.59,.11)), d2 = dot(q,q), ok = step(.6, t.a), g1 = exp(-d2/1.1)*ok, g2 = exp(-d2/5.5)*ok; s1 += l*g1; w1 += g1; s2 += l*g2; w2 += g2; vec3 df = t.rgb - o0.rgb; float b = exp(-d2/6. - dot(df,df)*38.)*t.a; fl += t.rgb*b; fw += b; }
+        float pen = w1 > .2 ? smoothstep(-.012, -.05, s1/w1 - s2/w2) : 0.; vec3 ch = fw > .01 ? fl/fw : o0.rgb;  ch = mix(ch, ch*vec3(.5,.36,.42), pen*.4); c = mix(c, ch, clamp(o0.a, 0., 1.)*see); } }
+      gl_FragColor = vec4(c, 1.); }`);
+  const pt = new T.Vector3(), W = { w: 4, h: 4 }, pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(s, cam); };
+  /** Le cadre qui entoure le personnage à l'écran : seule cette zone est dessinée en très haute finesse. */
+const frameOf = (c) => { let x0 = 1, x1 = -1, y0 = 1, y1 = -1; for (const [p, h] of folk()) { let u0 = 1, u1 = -1, v0 = 1, v1 = -1, back = false; for (let i = 0; i < 8; i++) { pt.set(p.x + (i & 1 ? 1.25 : -1.25), p.y + (i & 2 ? h : -0.25), p.z + (i & 4 ? 1.1 : -1.1)).applyMatrix4(c.matrixWorldInverse); if (pt.z > -0.6) { back = true; break; } pt.applyMatrix4(c.projectionMatrix); u0 = Math.min(u0, pt.x); u1 = Math.max(u1, pt.x); v0 = Math.min(v0, pt.y); v1 = Math.max(v1, pt.y); } if (back || u1 < -1 || u0 > 1 || v1 < -1 || v0 > 1) continue; x0 = Math.min(x0, u0); x1 = Math.max(x1, u1); y0 = Math.min(y0, v0); y1 = Math.max(y1, v1); } return x1 < x0 ? null : [clamp(x0 / 2 + 0.5), clamp(y0 / 2 + 0.5), clamp(x1 / 2 + 0.5), clamp(y1 / 2 + 0.5)]; };
+  return { size(w, h, q) { W.w = w; W.h = h; const a = Math.round(w * q), b = Math.round(h * q); for (const t of [rt, flat]) t.setSize(a, b); px.value.set(1 / a, 1 / b); last.uniforms.full.value.set(w, h); }, draw(sc, c) {
+    c.updateMatrixWorld(); 
+    c.layers.set(0); renderer.setRenderTarget(rt); renderer.render(sc, c);
+    c.layers.set(0); const [x0, y0, x1, y1] = frameOf(c) || [0.5, 0.5, 0.5, 0.5], k = Math.min(1, Math.sqrt(1.5e6 / Math.max(1, (x1 - x0) * W.w * (y1 - y0) * W.h))), fw = Math.round(W.w * k), fh = Math.round(W.h * k), up = (v, m) => Math.min(m, Math.ceil(v / 96) * 96), bw = Math.max(96, up((x1 - x0) * fw, fw)), bh = Math.max(96, up((y1 - y0) * fh, fh)), bx = clamp(Math.round((x0 + x1) / 2 * fw - bw / 2), 0, Math.max(0, fw - bw)), by = clamp(Math.round((y0 + y1) / 2 * fh - bh / 2), 0, Math.max(0, fh - bh));
+    if (gens.width !== bw || gens.height !== bh) { gens.setSize(bw, bh); gflat.setSize(bw, bh); } last.uniforms.gp.value.set(1 / bw, 1 / bh); last.uniforms.box.value.set(bx / fw, by / fh, bw / fw, bh / fh);
+    const bg = sc.background, was = renderer.shadowMap.needsUpdate; sc.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 0); c.layers.set(1); const v0 = { ...c.view }; c.setViewOffset(fw, fh, bx, fh - by - bh + v0.offsetY / v0.fullHeight * fh, bw, bh); renderer.setRenderTarget(gens); renderer.clear(); renderer.render(sc, c); c.setViewOffset(v0.fullWidth, v0.fullHeight, v0.offsetX, v0.offsetY, v0.width, v0.height); c.layers.set(0); sc.background = bg; renderer.shadowMap.needsUpdate = was;
+    pass(grade, flat); pass(gradeG, gflat); pass(last, null); } };
+}

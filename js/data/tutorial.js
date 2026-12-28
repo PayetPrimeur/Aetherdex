@@ -1,0 +1,32 @@
+// Conseils du tutoriel : montrés une seule fois, au moment où la chose se présente, dans cet ordre de priorité.
+// when({ S, near, view, sees, zone }) : near = identifiant de ce qui est à portée, view = écran ouvert, sees(q) = visible à l'écran. at : ce que la bulle désigne. here : l'objet à portée.
+const world = (c) => !c.view && !c.dialog;
+export const TIPS = [
+  { id: 'marcher', when: (c) => world(c), at: null, text: 'Glisse ton doigt pour marcher, ou touche un endroit.' },
+  { id: 'parler', when: (c) => world(c) && c.near?.startsWith('pnj-'), at: '#prompt', text: 'Une bulle apparaît quand tu peux agir. Touche-la.' },
+  { id: 'menu', when: (c) => world(c) && c.S.story.on, at: '#fold', text: 'Ton objectif, la carte et ton équipe sont rangés ici.' },
+  { id: 'cercle', when: (c) => world(c) && c.near === 'cercle', at: '#prompt', text: 'Le Cercle réveille l\'écho des héros tombés.' },
+  { id: 'appel', when: (c) => c.view === 'spheres' && !c.dialog && c.sees('.pulls'), at: '.pulls', text: 'Une clé, un appel. Dix d\'un coup, c\'est plus de chances d\'un héros rare.' },
+  { id: 'pitie', when: (c) => c.view === 'spheres' && !c.dialog && Object.values(c.S.mons).length > 0 && c.sees('.pity'), at: '.pity', text: 'Jauge pleine : le meilleur est garanti.' },
+  { id: 'equipe', when: (c) => c.view === 'collection' && !c.dialog && c.sees('.troupe'), at: '.troupe', text: 'Cinq combattent : deux devant pour protéger, trois derrière.' },
+  { id: 'collection', when: (c) => c.view === 'collection' && !c.dialog && c.sees('.bag .card'), at: '.bag .card', text: 'Touche un héros pour le renforcer.' },
+  { id: 'fiche', when: (c) => c.dialog && c.sees('.hero-s .hold'), at: '.hero-s .hold', text: 'L\'or le fait monter de niveau. C\'est le plus simple pour devenir plus fort.' },
+  { id: 'pieces', when: (c) => c.dialog && c.sees('.ring8'), at: '.ring8 .col', text: 'Huit pièces donnent la force.' },
+  { id: 'fente', when: (c) => c.dialog && c.sees('.sock'), at: '.sock', text: 'Trois runes donnent des effets en combat.' },
+  { id: 'placer', when: (c) => c.sees('#posts') && c.sees('.prep-foot'), at: '#bench', text: 'Touche un héros pour le prendre ou le retirer. Touche deux places pour les échanger.' },
+  { id: 'elements', when: (c) => c.sees('.prep-foot') && c.S.campaign.best >= 2, at: '#bench', text: '▲ son élément domine l\'ennemi. ▼ il est dominé.' },
+  { id: 'defaite', when: (c) => c.sees('.bt-end.lost'), at: '.bt-end.lost .row', text: 'Perdu ? Monte tes héros de niveau, équipe-les, puis reviens.' },
+  { id: 'auto', when: (c) => c.S.campaign.best >= 3 && c.sees('#bt-auto') && c.sees('#ults') && !c.sees('.bt-end'), at: '#bt-auto', text: 'Ici, tu choisis : ultimes automatiques, ou lancés par toi.' },
+  { id: 'coffre', when: (c) => c.view === 'arene' && !c.dialog, at: '#chest', text: 'Ton équipe remplit ce coffre, même quand tu ne joues pas.' },
+  { id: 'forge', when: (c) => c.view === 'equipement' && !c.dialog && c.sees('.bagbar'), at: '.bagbar .orb-lab', text: 'Équiper habille toute ton équipe avec le meilleur.' },
+  { id: 'poincons', when: (c) => c.dialog && c.sees('.jets.pickable'), at: '.jets.pickable', text: 'Choisis une ligne, puis frappe pour l\'améliorer. Ça peut rater.' },
+  { id: 'runes', when: (c) => c.view === 'runes' && !c.dialog && c.sees('.cells'), at: '.cells', text: 'Touche une rune pour l\'améliorer ou la donner à un héros.' },
+  { id: 'donjons', when: (c) => c.view === 'donjons' && !c.dialog && c.sees('.doors'), at: '.camp-note', text: 'Chaque porte donne sa ressource. Deux essais gratuits par jour.' },
+  { id: 'quetes', when: (c) => c.view === 'quetes' && !c.dialog && c.sees('.tabs3'), at: '.tabs3', text: 'L\'histoire avance ici. Les affiches du jour donnent des cristaux.' },
+  { id: 'ennemi', when: (c) => world(c) && c.near === 'foe', at: '#prompt', text: 'Compare les deux forces avant de te battre.' },
+  { id: 'puzzle', when: (c) => world(c) && /^x[smao]-/.test(c.near || ''), at: '#prompt', text: 'Un vieux puzzle. Observe autour : la réponse est dans le décor.' },
+  { id: 'xcoffre', when: (c) => world(c) && c.near?.startsWith('xc-'), at: '#prompt', text: 'Résolu ! Le coffre est à toi.' },
+  { id: 'lanterne', when: (c) => world(c) && c.near?.startsWith('lamp-'), at: '#prompt', text: 'Trois morceaux rallument cette lanterne, et la zone suivante s\'ouvre.' },
+  { id: 'expedition', when: (c) => world(c) && c.near?.startsWith('exp-'), at: '#prompt', text: 'Une expédition : plusieurs combats de suite, les blessures restent.' },
+  { id: 'carte', when: (c) => world(c) && c.S.world.marks.length > 0, at: '#fold', text: 'Monument trouvé : la carte peut t\'y ramener.' },
+];

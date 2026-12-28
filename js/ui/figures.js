@@ -1,4 +1,5 @@
 // Dessin provisoire des personnages, en attendant leurs images : silhouette élancée, visage, coiffure, tenue et arme de classe.
+// part : 'corps' (sans le bras armé) ou 'bras' (lui seul), pour l'animer ; pivot(sp) donne son épaule.
 // Espace de travail : 200 × 220, axe du corps à x = 100, pieds à y = 206.
 import { TYPES } from '../data/types.js';
 import { seeded, pick } from '../core/rng.js';
@@ -22,15 +23,15 @@ export const SIGIL = {
 };
 export const at = (body, x, y, rot = 0, sc = 1, flip = 1) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc * flip} ${sc})">${body}</g>`;
 
-/* ---------- Armes : [derrière, devant]. Main droite en (143,124), main gauche en (58,132) ---------- */
+/* ---------- Armes : [derrière, main droite, main gauche]. Main droite en (143,124), main gauche en (58,132) ---------- */
 const ARMS = {
-  pavois: (c) => ['', p('M22 92 52 84 80 94 77 146 52 180 26 148Z', c.metal) + p('M52 84 80 94 77 146 52 180Z', '#000', 'fill-opacity=".18"') + p('M31 99 52 93 71 100 69 142 52 166 34 143Z', c.cloth) + p('M52 93 71 100 69 142 52 166Z', '#000', 'fill-opacity=".16"') + at(c.sigil, 52, 141, 0, 1.15) + line('M139 150V96', c.wood, 4) + p('M139 98 133 88 139 58 145 88Z', c.metal) + p('M139 58 145 88 139 98Z', '#fff', 'fill-opacity=".4"')],
+  pavois: (c) => ['', line('M139 150V96', c.wood, 4) + p('M139 98 133 88 139 58 145 88Z', c.metal) + p('M139 58 145 88 139 98Z', '#fff', 'fill-opacity=".4"'), p('M22 92 52 84 80 94 77 146 52 180 26 148Z', c.metal) + p('M52 84 80 94 77 146 52 180Z', '#000', 'fill-opacity=".18"') + p('M31 99 52 93 71 100 69 142 52 166 34 143Z', c.cloth) + p('M52 93 71 100 69 142 52 166Z', '#000', 'fill-opacity=".16"') + at(c.sigil, 52, 141, 0, 1.15)],
   masse: (c) => ['', line('M140 176 148 74', c.wood, 5.500) + p('M130 78 133 50 147 41 165 48 168 76 150 86Z', c.metal) + p('M147 41 165 48 168 76 150 86Z', '#000', 'fill-opacity=".2"') + p('M126 70 122 62 132 58ZM172 68 177 59 167 56ZM141 42 149 30 154 43Z', c.trim) + at(c.sigil, 149, 73, 0, 0.7)],
   croissant: (c) => ['', line('M136 184 151 66', c.wood, 4.500) + p('M152 74C184 66 190 26 158 8 172 30 166 50 146 58Z', c.metal) + p('M152 74C180 66 186 30 158 8 178 32 174 58 149 66Z', '#fff', 'fill-opacity=".55"') + dot(150, 67, 5, c.trim)],
   espadon: (c) => ['', p('M137 108 153 14 160 4 165 15 151 110Z', c.metal) + p('M145 109 160 4 165 15 151 110Z', '#fff', 'fill-opacity=".45"') + line('M146 100 157 24', c.glow, 1.6) + line('M127 106 162 112', c.trim, 6) + line('M143 112 139 134', c.wood, 5.500) + dot(138, 138, 4.500, c.trim)],
   orbe: (c) => ['', dot(152, 96, 25, c.glow, 0.16) + dot(152, 96, 17, c.glow, 0.28) + dot(152, 96, 10.500, c.glow) + dot(148.500, 92, 3.500, '#fff', 0.9) + line('M134 103A20 8 -20 0 0 171 90', '#fff', 1.6, 'stroke-opacity=".7"') + at(c.sigil, 40, 112, -14, 0.62) + at(c.sigil, 172, 60, 12, 0.5)],
   livre: (c) => ['', dot(150, 108, 26, c.glow, 0.15) + p('M126 104 150 112 174 101 173 124 150 134 128 125Z', c.wood) + p('M129 100 150 108 150 129 131 121ZM150 108 171 98 170 119 150 129Z', '#f5ead2') + line('M134 106 146 110M135 111 146 115M154 109 166 104M154 114 166 109', c.dark, 1.2) + at(c.sigil, 143, 92, -10, 0.55) + at(c.sigil, 158, 82, 12, 0.45)],
-  dagues: (c) => ['', p('M50 134 30 170 34 172 60 142Z', c.metal) + p('M34 172 60 142 55 138Z', '#fff', 'fill-opacity=".45"') + line('M46 131 62 143', c.trim, 4.500) + p('M150 128 176 160 171 163 140 136Z', c.metal) + p('M176 160 140 136 145 132Z', '#fff', 'fill-opacity=".45"') + line('M154 124 138 138', c.trim, 4.500)],
+  dagues: (c) => ['', p('M150 128 176 160 171 163 140 136Z', c.metal) + p('M176 160 140 136 145 132Z', '#fff', 'fill-opacity=".45"') + line('M154 124 138 138', c.trim, 4.500), p('M50 134 30 170 34 172 60 142Z', c.metal) + p('M34 172 60 142 55 138Z', '#fff', 'fill-opacity=".45"') + line('M46 131 62 143', c.trim, 4.500)],
   arc: (c) => [line('M118 60 128 128', c.wood, 9) + p('M112 58 117 40 121 58ZM119 57 126 38 127 56Z', c.trim), line('M140 48C174 76 176 140 146 178', c.wood, 5.500) + line('M140 48C132 46 130 40 134 35M146 178C140 184 134 183 132 178', c.trim, 4) + line('M140 48 136 116 146 178', '#f5ead2', 1.2) + line('M112 116 176 112', '#e9dcc0', 2.2) + p('M188 111 174 105 176 118Z', c.metal)],
   baton: (c) => ['', line('M140 204C148 160 138 110 148 62', c.wood, 5.500) + line('M148 64C130 54 132 32 150 26M148 64C168 58 172 38 160 24', c.wood, 4.500) + dot(152, 42, 17, c.glow, 0.22) + dot(152, 42, 8, c.glow) + dot(149.500, 39.500, 2.600, '#fff', 0.9) + p('M134 48C126 46 124 40 126 36 132 38 135 42 134 48ZM168 46C176 44 178 38 175 34 170 37 168 41 168 46Z', c.leaf)],
   lanterne: (c) => ['', line('M142 124C142 96 150 84 164 90', c.wood, 4.500) + dot(165, 116, 30, c.glow, 0.16) + dot(165, 116, 20, c.glow, 0.2) + line('M164 90V98', c.trim, 2.500) + p('M155 98H175L178 132H152Z', c.metal) + p('M158 102H172L174 128H156Z', '#fff6d2') + at(c.sigil, 165, 126, 0, 0.72) + p('M152 98 165 91 178 98Z', c.trim)],
@@ -108,7 +109,10 @@ function face(sp, c, rng) {
 }
 const SKULL = 'M83 44C83 24 117 24 117 44 118 57 108 67 100 68 92 67 82 57 83 44Z';
 
-export function figureSvg(sp, shiny = false) {
+const HEAVY = ['portecime', 'ossuaire', 'rougeserment'], wide = (sp) => (sp.look.sex === 'f' ? 23 : 28) + (HEAVY.includes(sp.cls) ? 4 : 0) + (sp.boss ? 6 : 0);
+/** Épaule du bras armé, en fraction de l'image. */
+export const pivot = (sp) => (sp.boss ? [(12 + 0.54 * (96 + wide(sp))) / 132, (15.2 + 0.53 * 86) / 132] : [(9 + 0.57 * (96 + wide(sp))) / 132, (6.7 + 0.57 * 86) / 132]);
+export function figureSvg(sp, shiny = false, part = '') {
   const rng = seeded(sp.id * 97 + 13), el = sp.types[0], k = ['commun', 'rare', 'epique', 'legendaire', 'mythique'].indexOf(sp.rarity), boss = !!sp.boss, lost = boss || !!sp.lost, look = sp.look, f = look.sex === 'f';
   const m = hsl(TYPES[el].color); if (lost) { m[1] *= 0.32; m[2] *= boss ? 0.5 : 0.62; if (boss) m[1] *= 1.7; } else { m[1] *= 0.86; m[2] = m[2] * 0.82 + rng() * 9 - 2; }
   const dh = lost ? 0 : (rng() - 0.5) * 24, swap = !lost && !shiny && rng() < 0.4;
@@ -120,15 +124,16 @@ export function figureSvg(sp, shiny = false) {
     skin: lost ? '#22232f' : SKIN[look.skin], hair: HAIR[look.tint] || HAIR.brun,
   };
   c.skinD = col(hsl(c.skin), -16); c.hairD = col(hsl(c.hair), -13); c.brow = look.tint === 'blanc' || look.tint === 'argent' ? '#8b8794' : c.hairD; c.iris = col(hsl(TYPES[el].color), -8, 0, 10); c.sigil = SIGIL[el](c);
-  const heavy = sp.cls === 'portecime' || sp.cls === 'ossuaire' || sp.cls === 'rougeserment', w = (f ? 23 : 28) + (heavy ? 4 : 0) + (boss ? 6 : 0), h = f ? 13 : 17;
-  const [low, front, plate] = DRESS[sp.cls](c, w, h, k), [armB, armF] = ARMS[GEAR_OF[sp.cls]](c), [hairB, hairF] = lost ? ['', ''] : MANE[look.hair](c);
+  const heavy = HEAVY.includes(sp.cls), w = wide(sp), h = f ? 13 : 17;
+  const [low, front, plate] = DRESS[sp.cls](c, w, h, k), [armB, armF, armL = ''] = ARMS[GEAR_OF[sp.cls]](c), [hairB, hairF] = lost ? ['', ''] : MANE[look.hair](c);
   const marks = look.marks.map((x) => MARKS[x](c)), layer = (i) => marks.map((x) => x[i]).join('');
   const hidden = look.marks.includes('capuche');
   const caped = heavy || k >= 3 || (sp.cls === 'lanternier' && k), long = k >= 3 ? 14 : 0;
   const cape = caped ? p(`M${104 - w} 80C${74 - w - long} 120 ${76 - w - long} 170 ${72 - w - long * 1.4} 200 ${84 - w} 192 ${92 - w} 206 100 198 ${108 + w} 206 ${116 + w} 192 ${128 + w + long * 1.4} 200 ${124 + w + long} 170 ${126 + w + long} 120 ${96 + w} 80Z`, c.dark) + p(`M${104 - w} 80C${84 - w} 120 ${88 - w} 160 ${84 - w} 192L100 198V80Z`, '#fff', 'fill-opacity=".07"') : '';
   const sleeve = heavy ? c.under : sp.cls === 'ferrelune' || sp.cls === 'passebrume' ? c.skin : c.cloth, bracer = heavy ? c.metal : c.boot;
   const L = `M${104 - w} 86C${92 - w} 100 ${82 - w} 114 60 128`, R = `M${96 + w} 86C${112 + w} 100 ${116 + w} 114 142 122`;
-  const arms = line(L, sleeve, 13) + line(R, sleeve, 13) + line(R, '#000', 13, 'stroke-opacity=".12"') + line('M70 116 61 127', bracer, 12) + line(`M${(113 + w)} 114 141 121`, bracer, 12) + (plate ? '' : p('M62 114 74 123 70 128 58 119Z', c.trim)) + dot(58, 132, 6.500, heavy ? bracer : c.skin) + dot(143, 124, 6.500, heavy ? bracer : c.skin);
+  const hand = heavy ? bracer : c.skin, armR = line(R, sleeve, 13) + line(R, '#000', 13, 'stroke-opacity=".12"') + line(`M${(113 + w)} 114 141 121`, bracer, 12) + dot(143, 124, 6.500, hand) + armF;
+  const arms = line(L, sleeve, 13) + line('M70 116 61 127', bracer, 12) + (plate ? '' : p('M62 114 74 123 70 128 58 119Z', c.trim)) + dot(58, 132, 6.500, hand) + armL;
   const pad = (s) => p(`M${100 + s * (w - 14)} 76C${100 + s * (w + 2)} 66 ${100 + s * (w + 15)} 76 ${100 + s * (w + 13)} 95L${100 + s * (w - 6)} 91Z`, c.metal) + line(`M${100 + s * (w + 12)} 93L${100 + s * (w - 5)} 89`, c.trim, 2.500) + (k >= 3 ? at(c.sigil, 100 + s * (w + 5), 74, s * 28, 0.75) : '');
   const pads = boss || plate === 2 || k >= 3 ? pad(-1) + pad(1) : plate === 1 ? pad(-1) : '';
   const eyes = lost ? both((s) => `<ellipse cx="${100 + s * 7.500}" cy="49" rx="4" ry="2" fill="${c.glow}" transform="rotate(${s * -14} ${100 + s * 7.500} 49)"/>`) + dot(100, 49, 15, c.glow, 0.12) + (boss ? p('M91 57 95 60 97.500 57 100 61 102.500 57 105 60 109 57 105 65H95Z', c.glow) : '') : face(sp, c, rng);
@@ -136,6 +141,8 @@ export function figureSvg(sp, shiny = false) {
   const gleam = shiny ? [[24, 30, 1.6], [178, 44, 1.200], [170, 186, 1.400], [28, 176, 1]].map(([x, y, s]) => p('M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z', '#fff6c8', `transform="translate(${x} ${y}) scale(${s})"`)).join('') : '';
   const torso = p(TORSO(w, h), heavy ? c.under : c.cloth) + p(`M100 76C${100 + w * 0.6} 75 ${100 + w} 78 ${100 + w} 82L${95 + w} 100 ${100 + h} 116 ${104 + h} 130H104Z`, '#000', 'fill-opacity=".13"');
   const head = p('M92 60H108V78Q100 86 92 78Z', c.skinD) + p(SKULL, c.skin) + (lost ? '' : p('M104 27C113 28 117 34 117 44 118 57 108 67 100 68 110 60 112 44 104 27Z', c.skinD, 'fill-opacity=".28"'));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -14 132 132"><ellipse cx="60" cy="110" rx="${boss ? 42 : 34}" ry="5" fill="#000" fill-opacity=".25"/><g transform="${boss ? 'translate(6 1.200) scale(.54 .53)' : 'translate(3 -7.300) scale(.57)'}">${aura}${cape}${armB}${boss ? (sp.sun ? SUN(c) : sp.antlers ? ANTLERS(c) : CREST(c)) : ''}${layer(0)}${hairB}${low}${torso}${front}${boss ? CORE(c, w) : ''}${pads}${head}${eyes}${layer(1)}${hidden ? '' : hairF}${hidden && look.hair !== 'crane' && !lost ? p('M83 46C82 32 90 24 100 24 110 24 118 32 117 46 112 38 104 36 99 31 94 38 86 38 83 46Z', c.hair) : ''}${layer(2)}${arms}${armF}${gleam}</g></svg>`;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -14 132 132">`, frame = `<g transform="${boss ? 'translate(6 1.200) scale(.54 .53)' : 'translate(3 -7.300) scale(.57)'}">`;
+  if (part === 'bras') return `${open}${frame}${armR}</g></svg>`;
+  return `${open}<ellipse cx="60" cy="110" rx="${boss ? 42 : 34}" ry="5" fill="#000" fill-opacity=".25"/>${frame}${aura}${cape}${armB}${boss ? (sp.sun ? SUN(c) : sp.antlers ? ANTLERS(c) : CREST(c)) : ''}${layer(0)}${hairB}${low}${torso}${front}${boss ? CORE(c, w) : ''}${pads}${head}${eyes}${layer(1)}${hidden ? '' : hairF}${hidden && look.hair !== 'crane' && !lost ? p('M83 46C82 32 90 24 100 24 110 24 118 32 117 46 112 38 104 36 99 31 94 38 86 38 83 46Z', c.hair) : ''}${layer(2)}${arms}${part ? '' : armR}${gleam}</g></svg>`;
 }
 const GEAR_OF = { portecime: 'pavois', ossuaire: 'masse', ferrelune: 'croissant', rougeserment: 'espadon', tissebraise: 'orbe', scribevoile: 'livre', passebrume: 'dagues', corvarcher: 'arc', chanteracine: 'baton', lanternier: 'lanterne' };

@@ -31,7 +31,8 @@ function installBlock() {
 action('install', async () => { if (await Pf.install()) toast('AetherDex est installé.'); refreshDialog(); });
 const sheet = () => `<h1>Réglages</h1>
   <div class="row between"><div><b>${esc(S.hero.name)}</b><br><small>${HEROES[S.hero.cls]?.job || ''}</small></div><button class="btn" data-act="heroEdit">Changer de nom</button></div>
-  <div>${opt('sound', 'Sons')}${opt('shake', 'Secousses d\'écran')}${opt('floats', 'Nombres de dégâts')}</div>
+  <div>${opt('sound', 'Sons')}${opt('shake', 'Secousses d\'écran')}${opt('floats', 'Nombres de dégâts')}${opt('tips', 'Conseils du guide')}</div>
+  <div class="row"><button class="btn grow" data-act="prologueAgain">Revoir le prologue</button><button class="btn grow" data-act="tipsAgain">Revoir le tutoriel</button></div>
   ${installBlock()}
   <section class="stack" style="gap:10px"><h2>Sauvegarde en ligne</h2>${cloudBlock()}</section>
   <section class="stack" style="gap:10px"><h2>Transférer la partie</h2>

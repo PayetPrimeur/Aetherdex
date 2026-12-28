@@ -9,13 +9,16 @@ import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
-import { resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { motes, unveil, resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
 import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
 import { PLACES } from './data/world-config.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
+import * as Duel from './ui/duel.js';
+import * as Prologue from './ui/prologue.js';
+import * as Coach from './ui/coach.js';
 import * as Gacha from './ui/gacha-view.js';
 import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
@@ -33,13 +36,13 @@ const VIEWS = {
   arene:      { label: 'Camp',       mod: Arena,      on: ['stage', 'team', 'mons', 'upgrades'] },
   spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
-  runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
+  runes:      { label: 'Forge',      mod: Runes,      on: ['runes'] },
   equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
 const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur' };
-const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons']);          // écrans qui tiennent sans défiler
+const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene']);          // écrans qui tiennent sans défiler
 const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'] };
 let current = null;
 const dirtyViews = new Set();
@@ -60,6 +63,7 @@ function show(name) {
   VIEWS[name].mod.render(v);
   v.scrollTop = 0;
   drawTop(); refreshNeeds();
+  unveil($('#panel'), v);
 }
 const route = () => show(location.hash.slice(1));
 const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
@@ -88,10 +92,16 @@ function settle() {
   save(true);
 }
 
-/** Premiers pas : on explique le déplacement une seule fois, puis la boussole guide. */
+/** Prologue et conseils : avancés à chaque image, jamais les deux à la fois. */
+let last = 0;
+function guide() {
+  const t = performance.now(), dt = Math.min(0.1, (t - last) / 1000); last = t;
+  Prologue.frame(dt); Coach.frame();
+  if (!Prologue.playing()) Coach.watch(dt, { view: current, near: World.nearId(), dialog: !!document.querySelector('dialog[open]'), busy: document.hidden || !!document.querySelector('.curtain, #intro[open], #summon[open], body.talking') });
+}
+/** Premiers pas : le guide (coach.js) explique la suite, chose par chose. */
 function arrive() {
-  World.banner('Le Campement', 'La Dernière Lanterne');
-  setTimeout(() => toast('Glisse le doigt pour marcher, ou touche un lieu. Au clavier : flèches ou ZQSD, et E pour agir.'), 1200);
+  World.banner('Le Campement', '');
 }
 
 async function start() {
@@ -120,17 +130,19 @@ async function start() {
   on('mons team runes gear quests dungeons upgrades stage idle hero story zone exped', (_, topic) => dirtyViews.add(topic));
 
   World.init();
+  $('#panel').insertAdjacentHTML('afterbegin', motes());
   on('battleStart', () => { if (current) leavePanel(); });
   addEventListener('hashchange', route);
   route();
   drawTop();
   $('#boot').remove();
   if (S.hero.cls) greet();
-  else Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) });
+  else Prologue.play(() => Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) }));
+  action('prologueAgain', () => { closeDialog(); Prologue.play(); });
 
   startLoop({
-    tick: K.tick,
-    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); },
+    tick: (dt) => K.tick(dt * Duel.pace()),
+    render: () => { World.frame(performance.now()); Battle.frame(performance.now()); guide(); },
     away: () => { greet(); },
   });
 

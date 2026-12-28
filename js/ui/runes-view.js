@@ -8,21 +8,22 @@ import { ROLES, roleOf } from '../data/skills.js';
 import { byId } from '../data/characters.js';
 import * as R from '../systems/runes.js';
 import { ownedList } from '../systems/progression.js';
-import { $, action, ask, img, resIco, openDialog, closeDialog, monCard, more } from './dom.js';
+import { $, action, ask, img, resIco, openDialog, closeDialog, monCard, more, chips, refreshDialog } from './dom.js';
 import { toast } from './toasts.js';
 import { runeImg } from './stage-art.js';
 import { orb } from './collection-view.js';
+import { forgeTabs } from './gear-view.js';
 
 let root = null, shown = 40, current = null;
 const f = { kind: '', rarity: '', state: '' };
 const mass = { rar: 0 };
 const list = () => R.runeList().filter((r) => (!f.kind || r.kind === f.kind) && (!f.rarity || r.rarity === f.rarity) && (!f.state || (f.state === 'free' ? r.on == null : r.on != null))).sort((a, b) => runeForce(b) - runeForce(a));
 const tile = (r, act = 'rune', extra = '') => `<button class="cell" data-rar="${r.rarity}" data-act="${act}" data-id="${r.uid}" ${extra} aria-label="${FX[r.kind].label}, ${RARITY[r.rarity].label}, niveau ${r.lvl}"><span class="in">${runeImg(r.kind, r.rarity)}</span>${r.on != null && byId(r.on) ? `<span class="who">${img(byId(r.on), S.mons[r.on].shiny)}</span>` : ''}<span class="lv">${r.lvl}</span></button>`;
-const sel = (k, label, opts) => `<label class="field">${label}<select id="r-${k}" data-change="runeFilter" data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+const sel = (k, label, opts) => chips('runeFilter', k, label, opts, f[k]);
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith one"><div class="bag"><div id="rlist"></div></div><div class="bagbar">${orb('sort', 'Trier', 'runeTools')}${orb('hammer', 'Recycler', 'mass')}</div></div>`;
+  view.innerHTML = `<div class="smith one tabbed">${forgeTabs('runes')}<div class="bag"><div id="rlist"></div></div><div class="bagbar">${orb('sort', 'Trier', 'runeTools')}${orb('hammer', 'Recycler', 'mass')}</div></div>`;
   draw();
 }
 function draw() {
@@ -43,7 +44,7 @@ function sheet() {
 export function openRune(id) { current = id; if (S.runes[id]) openDialog(sheet); }
 action('rune', ({ id }) => openRune(id));
 action('runeTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">${sel('kind', 'Effet', [['', 'Tous'], ...FX_KEYS.map((k) => [k, FX[k].label])])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('state', 'État', [['', 'Toutes'], ['free', 'Libres'], ['on', 'Équipées']])}</div><button class="btn main full" data-act="close">Voir</button>${more('runeh', '<p>L\'équipement donne la force, les runes donnent un effet en combat. Trois par personnage, toutes différentes.</p>')}`));
-action('runeFilter', ({ k, value }) => { f[k] = value; shown = 40; if (root) draw(); });
+action('runeFilter', ({ k, value }) => { f[k] = value; shown = 40; if (root) draw(); refreshDialog(); });
 action('moreRunes', () => { shown += 80; draw(); });
 action('runeUp', () => { if (R.upgradeRune(current)) sfx.ok(); else sfx.no(); });
 action('runeLock', () => R.toggleLock(current));
@@ -63,7 +64,7 @@ action('runeHere', ({ id, mon, slot }) => { R.equip(id, Number(mon), Number(slot
 const massSheet = () => {
   const l = R.massSelection(mass.rar), dust = l.reduce((s, r) => s + recycleValue(r), 0);
   return `<h1>Recycler</h1>
-    <label class="field">Jusqu'à la rareté<select id="m-rar" data-change="massSet">${RARITIES.map((r, i) => `<option value="${i}" ${i === mass.rar ? 'selected' : ''}>${RARITY[r].label}</option>`).join('')}</select></label>
+    ${chips('massSet', 'rar', 'Jusqu\'à', RARITIES.map((k, i) => [i, RARITY[k].label]), mass.rar)}
     <button class="btn danger" data-act="massGo" ${l.length ? '' : 'disabled'}>Recycler ${l.length} ${resIco('dust', dust)}</button>${more('rmass', '<p>Les runes équipées, verrouillées ou déjà améliorées sont toujours gardées.</p>')}`;
 };
 action('mass', () => openDialog(massSheet));

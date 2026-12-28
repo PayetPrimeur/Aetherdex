@@ -1,32 +1,43 @@
-// Dialogues avec les personnages : une réplique à la fois, puis la quête ou sa récompense.
+// Dialogues avec les personnages : une réplique à la fois, dans une bulle au-dessus de celui qui parle. Les récompenses se lisent dans les Quêtes.
 import { sfx } from '../core/audio.js';
+import { S } from '../core/state.js';
 import { NPCS } from '../data/story-config.js';
 import * as Story from '../systems/story.js';
 import { haptic } from '../platform/platform.js';
-import { action, closeDialog, esc, img, openDialog, rewardIco, rewardTxt } from './dom.js';
-import { npcLook } from './world-art.js';
+import { action, esc, rewardTxt } from './dom.js';
 import { toast } from './toasts.js';
 
-let t = null;
-const sheet = () => {
-  const c = NPCS[t.who], last = t.i >= t.lines.length - 1;
-  return `<div class="talk"><div class="who">${img(npcLook(t.who), false)}<div><h1>${esc(c.name)}</h1><small>${esc(c.job)}</small></div></div>
-    <p class="say" aria-live="polite">${esc(t.lines[t.i])}</p>
-    ${last && t.quest ? `<div class="note"><b>${esc(t.quest.title)}</b><br>${esc(t.mode === 'rendre' ? 'Quête terminée' : t.quest.todo)}<br>${rewardIco(t.quest.reward)}</div>` : ''}
-    <button class="btn main full" id="talk-next" data-act="talkNext">${!last ? 'Continuer' : { offre: 'J\'y vais', rendre: 'Merci' }[t.mode] || 'Au revoir'}</button></div>`;
-};
+let t = null, typing = 0;
+/** Conversation en cours : { who, x, y }, ou null. world-view place la bulle au-dessus de celui qui parle. */
+export const speech = () => t;
+/** Le texte s'écrit ; un toucher l'affiche en entier, le suivant continue. */
+function show() {
+  const el = document.getElementById('speech'), text = t.lines[t.i], last = t.i >= t.lines.length - 1; clearInterval(typing);
+  el.hidden = false; document.body.classList.add('talking');
+  el.innerHTML = `${t.name ? `<b class="who">${esc(t.name)}</b>` : ''}<p aria-live="polite"><span class="sr">${esc(text)}</span><span aria-hidden="true"></span></p>
+    ${last && t.mode === 'offre' ? '<div class="row"><button class="btn line" data-act="talkLater">Plus tard</button><button class="btn main" id="talk-next" data-act="talkNext">J\'y vais</button></div>' : `<button class="go-on" id="talk-next" data-act="talkNext">${last ? '<span aria-hidden="true">✓</span><span class="sr">Fermer</span>' : '<span aria-hidden="true">▾</span><span class="sr">Continuer</span>'}</button>`}`;
+  const out = el.querySelector('p > span:last-child'); let n = matchMedia('(prefers-reduced-motion: reduce)').matches ? text.length : 0;
+  const step = () => { n = Math.min(text.length, n + 2); out.textContent = text.slice(0, n); if (n >= text.length) { clearInterval(typing); typing = 0; el.classList.add('full'); } };
+  el.classList.remove('full'); out.textContent = text.slice(0, n); typing = setInterval(step, 26); t.skip = () => { n = text.length; step(); };
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+function hush() { clearInterval(typing); typing = 0; t = null; document.getElementById('speech').hidden = true; document.body.classList.remove('talking'); }
 export function talk(who) {
   const q = Story.current(), mine = q?.npc === who, mode = mine ? Story.stateOf(q) : null;
   const p = mine && Story.progress(q);
-  const lines = mode === 'offre' ? q.ask : mode === 'rendre' ? q.end : mode === 'cours' ? [`${q.todo}. Tu en es à ${p.n} sur ${p.goal}.`] : [NPCS[who].idle];
-  t = { who, mode, lines, i: 0, quest: mode === 'offre' || mode === 'rendre' ? q : null };
-  openDialog(sheet);
+  const lines = mode === 'offre' ? q.ask : mode === 'rendre' ? q.end : mode === 'cours' ? [`${q.todo}. ${p.n} sur ${p.goal}.`] : [NPCS[who].idle];
+  t = { who, name: NPCS[who].name, ...Story.npcPos(who), mode: mode === 'cours' ? null : mode, lines, i: 0 };
+  show();
 }
-action('talkNext', () => {
-  if (t.i < t.lines.length - 1) { t.i++; haptic(); openDialog(sheet); document.getElementById('talk-next')?.focus({ preventScroll: true }); return; }
+action('talkLater', hush);
+action('talkNext', (_, from) => {
+  if (!t) return;
+  if (typing) return t.skip();
+  if (t.mode === 'offre' && t.i === t.lines.length - 1 && !from) return;      // une quête ne se lance que par son bouton
+  haptic(); if (t.i < t.lines.length - 1) { t.i++; return show(); }
   const { mode, who } = t;
-  closeDialog();
-  if (mode === 'offre') { if (Story.accept()) sfx.ok(); }
+  hush();
+  if (mode === 'offre') { if (Story.accept()) { sfx.ok(); toast(`Quête : ${Story.current().title}`); } }
   if (mode === 'rendre') {
     const q = Story.finish();
     if (!q) return;
@@ -40,5 +51,5 @@ export function look(i) {
   if (!s) return;
   sfx.ok(); haptic();
   const q = Story.current(), p = Story.progress(q);
-  openDialog(() => `<div class="talk"><p class="say">${esc(s.text)}</p><p class="small">${esc(q.title)}, ${p.n} sur ${p.goal}</p><button class="btn main full" data-act="close">Continuer</button></div>`);
+  t = { name: `${q.title} ${p.n} / ${p.goal}`, x: S.world.x, y: S.world.y, lines: [s.text], i: 0 }; show();
 }

@@ -8,7 +8,7 @@ import * as G from '../data/gear-config.js';
 import { byId } from '../data/characters.js';
 import * as E from '../systems/gear.js';
 import { canPay, ownedList } from '../systems/progression.js';
-import { $, action, ask, esc, img, openDialog, closeDialog, monCard, costTxt, more, icon, rankTxt, resIco } from './dom.js';
+import { $, action, ask, esc, img, openDialog, closeDialog, monCard, costTxt, more, icon, rankTxt, resIco, chips, refreshDialog } from './dom.js';
 import { toast } from './toasts.js';
 import { ghost, itemImg } from './stage-art.js';
 import { orb } from './collection-view.js';
@@ -25,12 +25,15 @@ export function gearTile(it, act = 'gear', extra = '') {
 }
 const SORT = { rar: (a, b) => rankOf(b) - rankOf(a) || b.rank - a.rank || b.lvl - a.lvl, lvl: (a, b) => b.lvl - a.lvl || rankOf(b) - rankOf(a), q: (a, b) => G.qualityOf(b).q - G.qualityOf(a).q, fresh: (a, b) => (a.uid < b.uid ? 1 : -1) };
 const list = () => E.gearList().filter((i) => { const t = G.tplOf(i); return (!f.slot || t.slot === Number(f.slot)) && (!f.rarity || t.rarity === f.rarity) && (!f.set || t.set === f.set); }).sort(SORT[f.sort]);
-const sel = (k, label, opts) => `<label class="field">${label}<select id="g-${k}" data-change="gearFilter" data-k="${k}">${opts.map(([v, x]) => `<option value="${v}" ${f[k] === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
+const sel = (k, label, opts) => chips('gearFilter', k, label, opts, f[k]);
 const punches = () => Object.entries(S.res.poincons).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+
+/** La Forge n'est qu'un lieu : pièces et runes y sont deux onglets. */
+export const forgeTabs = (on) => `<div class="tabs3">${[['equipement', 'Équipement'], ['runes', 'Runes']].map(([v, t]) => `<button data-act="go" data-to="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith"><div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
+  view.innerHTML = `<div class="smith tabbed">${forgeTabs('equipement')}<div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
     <div class="bag"><div id="glist"></div></div>
     <div class="bagbar">${orb('auto', 'Équiper', 'teamGear')}${orb('sort', 'Trier', 'gearTools')}${orb('stats', `Poinçons ${punches().reduce((n, [, v]) => n + v, 0)}`, 'punches')}${orb('hammer', 'Briser', 'gearMass')}</div></div>`;
   draw();
@@ -78,7 +81,7 @@ function forgeSheet() {
   const said = last && { net: last.exo ? 'Ligne gravée' : 'Net', echange: 'Échange', rate: 'Raté' }[last.kind];
   return `<div class="relic" data-rar="${t.rarity}">${gearTile(it, 'none')}<div><h2>${esc(t.name)}</h2><small>Réserve <b class="num">${it.bank.toFixed(1).replace('.', ',')}</b></small></div></div>
     <div class="jets pickable">${lines.map((l) => `<button data-act="forgePick" data-k="${l.k}" aria-pressed="${pick === l.k}" class="${last?.k === l.k ? (last.kind === 'rate' ? 'flash-bad' : 'flash') : last?.lost.includes(l.i) ? 'flash-bad' : ''}"><span>${G.STATS[l.k].label}${l.exo ? ' <small>étrangère</small>' : ''}</span><b class="num ${l.v < 0 ? 'neg' : ''}">${G.statText(l.k, l.v)}</b><span class="cnt" aria-label="${S.res.poincons[l.k] || 0} poinçons">×${S.res.poincons[l.k] || 0}</span>${lineBar(l)}</button>`).join('')}</div>
-    ${it.exo ? '' : more('exo', `<label class="field">Statistique<select id="g-exo" data-change="forgePick"><option value="">Choisir une statistique</option>${foreign.map((k) => `<option value="${k}" ${pick === k ? 'selected' : ''}>${G.STATS[k].label} (${S.res.poincons[k] || 0})</option>`).join('')}</select></label>`, 'Tenter une ligne étrangère')}
+    ${it.exo ? '' : more('exo', `${chips('forgePick', '', 'Statistique', foreign.map((k) => [k, `${G.STATS[k].label} ${S.res.poincons[k] || 0}`]), pick)}`, 'Tenter une ligne étrangère')}
     <div class="odds"><span class="ok"><b class="num">${exact(o.net)}</b><small>${o.exo ? 'gravée' : 'net'}</small></span>${o.exo ? '' : `<span><b class="num">${exact(o.echange)}</b><small>échange</small></span>`}<span class="ko"><b class="num">${exact(o.rate)}</b><small>raté</small></span></div>
     <p class="said" aria-live="polite">${said || ''}</p>
     <button class="btn main full" id="strike" data-act="strike" ${why ? 'disabled' : ''}>${why || `Frapper ${resIco('gold', gold)}`}</button>
@@ -107,7 +110,7 @@ action('teamGear', () => { const n = E.autoTeamGear(); if (n) sfx.ok(); toast(n 
 action('gearTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">${sel('sort', 'Ordre', [['rar', 'Rareté'], ['lvl', 'Niveau'], ['q', 'Qualité des jets'], ['fresh', 'Récents']])}${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}${sel('set', 'Panoplie', [['', 'Toutes'], ...Object.entries(G.GEAR_SETS).map(([k, s]) => [k, s.label])])}</div><button class="btn main full" data-act="close">Voir</button>`));
 action('punches', () => openDialog(() => `<h1>Poinçons</h1><div class="punches">${Object.entries(G.STATS).map(([k, s]) => `<button data-act="press" data-k="${k}" data-need="eclats:${G.PRESS_COST}"><b class="num">${S.res.poincons[k] || 0}</b><small>${s.label}</small></button>`).join('')}</div><p class="rank-line">+1 ${resIco('eclats', G.PRESS_COST)}</p>${more('punch', '<p>Un poinçon retouche une statistique d\'une pièce, à la forge. Briser une pièce en rend. Touche une case pour en presser un.</p>')}`));
 action('gearSlot', ({ s }) => { f.slot = s; shown = 40; render(root); });
-action('gearFilter', ({ k, value }) => { f[k] = value; shown = 40; draw(); });
+action('gearFilter', ({ k, value }) => { f[k] = value; shown = 40; draw(); refreshDialog(); });
 action('moreGear', () => { shown += 80; draw(); });
 action('gearLevel', ({ n }) => { if (E.levelGear(current, Number(n))) sfx.ok(); else sfx.no(); });
 action('gearFuse', () => {
@@ -129,7 +132,7 @@ action('gearOn', ({ id }) => { if (E.equipGear(current, Number(id))) sfx.ok(); o
 /* Choix d'une pièce depuis la fiche d'un personnage */
 action('pickGear', ({ slot, mon }) => openDialog(() => {
   const l = E.gearList().filter((i) => G.tplOf(i).slot === Number(slot) && i.on !== Number(mon)).sort((a, b) => (a.on != null) - (b.on != null) || SORT.rar(a, b)).slice(0, 40);
-  return `<h1>${G.SLOTS[slot].label}</h1>${l.length ? `<div class="cells">${l.map((i) => gearTile(i, 'gearHere', `data-mon="${mon}"`)).join('')}</div>` : `<div class="empty">Rien en réserve.<br><button class="btn main" data-act="go" data-to="${Number(slot) ? 'donjons' : 'spheres'}">${Number(slot) ? 'Fonderie noyée' : 'Invoquer'}</button></div>`}<button class="btn full" data-act="mon" data-id="${mon}">Retour</button>`;
+  return `<h1>${G.SLOTS[slot].label}</h1>${l.length ? `<div class="cells">${l.map((i) => gearTile(i, 'gearHere', `data-mon="${mon}"`)).join('')}</div>` : `<div class="empty">Rien en réserve.<br><button class="btn main" data-act="go" data-to="${Number(slot) ? 'donjons' : 'spheres'}">${Number(slot) ? 'Donjons' : 'Invoquer'}</button></div>`}<button class="btn full" data-act="mon" data-id="${mon}">Retour</button>`;
 }));
 action('gearHere', ({ id, mon }) => { E.equipGear(id, Number(mon)); sfx.ok(); action.run('mon', { id: mon }); });
 
@@ -137,7 +140,7 @@ action('gearHere', ({ id, mon }) => { E.equipGear(id, Number(mon)); sfx.ok(); ac
 const massSheet = () => {
   const l = E.massGear(mass.rank), n = l.reduce((s, i) => s + G.breakEclats(i), 0);
   return `<h1>Briser</h1>
-    <label class="field">Jusqu'à la rareté<select id="gm-rar" data-change="gearMassSet">${RARITIES.slice(0, 4).map((k, i) => `<option value="${i}" ${i === mass.rank ? 'selected' : ''}>${RARITY[k].label}</option>`).join('')}</select></label>
+    ${chips('gearMassSet', 'rank', 'Jusqu\'à', RARITIES.slice(0, 4).map((k, i) => [i, RARITY[k].label]), mass.rank)}
     <button class="btn danger" data-act="gearMassGo" ${l.length ? '' : 'disabled'}>Briser ${l.length} ${resIco('eclats', n)}</button>${more('gmass', '<p>Les pièces portées, verrouillées, renforcées, fusionnées ou forgées sont toujours gardées.</p>')}`;
 };
 action('gearMass', () => openDialog(massSheet));

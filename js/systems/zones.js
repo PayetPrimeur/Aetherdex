@@ -6,16 +6,11 @@ import { DETOURS, EXTRAS, PIECES } from '../data/zones-config.js';
 import * as World from './world.js';
 
 const index = (zone) => W.ZONES.findIndex((z) => z.id === zone);
-/** Point à l'écart du sentier. */
-export function sidePos(zone, { f, side }, far = 320) {
-  const y = World.zoneTop(index(zone)) + W.ZONE_H * f, x = World.pathX(y) + side * far;
-  return { x: Math.min(W.WIDTH - 110, Math.max(110, x)), y };
-}
 export const detour = (id) => DETOURS.find((d) => d.id === id);
 export const isDone = (id) => S.zones.cleared.includes(id);
-export const detourPos = (d) => sidePos(d.zone, d);
-export const expedPos = (zone) => sidePos(zone, EXTRAS[zone].expedition, 300);
-export const lampPos = (zone) => { const y = World.zoneTop(index(zone)) + 190; return { x: World.pathX(y) + 125, y }; };
+export const detourPos = (d) => World.slot(`det-${d.id}`);
+export const expedPos = (zone) => World.slot(`exp-${zone}`);
+export const lampPos = (zone) => World.slot(`lamp-${zone}`);
 /** Détours et expéditions des zones ouvertes. */
 export const openDetours = () => DETOURS.filter((d) => !isDone(d.id) && World.isOpen(index(d.zone)));
 export const openExtras = () => Object.keys(EXTRAS).filter((z) => World.isOpen(index(z)));

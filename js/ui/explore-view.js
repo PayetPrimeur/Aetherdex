@@ -8,8 +8,9 @@ import * as World from '../systems/world.js';
 import * as E from '../systems/explore.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
-import { $, action, bar, esc, openDialog, rewardIco, rewardTxt } from './dom.js';
-import { lootHtml } from './arena-view.js';
+import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
+import { spoils } from './arena-view.js';
+import { backdrop, drawing } from './stage-art.js';
 import { toast } from './toasts.js';
 
 const NOTES = ['#8fd8e8', '#ffd98a', '#c9a6ff', '#a6e8a0'];
@@ -25,7 +26,7 @@ const boxAt = (s, c) => E.cellPos(s, E.STATUE_GRID, E.STATUE_GRID, c.x, c.y), mi
 export function things() {
   const out = [];
   for (const s of E.open()) {
-    if (Math.abs(s.y - S.world.y) > 1100) continue;
+    if (dist(s, S.world) > 900) continue;
     if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 84, chest: true, name: 'Coffre', verb: 'Ouvrir', run: () => openChest(s) }); continue; }
     if (s.kind === 'echo' || s.kind === 'course') out.push({ id: 'xs-' + s.id, x: s.x, y: s.y, reach: 72, name: s.name, verb: live?.s.id === s.id && s.kind === 'echo' ? 'Réécouter' : X.KINDS[s.kind].verb, run: () => begin(s) });
     if (!near(s)) continue;
@@ -39,7 +40,6 @@ export function things() {
   return out;
 }
 const ITEM_NAME = { souche: 'Une souche', feu: 'Une flamme', fleur: 'Une fleur', cairn: 'Un cairn', lanterne: 'Une lanterne', cle: 'Une clé' };
-export const reserved = () => E.sites().flatMap((s) => [s, ...(s.stones || [])]);
 
 function begin(s) {
   E.see(s.id);
@@ -56,7 +56,7 @@ function openChest(s) {
   if (!l) return;
   sfx.reveal(3); haptic('medium');
   const p = E.progress(s.zone), n = Object.values(l.poincons).reduce((a, b) => a + b, 0);
-  openDialog(() => `<h1>${esc(s.name)}</h1>${lootHtml({ ...l, punches: n })}<div class="row between"><small>${esc(W.ZONES[s.zone].name)}</small><b class="num">${pct(p.ratio)}</b></div>${bar(p.ratio)}<button class="btn main full" data-act="close">Prendre</button>`);
+  spoils(s.name, { ...l, punches: n }, `<div class="done-z"><b>${esc(W.ZONES[s.zone].name)}</b><span class="num">${pct(p.ratio)}</span>${bar(p.ratio)}</div>`, backdrop('foret'));
 }
 /* ---------- Miroirs, autel, statues ---------- */
 function rotate(s, i) {
@@ -92,7 +92,7 @@ export function tick(p, dt, dir) {
   for (const g of E.glows()) if (Math.abs(g.y - p.y) < 40 && dist(g, p) < 40 && E.glowFree(g)) {
     const r = E.takeGlow(g); sfx.ok(); haptic(); toast(`Luciole ${r.n}/${X.GLOWS}`, 'rare');
   }
-  World.moving.length = 0;
+  World.moving.length = 0; awake = E.open().find((s) => near(s, 40)) || null;
   for (const s of E.open()) {
     if (E.state(s.id) == null && dist(s, p) < 260) E.see(s.id);
     if (E.state(s.id) === X.OPENABLE) continue;
@@ -140,6 +140,9 @@ function hud() {
   if (el.hidden !== !t) el.hidden = !t;
   if (el.textContent !== t) el.textContent = t;
 }
+/** Un arbre planté au sud d'un puzzle tout proche, et qui en masquerait le terrain. */
+export const covers = (x, y, w, h) => { const s = awake; return !!s && Math.abs(x - s.x) < X.KINDS[s.kind].room * 0.8 + w * 0.5 && y > s.y && y - h * 1.2 < s.y + X.KINDS[s.kind].room * 0.7; };
+let awake = null;
 export const carried = () => hold?.item || null;
 
 /* ---------- Dessin ---------- */
@@ -153,42 +156,42 @@ export function draw({ g, items, floors, overs, lights, inside, clock, calm, bak
   }
   for (const s of E.open()) {
     if (!inside(s.x, s.y, 330)) continue;
-    const mine = live?.s.id === s.id;
+    // De loin, rien ne trahit un puzzle : de vieilles pierres dans la mousse. Ses repères ne s'éveillent qu'en approchant.
+    const mine = live?.s.id === s.id, wake = Math.max(0, Math.min(1, (X.KINDS[s.kind].room + 150 - dist(s, S.world)) / 110));
+    if (E.state(s.id) == null && wake === 0) { const b = (clock * 0.23 + s.x * 0.01) % 1; if (b < 0.07) items.push([s.y + 1, () => { g.globalAlpha = Math.sin(b / 0.07 * 3.14); g.fillStyle = '#fff6d6'; g.beginPath(); g.moveTo(s.x, s.y - 74); g.lineTo(s.x + 3, s.y - 63); g.lineTo(s.x + 14, s.y - 60); g.lineTo(s.x + 3, s.y - 57); g.lineTo(s.x, s.y - 46); g.lineTo(s.x - 3, s.y - 57); g.lineTo(s.x - 14, s.y - 60); g.lineTo(s.x - 3, s.y - 63); g.closePath(); g.fill(); g.globalAlpha = 1; }, s.x]); }
     if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); items.push([c.y, () => { baked(Art.nodeArt('coffre'), c.x, c.y, 1.6); mark(c.x, c.y - 80); }, c.x]); lights.push([c.x, c.y, 170, 1, 20]); continue; }
-    if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }, s.x]); lights.push([s.x, s.y, 135, 0.8, 30]); }
+    if (s.kind === 'echo' || s.kind === 'course') { items.push([s.y, () => { baked(Art.siteArt(s.kind), s.x, s.y); if (!mine && wake > 0.6) mark(s.x, s.y - Art.siteArt(s.kind).h - 2, '#9fe3e6'); }, s.x]); }
     if (s.stones) s.stones.forEach((q, i) => {
       const on = mine && live.glow?.k === i;
-      floors.push([() => { g.fillStyle = '#39424e'; g.beginPath(); g.arc(q.x, q.y + 7, 34, 0, 7); g.fill(); g.fillStyle = '#5a6574'; g.beginPath(); g.arc(q.x, q.y, 34, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.5; g.fillStyle = NOTES[i]; g.beginPath(); g.arc(q.x, q.y - 1, 23, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]);
-      lights.push([q.x, q.y, on ? 130 : 54, on ? 1 : 0.55]);
+      floors.push([() => { g.fillStyle = '#2c3c3a'; g.beginPath(); g.arc(q.x, q.y + 6, 34, 0, 7); g.fill(); g.fillStyle = '#4d5f5a'; g.beginPath(); g.arc(q.x, q.y, 33, 0, 7); g.fill(); g.fillStyle = '#54804f'; g.beginPath(); g.arc(q.x - 19, q.y + 14, 12, 0, 7); g.arc(q.x + 22, q.y - 12, 9, 0, 7); g.fill(); g.globalAlpha = on ? 1 : 0.06 + wake * (mine ? 0.5 : 0.24); g.fillStyle = NOTES[i]; g.beginPath(); g.arc(q.x, q.y - 1, 23, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]);
+      if (on) lights.push([q.x, q.y, 130, 1]);
     });
     if (mine && s.fires) s.fires.forEach((f, i) => { if (live.got.has(i)) return; const y = f.y - 20 + wave(i) * 5; items.push([f.y, () => { g.globalAlpha = 0.4; g.fillStyle = '#7fe0ff'; g.beginPath(); g.arc(f.x, y, 17, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(f.x, y, 7.5, 0, 7); g.fill(); }, f.x]); lights.push([f.x, f.y, 120, 1, 20]); });
     if (s.kind === 'dalles') {
       const st = board(s), jolt = st.shake && !calm ? Math.sin(clock * 60) * 3 : 0;
       for (const c of st.tiles) { const q = E.cellPos(s, st.w, st.h, c % st.w, Math.floor(c / st.w)), on = st.done.includes(c), last = st.done.at(-1) === c, first = !st.done.length && c === st.start;
-        floors.push([() => { slab(g, q.x + jolt, q.y, 54, 52, st.shake ? '#8a5252' : on ? '#cfe6f5' : '#5b6675', on ? '#7fa3ba' : '#363f4b'); if (first) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }, q.x, q.y]);
-        if (on || first) lights.push([q.x, q.y, 62, 0.9]); }
-      lights.push([s.x, s.y, 190, 0.75]);
+        floors.push([() => { const t = c * 7 % 5 - 2; slab(g, q.x + jolt + t, q.y - t, 53 - (c * 3 % 4), 51 - (c * 5 % 5), st.shake ? '#8a5252' : on ? '#cfe6f5' : ['#4c5c58', '#53635d', '#475751'][c % 3], on ? '#7fa3ba' : '#2c3a38'); if (!on) { g.fillStyle = '#54804f'; g.beginPath(); g.arc(q.x + (c * 13 % 40) - 20, q.y + (c * 29 % 38) - 19, 8 + c % 4, 0, 7); g.fill(); } if (first && wake > 0) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(q.x, q.y, 9 + wave(0) * 2, 0, 7); g.fill(); } if (last) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.beginPath(); g.roundRect(q.x - 25, q.y - 24, 50, 48, 6); g.stroke(); } }, q.x, q.y]);
+        if (on || (first && wake)) lights.push([q.x, q.y, 62, 0.9 * (on ? 1 : wake)]); }
     }
     if (s.kind === 'miroirs') {
       const st = board(s), b = E.beam(st), P = (c) => mirAt(s, { x: c[0], y: c[1] }), a = P([st.src.x, st.src.y]), z = P([st.goal.x, st.goal.y]);
-      overs.push(() => { const at = b.cells.map((k) => { const q = P(k); return project(q.x, q.y, 34); }); if (at.some((o) => !o || o.v > 900)) return; const k = at[0].s; g.lineCap = g.lineJoin = 'round'; for (const [w, c, o] of [[15, '#ffe9a8', 0.28], [5, '#fff6d6', 0.95]]) { g.globalAlpha = o * Math.min(1, (900 - at[0].v) / 300); g.lineWidth = w * k; g.strokeStyle = c; g.beginPath(); at.forEach((o, i) => g[i ? 'lineTo' : 'moveTo'](o.x, o.y)); g.stroke(); } g.globalAlpha = 1; });
+      overs.push(() => { const at = b.cells.map((k) => { const q = P(k); return project(q.x, q.y, 34); }); if (at.some((o) => !o || o.v > 900) || wake < 0.05) return; const k = at[0].s; g.lineCap = g.lineJoin = 'round'; for (const [w, c, o] of [[15, '#ffe9a8', 0.28], [5, '#fff6d6', 0.95]]) { g.globalAlpha = o * wake; g.lineWidth = w * k; g.strokeStyle = c; g.beginPath(); at.forEach((o, i) => g[i ? 'lineTo' : 'moveTo'](o.x, o.y)); g.stroke(); } g.globalAlpha = 1; });
       items.push([a.y, () => baked(Art.siteArt('source'), a.x, a.y), a.x]); items.push([z.y, () => baked(Art.siteArt(b.hit ? 'cristalOn' : 'cristal'), z.x, z.y), z.x]);
-      st.statues.forEach((m, i) => { const q = mirAt(s, m); items.push([q.y, () => { baked(Art.siteArt('veilleur'), q.x, q.y); const [vx, vy] = E.DIRS[m.d]; g.fillStyle = b.lit.includes(i) ? '#fff0b8' : '#9fe3e6'; g.beginPath(); g.moveTo(q.x + vx * 25, q.y - 34 + vy * 25); g.lineTo(q.x + vx * 11 - vy * 9, q.y - 34 + vy * 11 + vx * 9); g.lineTo(q.x + vx * 11 + vy * 9, q.y - 34 + vy * 11 - vx * 9); g.closePath(); g.fill(); }, q.x]); lights.push([q.x, q.y, b.lit.includes(i) ? 100 : 60, 0.8, 20]); });
-      lights.push([a.x, a.y, 130, 1, 30], [z.x, z.y, b.hit ? 180 : 90, 0.9, 30], [s.x, s.y, 210, 0.5]);
+      st.statues.forEach((m, i) => { const q = mirAt(s, m); items.push([q.y, () => { baked(Art.siteArt('veilleur'), q.x, q.y); const [vx, vy] = E.DIRS[m.d]; g.globalAlpha = 0.25 + wake * 0.75; g.fillStyle = b.lit.includes(i) && wake > 0.3 ? '#fff0b8' : '#8fa9ad'; g.beginPath(); g.moveTo(q.x + vx * 25, q.y - 34 + vy * 25); g.lineTo(q.x + vx * 11 - vy * 9, q.y - 34 + vy * 11 + vx * 9); g.lineTo(q.x + vx * 11 + vy * 9, q.y - 34 + vy * 11 - vx * 9); g.closePath(); g.fill(); g.globalAlpha = 1; }, q.x]); if (wake && b.lit.includes(i)) lights.push([q.x, q.y, 100, 0.8 * wake, 20]); });
+      if (wake) lights.push([a.x, a.y, 130, wake, 30], [z.x, z.y, b.hit ? 180 : 90, 0.9 * wake, 30]);
     }
     if (s.kind === 'offrande') {
       const st = board(s), dx = bump?.s.id === s.id && !calm ? Math.sin(clock * 50) * 4 : 0;
-      items.push([s.y, () => { baked(Art.siteArt('autel'), s.x + dx, s.y); mark(s.x, s.y - 74, '#9fe3e6'); }, s.x]); lights.push([s.x, s.y, 190, 0.85, 20]);
-      st.items.forEach((o, i) => { if (hold?.s.id === s.id && hold.i === i) return; items.push([o.y, () => baked(Art.siteArt('i_' + o.item), o.x, o.y), o.x]); lights.push([o.x, o.y, 70, 0.85, 14]); });
+      items.push([s.y, () => { baked(Art.siteArt('autel'), s.x + dx, s.y); if (wake > 0.6) mark(s.x, s.y - 74, '#9fe3e6'); }, s.x]);
+      st.items.forEach((o, i) => { if (hold?.s.id === s.id && hold.i === i) return; items.push([o.y, () => baked(Art.siteArt('i_' + o.item), o.x, o.y), o.x]); });
     }
     if (s.kind === 'statues') {
       const st = board(s), n = E.STATUE_GRID;
       // Une dalle par case : chacune suit exactement la perspective.
-      for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) { const q = boxAt(s, { x: cx, y: cy }); floors.push([() => { g.fillStyle = '#4c5866'; g.fillRect(q.x - X.CELL / 2 - 1, q.y - X.CELL / 2 - 1, X.CELL + 2, X.CELL + 2); g.fillStyle = (cx + cy) % 2 ? '#3d4752' : '#434e5b'; g.fillRect(q.x - X.CELL / 2 + 1, q.y - X.CELL / 2 + 1, X.CELL - 2, X.CELL - 2); }, q.x, q.y]); }
-      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); floors.push([() => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.55 + wave(k.x) * 0.15; g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); }, q.x, q.y]); lights.push([q.x, q.y, 75, 0.9]); }
+      for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) { const q = boxAt(s, { x: cx, y: cy }); floors.push([() => { const k = cx * 7 + cy * 11; g.fillStyle = ['#44554f', '#4a5b54', '#3f504b', '#48584f'][k % 4]; g.beginPath(); g.roundRect(q.x - X.CELL / 2 + 2, q.y - X.CELL / 2 + 2, X.CELL - 4 - k % 3, X.CELL - 4 - k % 4, 9); g.fill(); g.fillStyle = '#54804f'; g.globalAlpha = 0.8; g.beginPath(); g.arc(q.x + k % 40 - 20, q.y + k * 3 % 40 - 20, 5 + k % 8, 0, 7); g.fill(); g.globalAlpha = 1; }, q.x, q.y]); }
+      for (const k of st.goals) { const q = boxAt(s, k), on = st.boxes.some((b) => b.x === k.x && b.y === k.y); floors.push([() => { g.fillStyle = on ? '#a6e8a0' : '#dcb76c'; g.globalAlpha = on ? 0.9 : 0.16 + wake * (0.42 + wave(k.x) * 0.15); g.beginPath(); g.arc(q.x, q.y, 22, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#3d4752'; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); }, q.x, q.y]); if (wake) lights.push([q.x, q.y, 75, 0.9 * wake]); }
       for (const k of st.rocks) { const q = boxAt(s, k); items.push([q.y, () => baked(Art.prop('rocher', 1), q.x, q.y + 14, 0.72), q.x]); }
       st.boxes.forEach((b, i) => { let q = boxAt(s, b); if (st.slide?.i === i) { const o = boxAt(s, st.slide), k = st.slide.t; q = { x: o.x + (q.x - o.x) * k, y: o.y + (q.y - o.y) * k }; } items.push([q.y + 6, () => baked(Art.siteArt('dormeur'), q.x, q.y + 20), q.x]); });
-      lights.push([s.x, s.y, 230, 0.85]);
     }
   }
 }
@@ -204,17 +207,19 @@ export function target(p) {
 export const mapDots = () => E.open().filter((s) => E.state(s.id) != null).map((s) => ({ ...s, chest: E.state(s.id) === X.OPENABLE }));
 export const zoneLine = (i) => `${pct(Math.floor(E.progress(i).ratio * 100) / 100)}`;
 export const mapPip = () => E.prizesReady() > 0;
+/** Une zone : son monument, ce qu'il reste à y trouver, et trois coffres à ouvrir en chemin. */
 function zoneSheet(i) {
-  const z = W.ZONES[i], p = E.progress(i), next = E.nextPrize(i), got = E.claimed(i);
-  return `<button class="btn line" data-act="map">Revenir à la carte</button><h1>${esc(z.name)}</h1><div class="row between"><b>${pct(Math.floor(p.ratio * 100) / 100)}</b><small>${p.n} sur ${p.of}</small></div>
-    <div class="prize-bar">${bar(p.ratio)}${X.PRIZES.map((k, n) => `<i class="${n < got ? 'got' : p.ratio >= k.at ? 'ready' : ''}" style="left:${k.at * 100}%"></i>`).join('')}</div>
-    <ul class="subs">${p.rows.map((r) => `<li class="${r.n === r.of ? 'full' : ''}"><span>${r.label}</span><b class="num">${r.n} sur ${r.of}</b></li>`).join('')}</ul>
-    ${X.PRIZES.map((k, n) => `<div class="act"><div><h3>${k.at === 1 ? 'Zone complète' : pct(k.at)}</h3><p class="cost">${rewardIco(k.reward)}</p></div><button class="btn ${next?.i === n && next.ready ? 'main' : ''}" data-act="xPrize" data-i="${i}" ${next?.i === n && next.ready ? '' : 'disabled'}>${n < got ? 'Reçu' : 'Réclamer'}</button></div>`).join('')}`;
+  const z = W.ZONES[i], p = E.progress(i), next = E.nextPrize(i), got = E.claimed(i), mark = Art.markArt(z.id).img, seen = World.found(z.id);
+  return `<div class="scene zone"><div class="plate"><h1>${esc(z.name)}</h1></div>
+    <div class="monument ${seen ? '' : 'unknown'}"><img src="${mark.src || mark.toDataURL()}" alt="${seen ? esc(z.landmark.name) : 'Monument à découvrir'}"><b class="num">${pct(Math.floor(p.ratio * 100) / 100)}</b></div>
+    <ul class="rings">${p.rows.map((r) => `<li style="--p:${(r.n / r.of * 100).toFixed(0)}%" aria-label="${r.label} : ${r.n} sur ${r.of}"><i><b class="num">${r.n}<small>/${r.of}</small></b></i><small>${r.label.split(' ')[0]}</small></li>`).join('')}</ul>
+    <div class="prizes">${bar(p.ratio)}${X.PRIZES.map((k, n) => { const ready = next?.i === n && next.ready; return `<button class="${n < got ? 'got' : ready ? 'ready' : ''}" style="left:${k.at * 100}%" data-act="xPrize" data-i="${i}" ${ready ? '' : 'disabled'} aria-label="${pct(k.at)} : ${rewardTxt(k.reward)}">${drawing('coffre')}<small>${pct(k.at)}</small></button>`; }).join('')}</div>
+    <div class="row"><button class="btn line grow" data-act="map">Carte</button>${seen ? `<button class="btn main grow" data-act="travel" data-id="${z.id}">Y aller</button>` : ''}</div></div>`;
 }
 export function worldLine() {
   const t = E.total();
-  return `<div class="row between"><span>Monde <b>${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div>`;
+  return `<div class="world-p"><span>Monde <b class="num">${pct(Math.floor(t * 100) / 100)}</b></span>${E.worldPrizeReady() ? '<button class="btn main" data-act="xWorld">Réclamer</button>' : ''}</div>`;
 }
-action('zoneInfo', ({ i }) => openDialog(() => zoneSheet(Number(i))));
-action('xPrize', ({ i }) => { const r = E.claimPrize(Number(i)); if (r) { sfx.reveal(3); toast(`+${rewardTxt(r)}`, 'legendaire'); openDialog(() => zoneSheet(Number(i))); } });
+action('zoneInfo', ({ i }) => openDialog(() => zoneSheet(Number(i)), backdrop('foret')));
+action('xPrize', ({ i }) => { const r = E.claimPrize(Number(i)); if (r) { sfx.reveal(3); toast(`+${rewardTxt(r)}`, 'legendaire'); openDialog(() => zoneSheet(Number(i)), backdrop('foret')); } });
 action('xWorld', () => { const r = E.claimWorld(); if (r) { sfx.reveal(4); toast(`Monde complet : +${rewardTxt(r)}`, 'mythique'); action.run('map'); } });

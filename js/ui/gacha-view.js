@@ -11,7 +11,7 @@ import { FX, fxText } from '../data/runes-config.js';
 
 let root = null, banner = 'perso';
 const TABS = Object.fromEntries(['perso', 'armes', 'aube'].map((k) => [k, BANNERS[k].label]));
-const SOURCES = { armes: 'Fonderie noyée, boss, mini-boss et quêtes de la semaine. S\'il en manque, les cristaux complètent.', cles: 'Quêtes, donjons, boss, tour, expéditions et trésors de la carte. S\'il en manque, les cristaux complètent.', aube: 'Mini-boss, world boss, tour et expéditions profondes. Elles ne s\'achètent jamais.' };
+const SOURCES = { armes: 'Donjon d\'équipement, boss, mini-boss et quêtes de la semaine. S\'il en manque, les cristaux complètent.', cles: 'Quêtes, donjons, boss, tour, expéditions et trésors de la carte. S\'il en manque, les cristaux complètent.', aube: 'Mini-boss, world boss, tour et expéditions profondes. Elles ne s\'achètent jamais.' };
 
 function price(n) {
   const c = cost(banner, n);
