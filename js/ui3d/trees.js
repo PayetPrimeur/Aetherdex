@@ -5,7 +5,7 @@ import { FLORA, foliage } from './models.js';
 import { hash, lerp } from './light.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
-let seed = 1; const rnd = (a = 1, b = null) => { seed += 1.618; const h = hash(seed, 4.7); return b === null ? h * a : a + h * (b - a); };
+let lite = 0, seed = 1; const rnd = (a = 1, b = null) => { seed += 1.618; const h = hash(seed, 4.7); return b === null ? h * a : a + h * (b - a); };
 /** Case de la planche de feuillage. */
 const CELL = { feuillu: [0, 0], aiguilles: [0.5, 0], saule: [0, 0.5], fleurs: [0.5, 0.5] };
 
@@ -20,7 +20,7 @@ class Crown {
   }
   /** Une boule de feuillage écrasée : m cartes de taille k posées sur sa peau. mid : centre de l'arbre, pour que tout s'éclaire ensemble. */
   puff(x, y, z, rx, ry, m, k, mid = V(x, y - ry * 0.4, z), top = y + ry, low = y - ry, cell = 'feuillu') {
-    const spin = rnd(6.28);
+    const spin = rnd(6.28); if (lite) { m = Math.ceil(m * 0.5); k *= 1.36; }
     for (let j = 0; j < m; j++) {
       const v = 1 - 1.72 * (j + 0.5) / m, a = j * 2.39996 + spin, h = Math.sqrt(1 - v * v), d = V(Math.cos(a) * h, v, Math.sin(a) * h), c = V(x + d.x * rx * rnd(0.74, 0.98), y + d.y * ry * rnd(0.74, 0.98), z + d.z * rx * rnd(0.74, 0.98));
       const face = V(d.x, d.y * 0.8 + 0.42, d.z).add(V(rnd(-0.45, 0.45), rnd(-0.3, 0.3), rnd(-0.45, 0.45))).normalize(), side = V().crossVectors(UP, face).normalize(), f = V().crossVectors(face, side), t = rnd(6.28), s = k * rnd(0.8, 1.22) * (1.08 - Math.max(0, d.y) * 0.16);
@@ -88,6 +88,6 @@ const mats = {}; const leaf = (key, pal, wind) => (mats[key] ||= foliage('feuill
 export const toneOf = (m, kind) => (m === 'Couronne' ? leaf('c' + kind, TONES[kind] || TONES.fleuri, 0.07) : m === 'Petales' ? leaf('p' + kind, PETALS[kind] || PETALS.fleuri, 0.07) : null);
 /** Range chaque arbre dans la réserve de modèles, sous le nom « a_essence ». */
 export function grow() {
-  for (const [k, f] of Object.entries(MAKE)) { if (FLORA['a_' + k]) continue; seed = k.length * 31 + k.charCodeAt(0) * 7; const { w, c } = f(); FLORA['a_' + k] = [...(w ? [{ g: w.done(), m: k === 'bouleau' ? 'Bark_DeadTree' : 'Bark_NormalTree' }] : []), { g: c.done(), m: 'Couronne' }, ...(c.fl ? [{ g: c.fl.done(), m: 'Petales' }] : [])]; }
+  for (const [k, f] of Object.entries(MAKE)) for (lite of [0, 1]) { const id = (lite ? 'b_' : 'a_') + k; if (FLORA[id]) continue; seed = k.length * 31 + k.charCodeAt(0) * 7; const { w, c } = f(); FLORA[id] = [...(w ? [{ g: w.done(), m: k === 'bouleau' ? 'Bark_DeadTree' : 'Bark_NormalTree' }] : []), { g: c.done(), m: 'Couronne' }, ...(c.fl ? [{ g: c.fl.done(), m: 'Petales' }] : [])]; }
 }
 grow();

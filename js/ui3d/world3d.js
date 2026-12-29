@@ -81,7 +81,7 @@ const TREES = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin'
 /** Buissons : [modèle, taille]. */
 const BUSH = { buisson: ['buisson', 1], hortensia: ['fleuri', 0.95], rosier: ['fleuri', 0.95], baies: ['fleuri', 0.85], bruyere: ['fleuri', 0.6] };
 const LOW = { fougere: ['Fern_1', 0.13], hortensia: ['Bush_Common_Flowers', 0.6], rosier: ['Bush_Common_Flowers', 0.6], baies: ['Bush_Common', 0.58], buisson: ['Bush_Common', 0.68], spores: ['Mushroom_Laetiporus', 0.5], fleurs: ['Flower_3_Group', 0.34], lys: ['Flower_4_Group', 0.3], bruyere: ['Bush_Common_Flowers', 0.42], clochette: ['Flower_4_Group', 0.28], tournelune: ['Flower_3_Group', 0.4], roseau: ['Plant_1', 0.75], champignon: ['Mushroom_Common', 1.6], rocher: ['Rock_Medium_1', 0.42], tronc: ['Rock_Medium_3', 0.34], souche: ['Rock_Medium_2', 0.36], nenuphars: ['Plant_7_Big', 0.8], morsure: ['Rock_Medium_2', 0.3], soleil: ['Rock_Medium_3', 0.36] };
-const CELL = 340, plots = new Map(), at = new T.Object3D();
+const CELL = 480, plots = new Map(), at = new T.Object3D();
 /** Range une plante dans son carré de terrain. */
 function plant(kind, x, y, s, turnY, mat, cast, part = null, tilt = 0, dy = 0) {
   const id = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`; at.position.set(x * M, height(x, y) + dy, y * M); at.rotation.set(tilt, turnY, tilt * 0.7); at.scale.setScalar(s); at.updateMatrix();
@@ -95,7 +95,7 @@ function forest() {
   const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }), Leaves_NormalTree_C: leafOf('Leaves_NormalTree_C', 'buisson', 0.03), Leaves_TwistedTree_C: leafOf('Leaves_TwistedTree_C', 'chene', 0.03) }, low = (m) => st[m], white = painted('Bark_DeadTree', { moss: 0.1, see: true, tint: '#fffaf0', bark: 0 }), feet = [], wood = (m) => !!BARK[m];
   for (const q of World.map().props) {
     const t = TREES.has(q.kind), b = BUSH[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
-    if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = q.s, deep = o < -185; plant('a_' + q.kind, q.x, q.y, s, turnY, (m) => (q.kind === 'bouleau' && BARK[m] ? white : BARK[m]) || toneOf(m, q.kind), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
+    if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = q.s, deep = o < -185; plant((o < -110 ? 'b_' : 'a_') + q.kind, q.x, q.y, s, turnY, (m) => (q.kind === 'bouleau' && BARK[m] ? white : BARK[m]) || toneOf(m, q.kind), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
     else if (b) { if (openness(q.x, q.y) > 16) continue; plant('a_' + b[0], q.x, q.y, b[1] * q.s, turnY, (m) => toneOf(m, m === 'Petales' ? q.kind : b[0]), true, null, 0, -0.05); feet.push([q.x, q.y, 52 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
