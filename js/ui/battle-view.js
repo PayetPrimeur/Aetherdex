@@ -17,7 +17,8 @@ import * as Duel from './duel.js';
 import { draggable } from './drag.js';
 import { lootHtml, spoils } from './arena-view.js';
 import { classChip, heroLine } from './hero-view.js';
-import { traitText } from '../data/zones-config.js';
+import { CHAPTERS } from '../data/story-config.js';
+import { EXTRAS, MINIBOSS, traitText } from '../data/zones-config.js';
 import * as Exp from '../systems/expedition.js';
 import { LESSONS } from '../data/lessons.js';
 
@@ -106,7 +107,21 @@ function build() {
   document.body.classList.add('fight');
   el = { d, time: $('#bt-time'), cut: $('#cut'), end: $('#bt-end'), ults: [...$('#ults').children] };
   $('#field').addEventListener('pointerdown', (e) => { const uid = Duel.pickFoe(e.clientX, e.clientY); if (uid) { K.setFocus(uid); Duel.setFocus(C.battle?.focus); haptic(); } });
-  buttons();
+  seat = null; buttons(); say(0, 4.5);
+}
+/** Ce que dit un boss, dans un nuage au-dessus de lui. Le combat continue : personne n'a rien à toucher. */
+const wordsOf = (name) => (Object.values(MINIBOSS).find((m) => m.name === name) || Object.values(EXTRAS).map((x) => x.expedition?.boss).find((m) => m?.name === name) || CHAPTERS.find((c) => c.boss === name))?.say;
+let bark = null, seat = null;                              // seat : dernière place connue du boss, même tombé
+function say(i, secs) {
+  const u = C.battle?.units.find((k) => k.side && k.boss), text = u && C.ctx.key !== 'prologue' && wordsOf(u.sp.name)?.[i]; if (!text) return;
+  bark?.n.remove(); const n = document.createElement('div'); n.className = 'coach voice-of bark'; n.innerHTML = `<div class="tip"><b class="who">${esc(u.sp.name)}</b><p>${esc(text)}</p></div>`;
+  el.d.querySelector('.bt').append(n); bark = { n, uid: u.uid, until: performance.now() + secs * 1000 };
+}
+function barking() {
+  const chief = C.battle.units.find((k) => k.side && k.boss); if (chief) seat = Duel.boxOf(chief.uid) || seat;
+  if (!bark) return; if (!bark.n.isConnected || performance.now() > bark.until) { bark.n.remove(); bark = null; return; }
+  const o = seat; if (!o) return; const tip = bark.n.firstElementChild, w = tip.offsetWidth, h = tip.offsetHeight, x = Math.max(40, Math.min(innerWidth - w - 40, o.x - w / 2)), y = Math.max(120, o.y - o.h - h - 50);
+  tip.style.transform = `translate(${x}px, ${y}px)`; tip.style.setProperty('--tail', `${Math.max(24, Math.min(w - 24, o.x - x))}px`);
 }
 function buttons() {
   $('#bt-speed').textContent = `×${S.settings.speed}`;
@@ -136,7 +151,7 @@ on('battle', (events) => {
 export function frame() {
   if (prep) return follow();
   if (!el || !C.battle) return;
-  const b = C.battle, left = `${Math.max(0, Math.ceil(b.time - b.t))} s${b.endless ? `, ${fmt(b.score)} dégâts` : ''}`;
+  barking(); const b = C.battle, left = `${Math.max(0, Math.ceil(b.time - b.t))} s${b.endless ? `, ${fmt(b.score)} dégâts` : ''}`;
   if (el.time.textContent !== left) el.time.textContent = left;
   if (C.ctx.key !== 'prologue') Duel.setFocus(b.focus);
   for (const n of el.ults) {
@@ -152,7 +167,7 @@ on('battleStart', build);
 // Le dernier coup se voit au ralenti, l'équipe fête sa victoire, puis le résultat arrive.
 on('battleEnd', (r) => {
   if (!el) return;
-  result = r; el.d.querySelector('.bt').classList.add('over');
+  result = r; el.d.querySelector('.bt').classList.add('over'); if (r.win) say(1, 2.8);
   if (r.key === 'vague' && r.win) { gather(r.loot); if (r.floor % RUSH) return onward(r); }
   setTimeout(() => { if (result === r) Duel.finish(r.win); }, 650);
   endT = setTimeout(() => { if (el && result === r) verdict(r); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2900);

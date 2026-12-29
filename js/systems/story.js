@@ -3,6 +3,9 @@ import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import * as W from '../data/world-config.js';
 import { CHAPTERS, NPCS, QUESTS } from '../data/story-config.js';
+import { MEMORIES, TALES, TALE_REWARD } from '../data/tales-config.js';
+import { SITES } from '../data/explore-config.js';
+import { all } from '../data/characters.js';
 import { grant, track } from './progression.js';
 import * as World from './world.js';
 import * as Zones from './zones.js';
@@ -57,7 +60,18 @@ export function spots(q = current()) {
   if (q?.kind !== 'find' || stateOf(q) !== 'cours') return [];
   return spotsOf(q).filter((s) => !S.story.found.includes(s.i));
 }
-export const spotsOf = (q) => q.spots.map((text, i) => ({ i, id: `lieu${i}`, text, ...World.slot(`find-${q.id}-${i}`) }));
+/** Un point libre au bord d'une clairière qui existe déjà. n : pour en poser plusieurs autour du même lieu. */
+const nooks = new Map();
+export function beside(key, n = 0) {
+  const id = `${key}/${n}`; if (nooks.has(id)) return nooks.get(id);
+  const s = World.slot(key), zone = World.zoneAt(s.x, s.y);
+  for (const d of [s.r * 0.72, s.r * 0.95, s.r * 0.55, s.r * 1.1, 40]) for (let k = 0; k < 12; k++) {
+    const a = 0.9 + n * 2.09 + k * 0.52, x = Math.round(s.x + Math.cos(a) * d), y = Math.round(s.y + Math.sin(a) * d);
+    if (World.zoneAt(x, y) === zone && World.dry(x, y)) { nooks.set(id, { x, y }); return { x, y }; }
+  }
+  return { x: s.x, y: s.y };
+}
+export const spotsOf = (q) => q.spots.map((text, i) => ({ i, id: `lieu${i}`, text, ...(q.at ? beside(q.at[i], i) : World.slot(`find-${q.id}-${i}`)) }));
 export function find(i) {
   const s = spots().find((k) => k.i === i);
   if (!s) return null;
@@ -90,3 +104,31 @@ export function objective() {
   if (q.kind === 'boss') { const g = guardian(); return g ? { x: g.x, y: g.y, text: g.chapter.boss } : camp; }
   return camp;
 }
+
+/* ---------- Les histoires des personnages ---------- */
+const placeName = (key) => World.landmarks.find((l) => `mark-${l.id}` === key)?.name || SITES.find((x) => x.id === key)?.name;
+const step = (t) => S.story.tales[t.who] || 0;
+/** Personnage de la collection, par sa clé, ou null. */
+export const owned = (key) => { const c = all().find((k) => k.key === key); return c && S.mons[c.id] ? c : null; };
+/** Trouvailles qui attendent sur la carte. Elles ne se voient que de près. */
+export const tales = () => TALES.filter((t) => step(t) < t.steps.length && S.story.done.includes(t.after) && World.isOpen(t.zone)).map((t) => ({ tale: t, id: `conte-${t.who}`, ...beside(t.at[step(t)], 4) }));
+/** Lit une trouvaille. La première dit où aller ensuite, la dernière ouvre le souvenir. Renvoie { title, lines, end }. */
+export function read(who) {
+  const t = tales().find((k) => k.tale.who === who)?.tale;
+  if (!t) return null;
+  const i = step(t), end = i + 1 >= t.steps.length, lines = [...t.steps[i]];
+  S.story.tales[who] = i + 1;
+  if (!end) lines.push(`Des traces repartent d'ici. Elles vont vers ${lower(placeName(t.at[i + 1]))}.`);
+  else { const c = owned(who); if (c) lines.push(...t.own.map((l) => [c.name, l])); grant(TALE_REWARD); track('story'); }
+  changed('story'); emit('key');
+  return { title: t.title, lines, end };
+}
+const lower = (s) => s.replace(/^(L[ae]s?|L')(?=[ '’A-ZÀ-Ý])/, (m) => m.toLowerCase());
+/** Souvenir d'un personnage : { open, text } ou { open: false, zone } tant qu'il reste à découvrir. null s'il n'en a pas. */
+export function memoryOf(key) {
+  if (!Object.hasOwn(MEMORIES, key)) return null;
+  const q = QUESTS.find((k) => k.memory === key), t = TALES.find((k) => k.who === key), open = q ? S.story.done.includes(q.id) : step(t) >= t.steps.length;
+  return open ? { open, text: MEMORIES[key] } : { open, zone: W.ZONES[q ? zoneOf(q) : t.zone].name };
+}
+/** Ce que dit un habitant quand il n'a rien à demander : avant, une fois ses quêtes finies, puis quand le matin est revenu. */
+export const idleOf = (id) => NPCS[id].idle[beaten(1) && S.story.done.includes('mangeur') ? 2 : QUESTS.filter((q) => q.npc === id).every((q) => S.story.done.includes(q.id)) ? 1 : 0];

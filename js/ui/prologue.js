@@ -82,14 +82,14 @@ function together() {
 function hunger() {
   P.stage = 'fin'; K.C.hold = true; const b = boss(); b.hp = b.max * 0.31; for (const u of foes()) if (u !== b) { u.hp = 0; u.alive = false; emit('battle', [{ t: 'dead', u: u.uid }]); }
   later(0.7, () => { $('#battle .bt').classList.add('eaten'); say(b.uid, NIGHT.boss, () => {
-    const order = ['0-3', '0-2', '0-4', '0-0'];
+    const order = ['0-3', '0-2', '0-1', '0-0'];
     emit('battle', [{ t: 'act', u: b.uid, kind: 'ult', name: NIGHT.devour, to: null, aim: order[0] }]); haptic('heavy');
     order.forEach((uid, i) => later(i ? 0.62 : 0.95, () => fall(uid)));
-    later(1.2, () => say('0-1', NIGHT.last, () => {
-      later(0.2, () => emit('battle', [{ t: 'act', u: '0-1', kind: 'active', name: '', to: b.uid, aim: b.uid }]));
-      later(0.42, () => emit('battle', [{ t: 'hit', u: b.uid, by: '0-1', v: 1, crit: false, aff: 0.5 }]));
-      later(0.8, () => emit('battle', [{ t: 'act', u: b.uid, kind: 'active', name: '', to: '0-1', aim: '0-1' }]));
-      later(0.42, () => fall('0-1'));
+    later(1.2, () => say('0-4', NIGHT.last, () => {
+      later(0.2, () => emit('battle', [{ t: 'act', u: '0-4', kind: 'active', name: '', to: b.uid, aim: b.uid }]));
+      later(0.42, () => emit('battle', [{ t: 'hit', u: b.uid, by: '0-4', v: 1, crit: false, aff: 0.5 }]));
+      later(0.8, () => emit('battle', [{ t: 'act', u: b.uid, kind: 'active', name: '', to: '0-4', aim: '0-4' }]));
+      later(0.42, () => fall('0-4'));
       later(calm() ? 0.6 : 2, () => cards(NIGHT.close, finish));
     }));
   }); });

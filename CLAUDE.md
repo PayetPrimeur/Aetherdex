@@ -62,6 +62,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **Placer = glisser-déposer** (décision de Romain, `js/ui/drag.js`) : jamais « toucher puis remplacer ».
 - **Déferlante** (idée de Romain, clé `vague`, `js/data/dungeons.js`) : combats à la chaîne, ressources à chaque victoire, coffre avec une arme épique ou légendaire tous les 50. Aucun « Enchaîner » sur les combats de la carte.
 - **Victoire** : l'équipe danse face caméra, armes rangées. Jamais de sauts sur place.
+- **Histoire écrite** (Romain a confié toute l'écriture à Claude le 29 déc.) : la vérité du monde, les voix et les règles sont dans `docs/HISTOIRE.md`, à lire avant d'écrire une seule phrase. Quêtes et habitants dans `story-config.js`, histoires des légendaires, souvenirs et échanges dans `tales-config.js`, paroles de boss dans `zones-config.js` (`say`). Chaque personnage parle à sa façon. Aucun mot ne donne de genre au joueur.
 - **Histoire en mots simples** : qui on est, qui est l'ennemi, quoi faire. Pas de phrase énigmatique au début.
 - **Plein écran iPhone** : hauteurs avec `var(--H)` (`fullHeight()` dans `dom.js`), jamais `100vh` ni `100dvh`.
 - **Remise à zéro générale** : seulement si Romain la demande, `SEASON` + 1 dans `state.js`.

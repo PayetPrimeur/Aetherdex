@@ -86,7 +86,7 @@ function make() {
   /* Lieux cachés : loin du sentier principal, loin les uns des autres */
   W.ZONES.forEach((z, zone) => {
     const want = [[`mark-${z.id}`, 185], ...SITES.filter((s) => s.zone === zone).map((s) => [s.id, KINDS[s.kind].room]), ...DETOURS.filter((d) => d.zone === z.id).map((d) => [`det-${d.id}`, 125]), ...(EXTRAS[z.id] ? [[`exp-${z.id}`, 130]] : []),
-      ...QUESTS.filter((q) => q.kind === 'find' && NPCS[q.npc].zone === zone).flatMap((q) => q.spots.map((_, i) => [`find-${q.id}-${i}`, 75])), ...Array.from({ length: W.NODES_PER_ZONE.coffre }, (_, i) => [`${z.id}-coffre-${i}`, 62])].sort((a, b) => b[1] - a[1]);
+      ...QUESTS.filter((q) => q.kind === 'find' && !q.at && NPCS[q.npc].zone === zone).flatMap((q) => q.spots.map((_, i) => [`find-${q.id}-${i}`, 75])), ...Array.from({ length: W.NODES_PER_ZONE.coffre }, (_, i) => [`${z.id}-coffre-${i}`, 62])].sort((a, b) => b[1] - a[1]);
     const c = center(zone);
     for (const [key, r] of want) {
       let best = null, score = -1;

@@ -297,3 +297,10 @@ body:not(.open-menu) #quick-nav { translate: 0; }
 
 /* Safari n'étire pas un dessin seulement par ses bords : la taille des anneaux est donnée */
 #mini .ring-f { inset: auto; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); } #fold .ring-f { inset: auto; left: -4px; top: -4px; width: calc(100% + 8px) !important; height: calc(100% + 8px) !important; }
+
+/* L'illustration reste dans sa case : jamais devant un texte. */
+.scene > .idol { grid-template-rows: minmax(0, 1fr); overflow: hidden; } .scene > .idol > img { height: 100%; width: auto; max-width: 118%; animation: none; }
+/* Souvenir d'un personnage : son image en haut, son histoire en dessous. */
+.memo { grid-template-rows: auto minmax(120px, 1fr) auto auto; gap: 12px; max-width: 560px; overflow: hidden auto; scrollbar-width: none; background: linear-gradient(transparent 36%, #070a16e0 62%); }
+.memo .tale-m { font: 400 19.5px/1.42 var(--font); text-align: left; color: #f1edff; margin: 0; padding: 0 6px; text-wrap: pretty; } .memo .duo { display: grid; gap: 6px; padding: 10px 6px 0; border-top: 1px solid #b9b3ff3d; text-align: left; } .memo .duo p { margin: 0; font-size: 18px; } .memo .duo b { color: #cfc8ff; font-weight: 400; }
+@media (min-width: 600px) { .memo { background: none; } }

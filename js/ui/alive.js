@@ -14,6 +14,7 @@ const SHED = {
 };
 const GLEAM = { clochette: '#e5ecff', champigeant: '#d9fbff', champignon: '#ffe9c9', cristal: '#c9f4ff' };
 const NAMES = { barque: 'La Barque des vergers', geantdort: 'Le Géant qui rêve', source: 'La Source claire', horloge: 'L\'Horloge sans heure', escalier: 'L\'Escalier de nulle part', aurore: 'Les Éclats d\'aurore' };
+const WORDS = { barque: 'Six places. Elle n\'a jamais servi.', geantdort: 'Il sourit. Il doit rêver d\'avant.', source: 'Ondeline y a bu. L\'eau s\'en souvient.', horloge: 'Elle s\'est arrêtée la dernière nuit.', escalier: 'Il mène quelque part. Pas encore.', aurore: 'Des morceaux du dernier matin.' };
 const TREES = new Set(['chene', 'bouleau', 'cerisier', 'saule', 'arbrelune', 'erable', 'tordu', 'geant', 'sapin', 'arbre', 'hetre', 'pommier', 'peuplier', 'pin']);
 const shaken = new Map(), met = new Set();               // plante → { t, p }
 let bits = [], birds = [], flies = [], fish = [], ripples = [], clock = 0, wait = 3, hush = 0;
@@ -57,7 +58,7 @@ export function pick(px, py, art) {
 export function wonder(q, banner) {
   shake(q, 1); sfx.reveal(3); haptic();
   if (!calm.matches) for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28); bits.push({ x: q.x + Math.cos(a) * rnd(20, 110), y: q.y + Math.sin(a) * 30, h: rnd(0, 90), vx: Math.cos(a) * 14, vh: rnd(30, 110), c: ['#ffe7a6', '#cfe9ff', '#ffc9e4'][i % 3], r: rnd(1.8, 4.2), d: rnd(1.2, 3), t: 0, glow: true }); }
-  if (!met.has(q.kind)) { met.add(q.kind); banner(NAMES[q.kind]); }
+  if (!met.has(q.kind)) { met.add(q.kind); banner(NAMES[q.kind], WORDS[q.kind]); }
 }
 export const isWonder = (q) => !!NAMES[q.kind];
 

@@ -3,7 +3,7 @@
 export const LEGENDS = [501, 524, 518, 539, 553];        // Orsalde, Vaelric, Éolan, Ondeline, Liorelle
 export const NIGHT = {
   // [phrase, image art/intro/scene-n]
-  open: [['Le Mangeur d\'aubes dévore la lumière du monde. Là où elle s\'éteint, la brume avance.', 1], ['Cinq héros vont tenter de l\'arrêter. Ce soir, tu les diriges.', 2]],
+  open: [['Un monstre, le Mangeur d\'aubes, est venu prendre tous les matins du monde.', 1], ['Cinq amis partent l\'arrêter. Cette nuit, c\'est toi qui les diriges.', 2]],
   // Le placement, joué pour de vrai
   place: 'Cinq héros se battent ensemble. À toi de les placer.',
   front: 'Devant, deux places. Les coups tombent ici : mets les plus solides.',
@@ -17,8 +17,8 @@ export const NIGHT = {
   focus: 'Touche un ennemi : toute l\'équipe le vise.',
   all: 'Il faiblit. Tous ensemble !',
   press: 'Tout le monde est prêt. Lance les ultimes !',
-  boss: 'Vous brillez si fort. J\'ai faim.',
+  boss: 'Rentrez chez vous. Je n\'ai pas le droit de m\'arrêter.',
   devour: 'La dernière aube',
-  last: 'On a perdu. Mais un jour, quelqu\'un nous rappellera.',
-  close: [['Les cinq héros sont tombés. Le monstre a éteint toutes les lanternes.', 1], ['Mais leur force n\'est pas morte. Elle dort dans des Sphères, et attend qu\'on la réveille.', 3], 'Cent ans plus tard, dans ton monde à toi.'],
+  last: 'Attendez ! J\'avais presque trouvé.',
+  close: [['Ils sont tombés cette nuit-là. Depuis, le matin ne vient plus, et la brume avance.', 1], ['Quelqu\'un a gardé leur histoire dans des Sphères. Il faut juste savoir les ouvrir.', 3], 'Cent ans plus tard, dans ton monde à toi.'],
 };

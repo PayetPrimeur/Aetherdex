@@ -103,6 +103,8 @@ export function stones(b) {
   return b.stones;
 }
 /** Vrai si on peut se tenir là. */
+/** Terrain où l'on tient debout, que la zone soit ouverte ou non. */
+export const dry = (x, y) => openness(x, y) > -40 && T.depthOf(x, y) <= -13;
 export const free = (x, y) => { const p = { x, y }; return allowed(x, y) && (T.depthOf(x, y) <= -13 || !!T.deckAt(x, y, -8)) && move(p, 0, 0) < 0.6; };
 export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed(); }
 /** Position de départ valide, même après une mise à jour de la carte. */
