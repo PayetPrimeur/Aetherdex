@@ -27,6 +27,7 @@ import { outfit } from './systems/gear.js';
 import * as Dungeons from './ui/dungeons-view.js';
 import * as Intro from './ui/intro-view.js';
 import { announce } from './ui/hero-view.js';
+import * as Shop from './ui/daily-view.js';
 import * as Quests from './ui/quests-view.js';
 import './ui/expedition-view.js';
 import './ui/settings-view.js';
@@ -39,11 +40,12 @@ const VIEWS = {
   runes:      { label: 'Forge',      mod: Runes,      on: ['runes'] },
   equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
   donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
+  boutique:   { label: 'Boutique',   mod: Shop,       on: ['stage'] },
   quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
 };
-const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur' };
-const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene']);          // écrans qui tiennent sans défiler
-const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'] };
+const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur', boutique: 'tente' };
+const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene', 'boutique']);          // écrans qui tiennent sans défiler
+const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'], boutique: ['gold', 'crystals'] };
 let current = null;
 const dirtyViews = new Set();
 

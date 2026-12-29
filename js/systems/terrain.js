@@ -42,6 +42,8 @@ function curve(pts) {
 }
 
 /* ---------- Champ d'ouverture : positif = dégagé, négatif = profondeur dans la forêt ---------- */
+/** Largeur des chemins : de vraies routes, pas des couloirs (demande de Romain). */
+export const WIDE = 1.36;
 export const GRID = 40, THICK = -88;                       // au-delà de THICK, la forêt ne se traverse plus
 const NX = W.WIDTH / GRID + 1, NY = W.HEIGHT / GRID + 1, FLOOR = -400;
 
@@ -157,7 +159,7 @@ function make() {
   }
   for (const r of rivers) r.pts.forEach((p, i) => { p.w = r.w * (1 + 0.16 * Math.sin(i * 0.31)); splat(p.x, p.y, p.w, wet); splat(p.x, p.y, p.w + 34); });
   for (const t of trails) {
-    let run = null; const w = t.main ? 46 : 33;
+    let run = null; const w = t.main ? 60 : 44;
     const close = () => { if (run && run.length > 2 && !(run.deep < 4)) { const c = run[run.length >> 1], twin = bridges.find((b) => dist(b.pts[b.pts.length >> 1], c) < 110); bridges.push({ pts: run, w, main: !!t.main, kind: twin ? 'gue' : t.main ? 'pont' : ['cordes', 'gue', 'rondin'][bridges.length % 3], zone: t.zone }); } run = null; };
     for (let i = 0; i < t.pts.length; i++) { const a = t.pts[i], b = t.pts[i + 1] || a; for (let k = 0; k < 2; k++) { const p = { x: a.x + (b.x - a.x) * k / 2, y: a.y + (b.y - a.y) * k / 2 }, q = sample(wet, p.x, p.y); if (q > -30) { run ||= Object.assign([], { deep: -99 }); run.deep = Math.max(run.deep, q); run.push(p); } else close(); } }
     close();
@@ -174,7 +176,7 @@ function make() {
     }
   });
   for (const d of ponds) for (let k = 0; k < 5; k++) splat(d.x + Math.cos(k * 1.3) * d.r * 0.35, d.y + Math.sin(k * 1.3) * d.r * 0.35, d.r * 0.75);
-  for (const t of trails) t.pts.forEach((p, i) => splat(p.x, p.y, t.w * (1 + 0.22 * Math.sin(i * 0.7 + p.x / 90))));
+  for (const t of trails) t.pts.forEach((p, i) => splat(p.x, p.y, t.w * WIDE * (1 + 0.22 * Math.sin(i * 0.7 + p.x / 90))));
   for (const d of [...discs.filter((q) => q.key !== 'camp'), ...glades]) for (let k = 0; k < 7; k++) { const a = k * 0.9, o = k ? d.r * 0.22 : 0; splat(d.x + Math.cos(a) * o, d.y + Math.sin(a) * o, d.r * (k ? 0.86 : 1)); }
   for (const s of Object.values(slots)) for (const f of s.fires || []) splat(f.x, f.y, 66);
 
@@ -237,6 +239,18 @@ function make() {
     for (const [kind, n] of Object.entries(W.NODES_PER_ZONE)) for (let k = 0; k < n; k++) { const id = `${z.id}-${kind}-${k}`; nodes.push({ id, kind, zone, ...(kind === 'coffre' ? { x: slots[id].x, y: slots[id].y } : edge(zone, -40, 26, 30)) }); }
     for (let i = 0; i < GLOWS; i++) glows.push({ id: `${z.id}-l${i}`, zone, ...edge(zone, -62, -14, 20) });
   });
+  /* ---------- La vue d'abord (demande de Romain) ----------
+     Toutes les plantes restent. Seuls les arbres qui passeraient au-dessus du personnage rapetissent, juste assez pour laisser voir le chemin :
+     la caméra regarde depuis le sud, un arbre cache donc ce qui est au nord de lui, sur une longueur proportionnelle à sa taille. */
+  const TALL = new Set(Object.values(W.GROVES).flatMap((v) => Object.keys(v.trees))), path = (x, y) => at(x, y) > -6;
+  for (const p of props) {
+    if (!TALL.has(p.kind)) continue;
+    let up = 999, near = 999;
+    for (let d = 20; d <= 380 && up > 900; d += 20) for (const e of [-50, 0, 50]) if (path(p.x + e, p.y - d)) up = d;
+    for (let r = 20; r <= 180 && near > 900; r += 20) for (let a = 0; a < 6.2; a += 0.785) if (path(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)) near = r;
+    p.s = Math.max(0.34, Math.min(p.s, up / 290, near / 135));
+  }
+
   return { field, wet, rivers, bridges, trails, discs, slots, props, nodes, glows, along, beside };
 }
 function sample(f, x, y) {

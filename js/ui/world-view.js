@@ -11,10 +11,12 @@ import * as Story from '../systems/story.js';
 import { NPCS } from '../data/story-config.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
-import { readyCount } from '../systems/quests.js';
+import { readyCount, readyToday } from '../systems/quests.js';
 import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
+import * as Daily from '../systems/daily.js';
+import { menuArt, menuColor } from './menu-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
 import * as Duel from './duel.js';
@@ -41,7 +43,7 @@ let walking = false, steps = [], bits = [], lastZone = null, saveT = 0;
 const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]') || !!speech();
+const blocked = () => document.body.classList.contains('panel') || document.body.classList.contains('open-menu') || !!document.querySelector('dialog[open]') || !!speech();
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
@@ -97,7 +99,7 @@ function drag(e) {
 }
 function up(e) {
   if (!stick || e.pointerId !== stick.id) return;
-  const tap = !stick.on && !(Math.hypot(e.clientX - REST(), e.clientY - (VH - 128)) < 60); stick = null;   // toucher le rond ne fait pas marcher
+  const tap = !stick.on && !(Math.hypot(e.clientX - REST(), e.clientY - (VH - 196)) < 60); stick = null;   // toucher le rond ne fait pas marcher
   if (!tap || e.type === 'pointercancel') return;
   // Toucher un lieu ou un personnage : on y marche, puis on interagit. Le plus proche de la caméra l'emporte.
   const hit = things().map((t) => [t, C.project(t.x, t.y)]).filter(([t, q]) => q && Math.abs(q.x - e.clientX) < Math.max(26, 66 * q.s) && e.clientY < q.y + 34 * q.s && e.clientY > q.y - Math.max(40, (t.view ? 170 : t.foe ? 150 : 105) * q.s)).sort((a, b) => b[1].s - a[1].s)[0]?.[0];
@@ -163,13 +165,19 @@ function reward(n, r) {
 }
 
 /* ---------- Affichage tête haute ---------- */
-/** Petits gestes dessinés dans la bulle. */
-const DO = { talk: '<path d="M4 5h16v11H11l-5 4v-4H4Z"/><path d="M8 10.5h.1M12 10.5h.1M16 10.5h.1"/>', fight: '<path d="M5 4l10 10M19 4 9 14M7 17l3-3M17 17l-3-3M5 19l2-2M19 19l-2-2"/>', door: '<path d="M6 20V10a6 6 0 0 1 12 0v10ZM14 14v.1"/>', eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>', hand: '<path d="M8 13V6a1.6 1.6 0 0 1 3.200 0v5V4.600a1.600 1.600 0 0 1 3.200 0V11 6.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6c-3 0-4.500-1.500-6.500-5L4 13.500a1.500 1.500 0 0 1 2.500-1.500Z"/>' };
+/** Petits dessins à l'encre, d'une seule couleur, posés dans le nuage (décision de Romain : réalistes, petits, unicolores, jamais de pastille). */
+const DO = {
+  talk: `<path d="M13.5 33.1L13.6 31L14.6 28.1L15.9 25.2L17.2 22.3L18.7 19.6L20.4 17L21 19.6L22.1 14.5L24 12.1L26 9.9L28.1 7.8L30.4 6.2L30.6 9.6L32.7 5L35 4.1L37.4 3.7L39.7 3.6L42 4L43 3L42 4L42.6 6.6L42.8 8.9L42.5 11L41.9 12.8L29.7 18.8L40.7 14.5L39 16L36.9 17.5L34.5 19L30.3 17.3L32 20.5L29.5 22.2L26.8 23.9L30.2 16.6L24.2 25.7L21.4 27.6L18.7 29.7L16 31.9Z" stroke-width=".6"/><path d="M14.5 31.3L14.6 28.5M17.3 27L17.2 23M20.4 22.9L20.4 17.8M23.8 19L24 13.1M27.6 15.2L28.1 8.9M31.6 11.6L32.5 5.9M35.9 8.2L37.1 4.3M14.5 31.3L18.1 29.9M17.3 27L23.2 25.9M20.4 22.9L28.2 22.3M23.8 19L33 19M27.6 15.2L37.4 15.9M31.6 11.6L40.4 12.7M35.9 8.2L41.8 8.8" stroke="#fbfbff" fill="none" stroke-width=".7"/><path d="M12.2 35.4 L16.3 28.6 L21 22.2 L26.5 16.3 L32.6 10.8 L38.6 6.3" stroke="#fbfbff" fill="none" stroke-width="1.3"/><path d="M8.6 43.5 L10.4 39.1 L12.2 35.4 L14.3 31.7" fill="none" stroke-width="2.4"/><path d="M6.500 46.500 9 42l1.500 1Z"/>`,
+  fight: `<g transform="translate(24 0) scale(1 1) translate(-24 0)"><path d="M43.500 3.500 41 11 17.800 34.200l-3-3L38 8Z" stroke-width=".5"/><path d="M39.500 8.500 18 30" stroke="#fbfbff" fill="none" stroke-width="1"/><path d="M9.500 27.500c1.500-.8 2.700-.3 3.400.6l7.800 7.800c1 .8 1.400 2 .6 3.400-1.200-.3-1.900-.9-2.600-1.700L11.200 30.200c-.9-.7-1.500-1.500-1.700-2.700Z" stroke-width=".4"/><path d="m13 33.500 2.500 2.500-6.300 6.300-2.500-2.500Z" stroke-width=".4"/><path d="m11.800 35 2.200 2.200M10 36.800l2.200 2.200M8.300 38.500l2.200 2.200" stroke="#fbfbff" fill="none" stroke-width=".8"/><circle cx="6.700" cy="42.300" r="2.500" stroke="none"/></g><path d="M20.500 24 24 20.500 27.500 24 24 27.500Z" fill="#fbfbff" stroke="none" opacity=".0"/><g transform="translate(24 0) scale(-1 1) translate(-24 0)"><path d="M43.500 3.500 41 11 17.800 34.200l-3-3L38 8Z" stroke-width=".5"/><path d="M39.500 8.500 18 30" stroke="#fbfbff" fill="none" stroke-width="1"/><path d="M9.500 27.500c1.500-.8 2.700-.3 3.400.6l7.800 7.800c1 .8 1.400 2 .6 3.400-1.200-.3-1.900-.9-2.600-1.700L11.200 30.200c-.9-.7-1.500-1.500-1.700-2.700Z" stroke-width=".4"/><path d="m13 33.500 2.500 2.500-6.300 6.300-2.500-2.500Z" stroke-width=".4"/><path d="m11.800 35 2.200 2.200M10 36.800l2.200 2.200M8.300 38.500l2.200 2.200" stroke="#fbfbff" fill="none" stroke-width=".8"/><circle cx="6.700" cy="42.300" r="2.500" stroke="none"/></g>`,
+  door: `<path fill-rule="evenodd" d="M7 44V21C7 10.500 14 4 24 4s17 6.500 17 17v23h-7V22c0-6.500-4-11-10-11s-10 4.500-10 11v22Z" stroke-width=".5"/><path d="M24 3.500V11M16.500 5.500l2.800 6.800M31.500 5.500l-2.800 6.800M10.500 11l5 4.800M37.500 11l-5 4.800M7 19.500h7M34 19.500h7M6.500 27.500H14M34 27.500h7.500M6.500 35.500H14M34 35.500h7.500" stroke="#fbfbff" fill="none" stroke-width="1"/><path d="M16.500 44V22c0-5 3-8.500 7.500-8.500V44Z" stroke-width=".4"/><path d="M19 17.500V44M21.600 14.500V44" stroke="#fbfbff" fill="none" stroke-width=".7"/><circle cx="22.700" cy="30" r=".9" fill="#fbfbff" stroke="none"/><path d="M4 45.500h40" fill="none" stroke-width="1.800"/>`,
+  eye: `<path fill-rule="evenodd" d="M18.500 4a14.500 14.500 0 1 0 0 29 14.500 14.500 0 0 0 0-29Zm0 3.400a11.100 11.100 0 1 1 0 22.200 11.100 11.100 0 0 1 0-22.200Z" stroke-width=".3"/><path d="M11 18c.4-4 2.800-6.800 6.500-7.500M12.500 21.500c.3.900.7 1.600 1.200 2.200" fill="none" stroke-width="1.300"/><path d="m28 30.500 2.500-2.500 3 3-2.500 2.500Z" stroke-width=".4"/><path d="m31.500 34.500 3-3 9.300 9.500c1.500 2.200-.8 4.600-3 3Z" stroke-width=".5"/><path d="m34.500 34.500 6.500 6.500" stroke="#fbfbff" fill="none" stroke-width=".9"/>`,
+  hand: `<path d="M16.500 45c-.3-4-2.200-6.500-4.700-9.500-2.300-2.800-4.600-6-6.600-8.300-1.700-2.100.7-4.300 3-3.100 2 1 3.700 2.800 5.600 4.300L12 12.500c-.4-2.900 3.200-3.500 3.900-.7L18.700 23l-.3-15.200c0-3 4-3.100 4.300-.1l1.200 15 2.600-13.500c.6-2.800 4.300-2.200 4 .7L29 24.200l4.300-9.300c1.200-2.400 4.300-1.200 3.500 1.400-1.600 5.300-2.800 9.500-3.300 14.200-.4 5.500-2.300 8.500-2.300 14.500Z" stroke-width=".5"/><path d="M13.800 28.400c1.800 1.600 3 3.300 3.500 5.600M19 26c3-1.300 6.500-1.200 9.500.2M18.500 31.500c3.500-2.700 7.500-3 11.500-1.700M13 17.500l2.200-.5M18.500 14h3.800M25.600 16l3.600.7M31.800 20l3 1.200" stroke="#fbfbff" fill="none" stroke-width=".9"/>`,
+};
 /** La bulle reste collée à ce qu'elle désigne : à droite s'il y a la place, sinon à gauche. */
 function placeBubble() {
   const el = $('#prompt'); if (!near || el.hidden) return;
   const o = C.project(near.sx ?? near.x, near.sy ?? near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
-  const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 20, o.y - h * 0.62));
+  const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 120, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
 /** Ce qui est à portée de main, pour le guide. */
@@ -181,7 +189,7 @@ function prompt() {
   el.hidden = !near;
   if (!near) return;
   const icon = near.npc ? 'talk' : near.foe ? 'fight' : near.view || near.gate ? 'door' : near.spot ? 'eye' : 'hand', name = near.tag ? '' : near.name;
-  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
+  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
   placeBubble();
 }
 let bannerT = 0;
@@ -200,15 +208,23 @@ function compass() {
 const REST = () => 82;
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
-const HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9"/></svg>';
-/** Toutes les activités du hameau, plus la forge des runes : on y accède d'où qu'on soit, sans bouger. */
+/** Le menu : une colonne de petits nuages qui flottent devant le monde (décision de Romain). D'abord les héros, puis les combats, puis les gains, puis les outils. */
+const ISLES = ['collection', 'equipement', 'donjons', 'quetes', 'arene', 'carte', 'reglages'];
+/** Sous le pouce : ce que l'on fait à chaque partie. En haut : ce qui change chaque jour. [dessin, action, nom, écran] */
+const DOCK = [['spheres', 'go', 'Invoquer'], ['vague', 'rush', 'Déferlante'], ['boutique', 'go', 'Boutique'], ['menu', 'fold', 'Menu']];
+const TODAY = [['evenement', 'events', 'Événements'], ['connexion', 'login', 'Connexion quotidienne'], ['jour', 'dayQuests', 'Quêtes du jour']];
 function quickNav() {
-  const seen = new Set(), l = [...W.PLACES.map((p) => [p.view, p.name])].filter(([v]) => !seen.has(v) && seen.add(v));
-  $('#quick-nav').innerHTML = l.map(([v, name]) => `<button class="named" data-act="go" data-to="${v}" data-view="${v}"><span class="round">${icon[v] || HOME}</span><small>${esc(name)}</small><span class="pip" hidden></span></button>`).join('');
+  const name = Object.fromEntries(W.PLACES.map((p) => [p.view, p.name]));
+  $('#quick-nav').innerHTML = ISLES.map((v, i) => { const tool = { carte: ['map', 'Carte'], reglages: ['settings', 'Réglages'] }[v]; return `<button class="isle" data-act="${tool ? tool[0] : 'go'}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}"><span class="obj">${menuArt(v)}</span><small>${esc(tool ? tool[1] : name[v])}</small><span class="pip" hidden></span></button>`; }).join('');
+  const thing = ([v, act, label], i, bare) => `<button class="thing" data-act="${act}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}" aria-label="${label}"><span class="obj">${menuArt(v)}</span>${bare ? '' : `<small>${label}</small>`}<span class="pip" hidden></span></button>`;
+  $('#dock').innerHTML = DOCK.map((d, i) => thing(d, i)).join(''); $('#today').innerHTML = TODAY.map((d, i) => thing(d, i, true)).join('');
+  $('#quick-nav').addEventListener('click', () => fold(false));                          // un lieu choisi, ou un toucher à côté : le menu se referme
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
-  $('#quick-nav [data-to="quetes"] .pip').hidden = $('#fold .pip').hidden = !readyCount();
+  const day = readyToday(), all = readyCount(), map = Explore.mapPip(), set = (q, on) => { const n = $(`${q} .pip`); if (n) n.hidden = !on; };
+  set('#quick-nav [data-to="quetes"]', all > day); set('#quick-nav [data-to="carte"]', map); set('#dock [data-to="menu"]', all > day || map);
+  set('#today [data-to="jour"]', day); set('#today [data-to="connexion"]', Daily.login().ready); set('#dock [data-to="boutique"]', Daily.gift());
 }
 
 /* ---------- Rendu ---------- */
@@ -300,7 +316,7 @@ function draw3d(dt) {
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
-    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId()) tags.push(t);
+    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId() && !document.body.classList.contains('open-menu')) tags.push(t);
     const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
     if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.sx, t.sy, t.id === 'lanterne' ? 112 : 126); }
     else if (t.gate) { three.place('barche', t.x, t.y, 0.8); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
@@ -463,21 +479,21 @@ function hud(p, tags) {
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement
-  const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 128;
+  const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 196;
   if (!blocked()) { g.globalAlpha = stick?.on ? 0.3 : 0.16; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = stick?.on ? 0.85 : 0.4; g.beginPath(); g.arc(jx + (stick?.dx || 0) * 52, jy + (stick?.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
 /** Hauteur de l'étiquette au-dessus du sol, selon ce qu'elle nomme. */
 const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
   const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.sx ?? t.x, t.sy ?? t.y, h); if (!o) return;
-  const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px Forum, serif`;
-  const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
+  const big = t.view || t.gate, px = big ? 21 : 16; g.font = `700 ${px}px Forum, serif`;
+  const w = g.measureText(t.tag).width;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
-  // Verre de nuit, filet d'or, pointes taillées
-  const l = o.x - w / 2, r = l + w, top = o.y - k, low = o.y + k; g.fillStyle = t.hot ? '#5a1c30d9' : '#0e1430cc'; g.strokeStyle = t.hot ? '#ff9d8a' : '#e8c987'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l, top); g.lineTo(r, top); g.lineTo(r + 8, o.y); g.lineTo(r, low); g.lineTo(l, low); g.lineTo(l - 8, o.y); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
+  // Écrit sur la scène, comme le nom du héros : ni plaque ni cadre
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#141534b8'; g.strokeText(t.tag, o.x, o.y + px * 0.35); g.lineWidth = 2.4; g.strokeStyle = '#141534'; g.strokeText(t.tag, o.x, o.y + px * 0.35);
+  g.fillStyle = t.hot ? '#ffc2b4' : '#fff1cd'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
-function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
+function mark(x, y, color = '#ffd257') { const b = y + Math.sin(clock * 3) * 4, k = 1 + Math.sin(clock * 5) * 0.08, l = g.createRadialGradient(x, b, 1, x, b, 26); l.addColorStop(0, '#fff6d0d0'); l.addColorStop(0.35, '#ffdf8a66'); l.addColorStop(1, '#ffdf8a00'); g.fillStyle = l; g.fillRect(x - 26, b - 26, 52, 52); g.fillStyle = color; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = (i % 2 ? 3.6 : i % 4 ? 9 : 14) * k; g.lineTo(x + Math.sin(a) * r, b - Math.cos(a) * r); } g.closePath(); g.fill(); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x, b, 2.6, 0, 7); g.fill(); }
 
 let closeUp = 1;
 /** Bulle de parole au-dessus de celui qui parle. */
@@ -544,8 +560,8 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); wake3d(); quickNav(); let was = ''; try { was = localStorage.getItem('aetherdex-menu'); } catch { /* navigation privée */ } fold(was === '1');
-  setInterval(() => { if (document.hidden) return; pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
+  World.place(); size(); wake3d(); quickNav(); fold(false);
+  setInterval(() => { if (document.hidden) return; pips(); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   World.discover();
   addEventListener('resize', () => size());
@@ -569,7 +585,7 @@ export function init() {
 }
 action('interact', () => near?.run());
 /** Le menu de gauche se déroule ou se range ; le choix est retenu sur cet appareil. */
-function fold(open) { document.body.classList.toggle('open-menu', open); $('#fold').setAttribute('aria-expanded', open); try { localStorage.setItem('aetherdex-menu', open ? '1' : ''); } catch { /* navigation privée */ } }
+function fold(open) { document.body.classList.toggle('open-menu', open); if (open) sfx.tap(); }
 action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

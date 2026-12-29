@@ -50,6 +50,8 @@ export function render(view) {
   view.innerHTML = `<div class="cliff"><div class="doors">${Object.keys(DUNGEONS).map(portal).join('')}</div>${card(o.at)}</div>`;
   refreshNeeds();
 }
+/** Raccourci du bas de l'écran : droit à la Déferlante. */
+action('rush', () => { o.at = 'vague'; if (root) render(root); action.run('go', { to: 'donjons' }); });
 action('toGate', ({ k }) => { o.at = k; render(root); });
 action('step', ({ k, d }) => { o.floor[k] = Math.min(K.maxFloor(k), Math.max(1, o.floor[k] + Number(d))); render(root); });
 action('gateInfo', ({ k }) => { const d = DUNGEONS[k], n = o.floor[k] || 1, gain = { forge: `${GEAR_PER_RUN} pièces, environ ${eclatGain(n)} éclats, parfois une clé de forge. Légendaires à partir de l'étage 4`, runes: `${RUNES_PER_RUN} runes et de la poussière. Mythiques à partir de l'étage 5`, eveil: `Environ ${essenceGain(n)} essences et des fragments`, tour: rewardTxt(towerReward(S.tower.floor)), vague: 'Or, poussière et éclats à chaque combat. Essences et fragments toutes les 10 victoires. Une arme sur quatre est légendaire', raid: S.raid.best ? `Ton rang : ${raidTier(S.raid.best)}` : 'Pas encore de record' }[k];
