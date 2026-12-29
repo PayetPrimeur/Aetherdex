@@ -31,7 +31,7 @@ import * as Zones from '../systems/zones.js';
 import * as Exp from '../systems/expedition.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { openExpedition } from './expedition-view.js';
-import { talk, look, speech } from './talk-view.js';
+import { tale, talk, look, speech } from './talk-view.js';
 import * as Explore from './explore-view.js';
 import { toast } from './toasts.js';
 import { FOLK, HERO, foeLook } from './folk.js';
@@ -58,6 +58,7 @@ function things() {
   const q = Story.current(), st = Story.stateOf(q);
   for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, tag: c.name, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
   for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
+  for (const k of Story.tales()) if (Math.hypot(k.x - S.world.x, k.y - S.world.y) < 300) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => tale(k.tale.who) });
   const gd = Story.guardian();
   if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', tag: gd.chapter.boss, hot: true, x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
   // Détours, expéditions et lanternes de zone

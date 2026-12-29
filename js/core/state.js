@@ -5,6 +5,7 @@ import { OFFERS } from '../data/daily-config.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
 import { TIPS } from '../data/tutorial.js';
+import { TALES } from '../data/tales-config.js';
 import { MAP_VERSION, WIDTH, ZONES } from '../data/world-config.js';
 import { GLOWS, PRIZES, SITES } from '../data/explore-config.js';
 import { byId } from '../data/characters.js';
@@ -49,7 +50,7 @@ function fresh() {
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
     exped: { best: {}, run: null },                        // profondeur atteinte par zone, expédition en cours
     world: { map: MAP_VERSION, x: 0, y: 0, nodes: {}, sites: {}, glows: [], prizes: {}, seen: '0'.repeat(SEEN_N), marks: [] },   // seen : cases de carte découvertes ; marks : monuments trouvés ; position, ressources prises {id: date}, lieux d'exploration {id: état}, lucioles, paliers de complétion réclamés
-    story: { done: [], on: null, found: [], bosses: [] },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre)
+    story: { done: [], on: null, found: [], bosses: [], tales: {} },  // quêtes finies, quête acceptée, lieux trouvés, gardiens vaincus (n° de chapitre), histoires des personnages {clé: trouvailles faites}
     quests: { day: '', week: '', daily: {}, weekly: {}, dailyBonus: false },   // {id: {n, done}}
     ach: {},                                               // {id: nb de paliers réclamés}
     stats: {},                                             // compteurs à vie
@@ -107,7 +108,7 @@ export function hydrate(raw) {
   }
   const st = obj(r.story), ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((k) => typeof k === 'string' && /^[a-z0-9-]{2,30}$/.test(k)))].slice(0, 500);
   const nats = (v, max) => [...new Set((Array.isArray(v) ? v : []).filter((k) => Number.isInteger(k) && k >= 0 && k <= max))];
-  s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0) };
+  s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0), tales: Object.fromEntries(TALES.map((t) => [t.who, Math.min(t.steps.length, Math.floor(num(obj(st.tales)[t.who])))]).filter(([, n]) => n > 0)) };
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
   s.res = like({ ...base.res, essence: 0, poincons: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
   s.res.essence = {}; s.res.poincons = {};

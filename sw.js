@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-3be9cf1d54';
+const CACHE = 'aetherdex-5a4b029b0e';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -267,6 +267,7 @@ const FILES = [
  "js/data/runes-config.js",
  "js/data/skills.js",
  "js/data/story-config.js",
+ "js/data/tales-config.js",
  "js/data/tutorial.js",
  "js/data/types.js",
  "js/data/world-config.js",

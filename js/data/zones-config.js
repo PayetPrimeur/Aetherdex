@@ -10,13 +10,14 @@ export function traitText(t) {
   return '';
 }
 
+/** say : ce que dit un boss en entrant, puis en tombant. */
 /** Mini-boss de fin de zone, par palier de campagne. level : palier dont il a la force. C'est un contrôle de puissance avant la zone suivante. */
 export const MINIBOSS = {
-  5:  { name: 'Vieille-Écorce',      type: 'terre',   level: 17, trait: { shell: ['air', 'feu'] } },
-  10: { name: 'La Chorale creuse',   type: 'air',     level: 19, trait: { nest: true } },
-  20: { name: 'Dame Vase',           type: 'eau',     level: 41, trait: { shell: ['terre', 'ombre'] } },
-  35: { name: 'Le Compte-pierres',   type: 'terre',   level: 61, trait: { nest: true } },
-  50: { name: 'Cœur-de-suie',        type: 'feu',     level: 86, trait: { shell: ['eau', 'terre'] } },
+  5:  { name: 'Vieille-Écorce',      type: 'terre',   level: 17, trait: { shell: ['air', 'feu'] }, say: ['410... 411... Non. Je recommence.', 'Il en manquait un. C\'était moi.'] },
+  10: { name: 'La Chorale creuse',   type: 'air',     level: 19, trait: { nest: true }, say: ['Chante avec nous. On te donnera une voix.', 'Du silence. Enfin, un silence à nous.'] },
+  20: { name: 'Dame Vase',           type: 'eau',     level: 41, trait: { shell: ['terre', 'ombre'] }, say: ['Rends-le-moi. Il était là. Il était juste là.', 'Il a froid. Dis-lui de rentrer.'] },
+  35: { name: 'Le Compte-pierres',   type: 'terre',   level: 61, trait: { nest: true }, say: ['Trente-six. Trente-sept. Ne bouge pas. Trente-huit.', 'Je t\'avais oublié, toi. Voilà. C\'est noté.'] },
+  50: { name: 'Cœur-de-suie',        type: 'feu',     level: 86, trait: { shell: ['eau', 'terre'] }, say: ['C\'est moi, le feu. Il faisait si froid, sans matin.', 'Il reste des graines ?'] },
 };
 
 export const PIECES = {
@@ -29,7 +30,7 @@ export const PIECES = {
 export const EXTRAS = {
   lisiere: {
     lamp: ['meche', 'huile', 'verre'],
-    expedition: { name: 'La Ravine aux racines', level: 8, piece: 'meche', boss: { name: 'Mère-Racine', type: 'terre', trait: { nest: true } } },
+    expedition: { name: 'La Ravine aux racines', level: 8, piece: 'meche', boss: { name: 'Mère-Racine', type: 'terre', trait: { nest: true }, say: ['Dis-moi ton prénom. Je le garderai au chaud.', 'J\'en avais tellement. Aucun n\'était le mien.'] } },
     detours: [
       { id: 'rodeurs', name: 'Camp des rôdeurs', level: 6, piece: 'huile', reward: { gold: 500, dust: 40 } },
       { id: 'terrier', name: 'Un terrier gardé', level: 7, hidden: true, reward: { cles: 1, dust: 40 } },

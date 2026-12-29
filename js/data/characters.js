@@ -64,7 +64,7 @@ const LIST = {
 8|legendaire|Belladone|Jardinière des poisons|Bouquet final|f 5 long violet fleurs|Tout est dans la dose. Elle, elle est du bon côté de la dose.
 9|rare|Ansgar|Le Veilleur aveugle|Lumière noire|m 5 long gris bandeau-yeux barbe|Il porte la lanterne pour les autres. Lui n'en a jamais eu besoin.`,
   lumiere: `
-0|epique|Auréane|Le Mur de l'aube|Lever de rideau|f 2 tresses blond couronne|Chaque matin commence exactement derrière elle.
+0|epique|Auréane|Le Mur de l'aube|Lever de rideau|f 2 tresses blond couronne|Elle jure que le matin est juste derrière elle, et qu'il attend son tour.
 1|legendaire|Célestin|Gardien des reliques|Poids des saints|m 4 crane blanc barbe halo|Il porte les reliques de mille saints, et connaît leurs petits défauts.
 2|mythique|Liorelle|Le Croissant d'aurore|Première lueur|f 0 long blond halo couronne|Sa lame a coupé la nuit en deux. L'autre moitié la cherche encore.
 3|rare|Galéran|Chevalier du serment|Parole tenue|m 1 vagues brun|Il a promis tellement de choses qu'il n'a plus le temps de mourir.

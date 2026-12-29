@@ -419,6 +419,7 @@ await test('histoire : le chapitre entier se joue, sans saut ni double récompen
   S.res.cles = 10; G.pull('perso', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
   assert(St.accept()); S.campaign.best = 3; assert(St.finish()); assert(St.accept());
   assert.deepEqual(St.progress(St.current()), { n: 0, goal: 4 }); Wd.map().nodes.filter((n) => n.zone === 0).slice(0, 4).forEach((n) => Wd.pickNode(n)); assert(St.finish());
+  assert(St.accept()); assert.equal(St.current().id, 'brouillon'); for (const x of St.spots()) assert(St.find(x.i)); assert(!St.memoryOf('liorelle').open); assert(St.finish()); assert(St.memoryOf('liorelle').open);
   assert(St.accept()); assert.equal(St.objective().text, 'La Ravine aux racines'); assert(!St.finish()); S.exped.best.lisiere = 1; assert(St.finish());
   assert(St.accept()); assert.match(St.objective().text, /1 sur 3/); S.campaign.best = 6; assert(!Wd.isOpen(1)); assert.match(K.blocker('campaign', 6), /lanterne/); assert(!Zn.light('lisiere'));
   S.zones.cleared.push('rodeurs'); assert.equal(St.objective().text, 'Rallume la lanterne'); assert(!St.finish()); assert(Zn.light('lisiere')); assert(!Zn.light('lisiere')); assert(Wd.isOpen(1) && !K.blocker('campaign', 6)); assert(St.finish());
@@ -432,7 +433,27 @@ await test('histoire : le chapitre entier se joue, sans saut ni double récompen
   const w = fight('gardien', 1); assert(w.win && w.loot.aube === 3 && w.loot.larmes === 1); assert.equal(K.startBattle('gardien', 1), false); assert.equal(St.guardian(), null);
   assert(St.finish()); assert.equal(St.current(), null); assert.equal(St.objective().text, 'Palier 61');
   const bad = JSON.parse(JSON.stringify(S)); bad.story = { done: ['<b>', 3, 'bois', 'bois'], on: {}, found: ['x', -1, 2], bosses: [0, 1, 99, '1'] };
-  assert.deepEqual(hydrate(bad).story, { done: ['bois'], on: null, found: [2], bosses: [1] }); delete bad.story; assert.deepEqual(hydrate(bad).story, { done: [], on: null, found: [], bosses: [] });
+  assert.deepEqual(hydrate(bad).story, { done: ['bois'], on: null, found: [2], bosses: [1], tales: {} }); delete bad.story; assert.deepEqual(hydrate(bad).story, { done: [], on: null, found: [], bosses: [], tales: {} });
+});
+await test('écriture : bulles courtes, aucun texte qui déborde, chaque légendaire et chaque ami a son souvenir', async () => {
+  const { TALES, MEMORIES, DUOS } = await import('../js/data/tales-config.js'), { EXTRAS: X, MINIBOSS: M } = await import('../js/data/zones-config.js'), key = (k) => Cat.all().find((c) => c.key === k);
+  const fits = (l, max, who) => { const n = l.replace('{nom}', 'W'.repeat(H.NAME_MAX)).length; assert(n <= max, `${who} : ${n} signes, ${l}`); };
+  for (const q of QUESTS) { fits(q.title, 28, q.id); fits(q.todo, 45, q.id); assert(q.ask.length <= 4 && q.end.length <= 4, q.id); for (const l of [...q.ask, ...q.end, ...(q.spots || []), ...(q.own?.[1] || [])]) fits(l, 110, q.id); if (q.own) assert(key(q.own[0])); if (q.memory) assert(MEMORIES[q.memory]); }
+  for (const [k, n] of Object.entries(NPCS)) { assert.equal(n.idle.length, 3, k); n.idle.forEach((l) => fits(l, 110, k)); }
+  for (const t of TALES) { fits(t.title, 28, t.who); assert.equal(t.steps.length, t.at.length); assert(QUESTS.some((q) => q.id === t.after)); [...t.steps.flat(), ...t.own].forEach((l) => fits(l, 110, t.who)); }
+  for (const [k, m] of Object.entries(MEMORIES)) { assert(key(k), k); fits(m, 300, k); } for (const k of Object.keys(DUOS)) assert(key(k));
+  for (const b of [...Object.values(M), ...Object.values(X).map((x) => x.expedition.boss), ...CHAPTERS]) { assert.equal(b.say.length, 2); b.say.forEach((l) => fits(l, 60, b.name || b.boss)); }
+  assert.deepEqual(Cat.all().filter((c) => ['legendaire', 'mythique'].includes(c.rarity)).map((c) => c.key).sort(), Object.keys(MEMORIES).sort());
+});
+await test('histoires des personnages : accessibles à pied, dans l\'ordre, une seule récompense, sauvegardées', async () => {
+  const { TALES, TALE_REWARD } = await import('../js/data/tales-config.js'); newGame(); assert.equal(St.tales().length, 0); S.campaign.best = 75; S.zones.lit = ['lisiere']; const w = walk();
+  S.story.done = ['brouillon']; assert.deepEqual(St.tales().map((t) => t.tale.who), ['varoc']); assert.equal(St.read('ambrun'), null); assert.equal(St.read('constructor'), null);
+  S.story.done = QUESTS.map((q) => q.id); assert.equal(St.tales().length, TALES.length);
+  const spots = QUESTS.filter((q) => q.at).flatMap((q) => St.spotsOf(q)); assert.equal(new Set(spots.map((p) => `${p.x},${p.y}`)).size, spots.length); for (const a of spots) for (const b of spots) if (a !== b && a.id !== b.id) assert(Math.hypot(a.x - b.x, a.y - b.y) > 80);
+  for (let i = 0; i < 2; i++) for (const t of St.tales()) { assert(w.near(t, 44), `${t.id} ${i}`); const cles = S.res.cles, r = St.read(t.tale.who); assert(r.lines.length >= 2); assert(!r.lines.flat().some((l) => /undefined/.test(l) || l.length > 130)); assert.equal(r.end, i === 1); assert.equal(S.res.cles, cles + (i ? TALE_REWARD.cles : 0)); if (!i) assert(!St.memoryOf(t.tale.who).open); }
+  assert.equal(St.tales().length, 0); assert.equal(St.read('varoc'), null); assert(TALES.every((t) => St.memoryOf(t.who).open)); assert.equal(St.memoryOf('miro'), null);
+  assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).story, S.story); const bad = JSON.parse(JSON.stringify(S)); bad.story.tales = { varoc: 99, kessia: '<b>', constructor: 1 }; assert.deepEqual(hydrate(bad).story.tales, { varoc: 2 });
+  P.obtain(504); S.story.tales = { varoc: 1 }; assert.deepEqual(St.read('varoc').lines.at(-1)[0], 'Varoc'); newGame();
 });
 await test('héros : Chanteracine soigne toute l\'équipe à chaque ultime', () => {
   newGame(); S.res.cles = 20; G.pull('perso', 10); P.autoTeam();

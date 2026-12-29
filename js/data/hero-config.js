@@ -15,7 +15,7 @@ export const HEROES = {
   rougeserment: { job: 'Guerrier',   chapter: 0, who: 'physique', atk: 0.1, memory: 'La flamme te prête le serment du premier Appelé. Il n\'a jamais reculé d\'un pas.', talents: [
     [{ name: 'Élan', who: 'tous', spd: 0.03 }, { name: 'Main sûre', who: 'physique', crit: 0.06 }],
     [{ name: 'Premier rang', who: 'avant', atk: 0.12 }, { name: 'Serment tenu', who: 'avant', hp: 0.12 }]] },
-  portecime:    { job: 'Défenseur',  chapter: 1, quest: 'pierres', who: 'avant', hp: 0.15, def: 0.15, memory: 'Sous le plus vieux cairn, un pavois intact. Celle qui le portait a tenu seule, tout un hiver. Il est à toi.', talents: [
+  portecime:    { job: 'Défenseur',  chapter: 1, quest: 'pierres', who: 'avant', hp: 0.15, def: 0.15, memory: 'Le pavois d\'Orsalde. Elle l\'a tenu jusqu\'au bout, il y a cent ans. À toi de le porter un peu.', talents: [
     [{ name: 'Mur épais', who: 'avant', def: 0.12 }, { name: 'Abri', who: 'arriere', hp: 0.08 }],
     [{ name: 'Sève du pavois', who: 'tous', bloom: 0.04 }, { name: 'Contrecoup', who: 'avant', atk: 0.12 }]] },
   tissebraise:  { job: 'Mage',       chapter: 2, who: 'magie', atk: 0.14, memory: 'Au fond du gué, une braise brûle encore sous l\'eau. Quelqu\'un l\'y avait cachée pour toi.' },
@@ -84,9 +84,9 @@ export function cleanName(v) {
 
 // Récit d'arrivée. light : taille de la lumière à l'écran, de 0 à 1.
 export const PROLOGUE = [
-  { light: 0.08, title: 'Chez toi, ce soir', text: 'Panne de courant. Toute ta rue est noire. Au bout, une seule lanterne brille. Tu ne l\'avais jamais vue.' },
-  { light: 0.25, title: 'Un autre monde', text: 'Tu marches jusqu\'à elle. Quand tu te retournes, ta rue a disparu. Il n\'y a plus qu\'une forêt, et de la brume.' },
-  { light: 0.5, title: 'Le Veilleur', text: '« C\'est moi qui t\'ai appelé. Seuls les gens de ton monde peuvent ouvrir les Sphères et réveiller nos héros. »' },
-  { light: 0.75, title: 'Ta mission', text: '« Six lanternes éteintes mènent au Mangeur d\'aubes. Rallume-les une par une. Puis, avec les héros, bats-le. »' },
-  { light: 1, title: 'La flamme', text: 'Il te confie la dernière flamme, puis disparaît. À toi de continuer.' },
+  { light: 0.08, title: 'Chez toi, ce soir', text: 'Panne de courant. Toute ta rue est noire. Au bout, une lanterne brille. Hier, elle n\'était pas là.' },
+  { light: 0.25, title: 'Quelqu\'un t\'appelle', text: 'Une voix dit ton prénom. Tu marches vers elle. Quand tu te retournes, ta rue n\'existe plus.' },
+  { light: 0.5, title: 'Le Veilleur', text: 'Un vieil homme aveugle t\'attend. « Quarante sont venus avant toi, un par un. Cette fois, j\'en ai appelé plusieurs. J\'aurais dû y penser plus tôt. »' },
+  { light: 0.75, title: 'Ce qu\'il te demande', text: '« Un monstre mange nos matins. Ceux qui l\'ont combattu dorment dans des Sphères, et seuls les gens de ton monde peuvent les ouvrir. Réveille-les, et bats-le avec eux. »' },
+  { light: 1, title: 'La flamme', text: '« Elle porte ton prénom, maintenant. Ne la perds pas. » Tu lèves les yeux : il n\'est plus là. Au loin, une fenêtre est allumée.' },
 ];

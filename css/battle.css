@@ -118,3 +118,6 @@
 
 /* Pendant un combat, rien d'autre que le combat */
 .fight .hud, .fight #compass, .fight #banner, .fight #toasts, .fight #quick-nav, .fight #prompt { visibility: hidden !important; }
+
+/* Paroles de boss : un nuage qui passe, sans bloquer le combat. */
+.bark { pointer-events: none; }

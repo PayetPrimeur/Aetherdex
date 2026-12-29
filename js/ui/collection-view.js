@@ -1,4 +1,6 @@
 // Collection : équipe, presets, tous les personnages, fiche détaillée.
+import { DUOS } from '../data/tales-config.js';
+import * as Story from '../systems/story.js';
 import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
@@ -119,7 +121,20 @@ function sheet() {
 const backBtn = () => '<button class="btn line grow" data-act="monBack">Retour</button>';
 const skills = () => { const sp = byId(openId), role = ROLES[roleOf(sp)], cls = CLASSES[sp.cls], kit = kitOf(sp), alt = STATUS[kit.status]; return `<div class="scene arts"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em></div><div class="idol" data-rar="${sp.rarity}">${img(sp, S.mons[openId].shiny)}</div>
   <div class="art"><i class="big">${elIco(sp.types[0])}</i><b>${esc(kit.ult)}</b><small>${role.ult.desc}. ${alt.label} : ${alt.desc}.</small></div><div class="art"><i>${ICO.auto}</i><b>${role.active.name}</b><small>${role.active.desc}.</small></div>
-  <p class="lore">${esc(sp.lore)}</p>${backBtn()}</div>`; };
+  <p class="lore">${esc(sp.lore)}</p>${memory(sp)}${backBtn()}</div>`; };
+/** Le souvenir du personnage : un écran à lui une fois découvert, sinon la zone où le chercher. */
+function memory(sp) {
+  const k = Story.memoryOf(sp.key); if (!k) return '';
+  return k.open ? `<button class="btn grow" data-act="memory" data-id="${sp.id}">Son souvenir</button>` : `<p class="small">Un souvenir t'attend : ${esc(k.zone)}</p>`;
+}
+/** Une fois la vérité connue, un mot échangé avec Sépharin, si l'on a les deux. */
+function duoOf(sp) {
+  if (!Story.memoryOf('sepharin').open || !Story.owned('sepharin')) return '';
+  const k = sp.key === 'sepharin' ? Object.keys(DUOS).find((n) => Story.owned(n)) : Story.owned(sp.key) && sp.key;
+  return Object.hasOwn(DUOS, k || '') ? `<div class="duo">${DUOS[k].map(([who, l]) => `<p><b>${esc(who)}</b> ${esc(l)}</p>`).join('')}</div>` : '';
+}
+const memoScene = (sp) => () => `<div class="scene memo"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em></div><div class="idol" data-rar="${sp.rarity}">${img(sp)}</div><div><p class="tale-m">${esc(Story.memoryOf(sp.key).text)}</p>${duoOf(sp)}</div><button class="btn line grow" data-act="${S.mons[sp.id] ? 'monBack' : 'close'}">Retour</button></div>`;
+action('memory', ({ id }) => openDialog(memoScene(byId(id))));
 const stats = () => { const m = S.mons[openId], c = P.monStats(m), t = c.gear, up = F.powerOf(c.battle) / F.powerOf(P.monStats(m, []).battle) - 1; const sp = byId(openId); return `<div class="scene arts"><div class="plate"><h1>${esc(sp.name)}</h1><em>${F.fmt(P.monPower(m))}</em></div><div class="idol" data-rar="${sp.rarity}">${img(sp, m.shiny)}</div><div class="stats">${STATS.map((s) => `<div><span>${STAT_LABEL[s]}</span><b>${F.fmt(c.stats[s])}</b></div>`).join('')}<div><span>Critique</span><b>${F.pct(c.battle.crit)}</b></div><div><span>Dégâts crit.</span><b>+${F.pct(c.battle.cdmg)}</b></div>${c.battle.heal ? `<div><span>Soins</span><b>+${F.pct(c.battle.heal)}</b></div>` : ''}</div>
   ${up > 0.005 ? more('gtotal', `<ul class="subs">${Object.entries(t.stats).filter(([, v]) => Math.abs(v) > 1e-6).map(([k, v]) => `<li><span>${GSTATS[k].label}</span><b class="num ${v < 0 ? 'neg' : ''}">${statText(k, v)}</b></li>`).join('')}</ul>${t.sets.filter((s) => s.n >= 2).map((s) => `<p><b>${esc(GEAR_SETS[s.id].label)}</b> ${s.n}/5</p>`).join('')}`, `Équipement : +${Math.round(up * 100)} %`) : ''}
   ${more('iv', `<p>Caractère : ${NATURES[m.nat].label}. Potentiel : ${STATS.map((s) => `${STAT_LABEL[s]} ${m.iv[s]}`).join(', ')}.</p>`)}${backBtn()}</div>`; };
@@ -140,7 +155,8 @@ export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialo
 /* ---------- Actions ---------- */
 const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
-action('unknown', ({ id }) => artOf(byId(id)) ? action.run('folio', { id }) : toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
+/** Pas encore rencontré, mais son histoire est connue : elle se lit ici. */
+action('unknown', ({ id }) => Story.memoryOf(byId(id).key)?.open ? action.run('memory', { id }) : artOf(byId(id)) ? action.run('folio', { id }) : toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
 action('scope', ({ v }) => { f.scope = v; shown = 60; drawList(); action.run('listTools'); });
 action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); refreshDialog(); });
 action('more', () => { shown += 90; drawList(); });
