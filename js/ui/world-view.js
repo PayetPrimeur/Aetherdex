@@ -11,10 +11,12 @@ import * as Story from '../systems/story.js';
 import { NPCS } from '../data/story-config.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
-import { readyCount } from '../systems/quests.js';
+import { readyCount, readyToday } from '../systems/quests.js';
 import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
+import * as Daily from '../systems/daily.js';
+import { menuArt, menuColor } from './menu-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
 import * as Duel from './duel.js';
@@ -41,7 +43,7 @@ let walking = false, steps = [], bits = [], lastZone = null, saveT = 0;
 const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]') || !!speech();
+const blocked = () => document.body.classList.contains('panel') || document.body.classList.contains('open-menu') || !!document.querySelector('dialog[open]') || !!speech();
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
@@ -97,7 +99,7 @@ function drag(e) {
 }
 function up(e) {
   if (!stick || e.pointerId !== stick.id) return;
-  const tap = !stick.on && !(Math.hypot(e.clientX - REST(), e.clientY - (VH - 128)) < 60); stick = null;   // toucher le rond ne fait pas marcher
+  const tap = !stick.on && !(Math.hypot(e.clientX - REST(), e.clientY - (VH - 196)) < 60); stick = null;   // toucher le rond ne fait pas marcher
   if (!tap || e.type === 'pointercancel') return;
   // Toucher un lieu ou un personnage : on y marche, puis on interagit. Le plus proche de la caméra l'emporte.
   const hit = things().map((t) => [t, C.project(t.x, t.y)]).filter(([t, q]) => q && Math.abs(q.x - e.clientX) < Math.max(26, 66 * q.s) && e.clientY < q.y + 34 * q.s && e.clientY > q.y - Math.max(40, (t.view ? 170 : t.foe ? 150 : 105) * q.s)).sort((a, b) => b[1].s - a[1].s)[0]?.[0];
@@ -175,7 +177,7 @@ const DO = {
 function placeBubble() {
   const el = $('#prompt'); if (!near || el.hidden) return;
   const o = C.project(near.sx ?? near.x, near.sy ?? near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
-  const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 20, o.y - h * 0.62));
+  const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 120, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
 /** Ce qui est à portée de main, pour le guide. */
@@ -206,15 +208,23 @@ function compass() {
 const REST = () => 82;
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
-const HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7M6 9v11h12V9"/></svg>';
-/** Toutes les activités du hameau, plus la forge des runes : on y accède d'où qu'on soit, sans bouger. */
+/** Le menu : une colonne de petits nuages qui flottent devant le monde (décision de Romain). D'abord les héros, puis les combats, puis les gains, puis les outils. */
+const ISLES = ['collection', 'equipement', 'donjons', 'quetes', 'arene', 'carte', 'reglages'];
+/** Sous le pouce : ce que l'on fait à chaque partie. En haut : ce qui change chaque jour. [dessin, action, nom, écran] */
+const DOCK = [['spheres', 'go', 'Invoquer'], ['vague', 'rush', 'Déferlante'], ['boutique', 'go', 'Boutique'], ['menu', 'fold', 'Menu']];
+const TODAY = [['evenement', 'events', 'Événements'], ['connexion', 'login', 'Connexion quotidienne'], ['jour', 'dayQuests', 'Quêtes du jour']];
 function quickNav() {
-  const seen = new Set(), l = [...W.PLACES.map((p) => [p.view, p.name])].filter(([v]) => !seen.has(v) && seen.add(v));
-  $('#quick-nav').innerHTML = l.map(([v, name]) => `<button class="named" data-act="go" data-to="${v}" data-view="${v}"><span class="round">${icon[v] || HOME}</span><small>${esc(name)}</small><span class="pip" hidden></span></button>`).join('');
+  const name = Object.fromEntries(W.PLACES.map((p) => [p.view, p.name]));
+  $('#quick-nav').innerHTML = ISLES.map((v, i) => { const tool = { carte: ['map', 'Carte'], reglages: ['settings', 'Réglages'] }[v]; return `<button class="isle" data-act="${tool ? tool[0] : 'go'}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}"><span class="obj">${menuArt(v)}</span><small>${esc(tool ? tool[1] : name[v])}</small><span class="pip" hidden></span></button>`; }).join('');
+  const thing = ([v, act, label], i, bare) => `<button class="thing" data-act="${act}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}" aria-label="${label}"><span class="obj">${menuArt(v)}</span>${bare ? '' : `<small>${label}</small>`}<span class="pip" hidden></span></button>`;
+  $('#dock').innerHTML = DOCK.map((d, i) => thing(d, i)).join(''); $('#today').innerHTML = TODAY.map((d, i) => thing(d, i, true)).join('');
+  $('#quick-nav').addEventListener('click', () => fold(false));                          // un lieu choisi, ou un toucher à côté : le menu se referme
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
-  $('#quick-nav [data-to="quetes"] .pip').hidden = $('#fold .pip').hidden = !readyCount();
+  const day = readyToday(), all = readyCount(), map = Explore.mapPip(), set = (q, on) => { const n = $(`${q} .pip`); if (n) n.hidden = !on; };
+  set('#quick-nav [data-to="quetes"]', all > day); set('#quick-nav [data-to="carte"]', map); set('#dock [data-to="menu"]', all > day || map);
+  set('#today [data-to="jour"]', day); set('#today [data-to="connexion"]', Daily.login().ready); set('#dock [data-to="boutique"]', Daily.gift());
 }
 
 /* ---------- Rendu ---------- */
@@ -306,7 +316,7 @@ function draw3d(dt) {
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
-    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId()) tags.push(t);
+    const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId() && !document.body.classList.contains('open-menu')) tags.push(t);
     const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
     if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.sx, t.sy, t.id === 'lanterne' ? 112 : 126); }
     else if (t.gate) { three.place('barche', t.x, t.y, 0.8); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
@@ -469,21 +479,21 @@ function hud(p, tags) {
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement
-  const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 128;
+  const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 196;
   if (!blocked()) { g.globalAlpha = stick?.on ? 0.3 : 0.16; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = stick?.on ? 0.85 : 0.4; g.beginPath(); g.arc(jx + (stick?.dx || 0) * 52, jy + (stick?.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
 /** Hauteur de l'étiquette au-dessus du sol, selon ce qu'elle nomme. */
 const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
   const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.sx ?? t.x, t.sy ?? t.y, h); if (!o) return;
-  const big = t.view || t.gate, px = big ? 15.5 : 13.5; g.font = `700 ${px}px Forum, serif`;
-  const w = g.measureText(t.tag).width + (big ? 22 : 16), k = big ? 13 : 10.5;
+  const big = t.view || t.gate, px = big ? 21 : 16; g.font = `700 ${px}px Forum, serif`;
+  const w = g.measureText(t.tag).width;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
-  // Verre de nuit, filet d'or, pointes taillées
-  const l = o.x - w / 2, r = l + w, top = o.y - k, low = o.y + k; g.fillStyle = t.hot ? '#5a1c30d9' : '#0e1430cc'; g.strokeStyle = t.hot ? '#ff9d8a' : '#e8c987'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(l, top); g.lineTo(r, top); g.lineTo(r + 8, o.y); g.lineTo(r, low); g.lineTo(l, low); g.lineTo(l - 8, o.y); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = t.hot ? '#ffd9cf' : '#fff0c8'; g.fillText(t.tag, o.x, o.y + px * 0.35);
+  // Écrit sur la scène, comme le nom du héros : ni plaque ni cadre
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#141534b8'; g.strokeText(t.tag, o.x, o.y + px * 0.35); g.lineWidth = 2.4; g.strokeStyle = '#141534'; g.strokeText(t.tag, o.x, o.y + px * 0.35);
+  g.fillStyle = t.hot ? '#ffc2b4' : '#fff1cd'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
-function mark(x, y, color = '#ffd257') { const b = Math.sin(clock * 4) * 4; g.fillStyle = color; g.strokeStyle = '#1a1420'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + b + 14); g.lineTo(x - 9, y + b); g.lineTo(x, y + b - 9); g.lineTo(x + 9, y + b); g.closePath(); g.stroke(); g.fill(); }
+function mark(x, y, color = '#ffd257') { const b = y + Math.sin(clock * 3) * 4, k = 1 + Math.sin(clock * 5) * 0.08, l = g.createRadialGradient(x, b, 1, x, b, 26); l.addColorStop(0, '#fff6d0d0'); l.addColorStop(0.35, '#ffdf8a66'); l.addColorStop(1, '#ffdf8a00'); g.fillStyle = l; g.fillRect(x - 26, b - 26, 52, 52); g.fillStyle = color; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = (i % 2 ? 3.6 : i % 4 ? 9 : 14) * k; g.lineTo(x + Math.sin(a) * r, b - Math.cos(a) * r); } g.closePath(); g.fill(); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x, b, 2.6, 0, 7); g.fill(); }
 
 let closeUp = 1;
 /** Bulle de parole au-dessus de celui qui parle. */
@@ -550,8 +560,8 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); wake3d(); quickNav(); let was = ''; try { was = localStorage.getItem('aetherdex-menu'); } catch { /* navigation privée */ } fold(was === '1');
-  setInterval(() => { if (document.hidden) return; pips(); $('#map-btn').classList.toggle('ready', Explore.mapPip()); }, 2000);
+  World.place(); size(); wake3d(); quickNav(); fold(false);
+  setInterval(() => { if (document.hidden) return; pips(); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   World.discover();
   addEventListener('resize', () => size());
@@ -575,7 +585,7 @@ export function init() {
 }
 action('interact', () => near?.run());
 /** Le menu de gauche se déroule ou se range ; le choix est retenu sur cet appareil. */
-function fold(open) { document.body.classList.toggle('open-menu', open); $('#fold').setAttribute('aria-expanded', open); try { localStorage.setItem('aetherdex-menu', open ? '1' : ''); } catch { /* navigation privée */ } }
+function fold(open) { document.body.classList.toggle('open-menu', open); if (open) sfx.tap(); }
 action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });

@@ -1,6 +1,7 @@
 // État du joueur + sauvegarde localStorage + export/import JSON.
 // `S` est la seule source de vérité. Les systèmes le modifient puis appellent changed().
 import { emit } from './events.js';
+import { OFFERS } from '../data/daily-config.js';
 import { HEROES, START_CLASS, cleanName, unlocked } from '../data/hero-config.js';
 import { DETOURS, EXTRAS, BLESSINGS, EXPED } from '../data/zones-config.js';
 import { TIPS } from '../data/tutorial.js';
@@ -41,6 +42,8 @@ function fresh() {
     dungeons: { forge: 1, runes: 1, eveil: 1 },            // étage maximal débloqué
     tower: { floor: 1, best: 0, season: '' },
     raid: { best: 0, day: '', tries: 0 },
+    login: { day: '', n: 0 },                              // connexion quotidienne : dernier cadeau pris, nombre de cadeaux
+    shop: { day: '', n: {} },                              // boutique : achats du jour par offre
     vague: { n: 0 },                                       // Déferlante : combats gagnés
     tries: { day: '', forge: 0, runes: 0, eveil: 0, forgePlus: 0, runesPlus: 0, eveilPlus: 0 },   // essais utilisés et achetés aujourd'hui
     zones: { lit: [], cleared: [] },                       // lanternes rallumées, détours nettoyés
@@ -160,7 +163,7 @@ export function hydrate(raw) {
   if (r.v < 4) s.pity.perso = Math.min(BANNERS.perso.hard - 1, Math.max(0, ...['standard', 'focus', 'event'].map((k) => int(obj(obj(r.pity)[k]).sinceLegendaire, 0))));
   else for (const k of Object.keys(s.pity)) s.pity[k] = int(obj(r.pity)[k], 0, 0, BANNERS[k].hard - 1);
   s.dungeons = like(base.dungeons, r.dungeons);
-  s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid); s.vague = { n: int(obj(r.vague).n, 0) }; s.tries = like(base.tries, r.tries);
+  s.tower = like(base.tower, r.tower); s.raid = like(base.raid, r.raid); s.vague = { n: int(obj(r.vague).n, 0) }; s.login = like(base.login, r.login); s.shop = { day: text(obj(r.shop).day), n: Object.fromEntries(OFFERS.filter((o) => int(obj(obj(r.shop).n)[o.id], 0)).map((o) => [o.id, int(r.shop.n[o.id], 0, 0, o.max)])) }; s.tries = like(base.tries, r.tries);
   const zr = obj(r.zones), known = (v, list) => list.filter((k) => Array.isArray(v) && v.includes(k));
   s.zones = { lit: known(zr.lit, Object.keys(EXTRAS)), cleared: known(zr.cleared, DETOURS.map((d) => d.id)) };
   // Partie d'avant les lanternes : une zone déjà dépassée reste ouverte.

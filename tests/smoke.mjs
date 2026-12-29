@@ -511,4 +511,10 @@ await test('déferlante : sans limite d\'essais, ordre strict, arme épique ou l
   const w = guns(); assert.equal(w.length, had + 1); assert(['epique', 'legendaire'].includes(Gc.GEAR[w.at(-1).tpl].rarity)); assert(!K.startBattle('vague', 50));
   assert.equal(hydrate(JSON.parse(JSON.stringify(S))).vague.n, 50); const bad = JSON.parse(JSON.stringify(S)); bad.vague = { n: '<b>' }; assert.equal(hydrate(bad).vague.n, 0); newGame();
 });
+await test('connexion et boutique : une fois par jour, jours manqués sans perte, limites, prix payés, jamais de clé d\'aube', async () => {
+  const D = await import('../js/systems/daily.js'), { LOGIN, OFFERS } = await import('../js/data/daily-config.js'), day = 86400000, t = Date.now(); newGame();
+  const k = S.res.cles; assert(D.login(t).ready); assert.deepEqual(D.claimLogin(t), LOGIN[0]); assert.equal(S.res.cles, k + 1); assert.equal(D.claimLogin(t), null); assert.equal(D.login(t).i, 0); assert.deepEqual(D.claimLogin(t + 5 * day), LOGIN[1]); for (let i = 2; i < 8; i++) assert.deepEqual(D.claimLogin(t + (5 + i) * day), LOGIN[i % 7]);
+  for (const o of OFFERS) { assert(!o.give.aube); S.res.gold = S.res.crystals = 1e6; for (let i = 0; i < o.max; i++) { const c = D.priceOf(o), g = c && Object.keys(c)[0], had = g && S.res[g]; assert(D.buy(o.id)); if (g) assert.equal(S.res[g], had - c[g]); } assert.equal(D.buy(o.id), null); }
+  newGame(); S.res.crystals = 0; assert.equal(D.buy('cle'), null); assert.equal(D.buy('constructor'), null); D.buy('cadeau'); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).shop, S.shop); const bad = JSON.parse(JSON.stringify(S)); bad.shop.n = { cle: 99, '<b>': 3 }; assert.deepEqual(hydrate(bad).shop.n, { cle: 2 }); newGame();
+});
 console.log(`${n} tests réussis`);

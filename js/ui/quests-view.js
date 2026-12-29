@@ -36,6 +36,7 @@ export function render(view) {
   view.innerHTML = `<div class="mural"><div class="tabs3">${Object.entries(TABS).map(([k, t]) => `<button data-act="qTab" data-k="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     <div class="pin">${body()}</div><div class="foot"><small>${note}</small>${ready ? `<button class="btn main" data-act="claimAll">Tout prendre (${ready})</button>` : ''}</div></div>`;
 }
+action('dayQuests', () => { tab = 'jour'; if (root) render(root); action.run('go', { to: 'quetes' }); });
 action('qTab', ({ k }) => { tab = k; render(root); });
 export const leave = () => { root = null; };
 

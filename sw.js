@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-e036819c15';
+const CACHE = 'aetherdex-c25a89dce8';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -179,6 +179,7 @@ const FILES = [
  "art/rendus/vesperine.webp",
  "art/rendus/zephora-buste.webp",
  "art/rendus/zephora.webp",
+ "art/ui/equipe.webp",
  "art/ui/nuage.webp",
  "art/ultimes/liorelle.webp",
  "art3d/gens.bin",
@@ -251,6 +252,7 @@ const FILES = [
  "js/data/banners.js",
  "js/data/characters.js",
  "js/data/classes.js",
+ "js/data/daily-config.js",
  "js/data/dungeons.js",
  "js/data/events-config.js",
  "js/data/explore-config.js",
@@ -273,6 +275,7 @@ const FILES = [
  "js/platform/platform.js",
  "js/systems/battle.js",
  "js/systems/combat.js",
+ "js/systems/daily.js",
  "js/systems/expedition.js",
  "js/systems/explore.js",
  "js/systems/gacha.js",
@@ -291,6 +294,7 @@ const FILES = [
  "js/ui/camera.js",
  "js/ui/coach.js",
  "js/ui/collection-view.js",
+ "js/ui/daily-view.js",
  "js/ui/dom.js",
  "js/ui/drag.js",
  "js/ui/duel.js",
@@ -306,6 +310,7 @@ const FILES = [
  "js/ui/hero-view.js",
  "js/ui/horizon.js",
  "js/ui/intro-view.js",
+ "js/ui/menu-art.js",
  "js/ui/model-view.js",
  "js/ui/portrait.js",
  "js/ui/prologue.js",

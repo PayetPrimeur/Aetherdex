@@ -30,7 +30,7 @@
 
 <canvas id="world3d" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Le monde : glisse le doigt ou utilise les flèches pour te déplacer"></canvas>
-<button class="round" id="fold" data-act="fold" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span class="pip" hidden></span></button>
+<button class="round" id="fold" data-act="classes" aria-label="Mon héros"><span class="face"><img src="art/rendus/pnj-heros-buste.webp" alt=""></span><svg class="ring-f" viewBox="0 0 70 70" aria-hidden="true"><defs><linearGradient id="rf" x2=".5" y2="1"><stop stop-color="#fffbe6"/><stop offset=".45" stop-color="#f6cf7c"/><stop offset="1" stop-color="#b9743a"/></linearGradient></defs><circle cx="35" cy="35" r="31.500" fill="none" stroke="url(#rf)" stroke-width="3.500"/><path d="M35 0c1.500 3.500 3 4.500 6 5-3 1.500-4.500 3-6 6-1.500-3-3-4.500-6-6 3-.5 4.500-1.500 6-5Z" fill="#fff6d0"/><circle cx="35" cy="67" r="3" fill="#b79bff" stroke="#fff6d0" stroke-width="1"/></svg><span class="pip" hidden></span></button>
 <div class="hud">
   <div class="res" id="res" aria-label="Ressources"></div>
   <button class="round" id="map-btn" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
@@ -38,6 +38,8 @@
 </div>
 <div id="compass"><i></i><span></span></div>
 <div id="hunt" role="status" hidden></div>
+<nav id="today" aria-label="Aujourd'hui"></nav>
+<nav id="dock" aria-label="Activités"></nav>
 <nav id="quick-nav" aria-label="Accès rapide"></nav>
 <div id="banner" aria-live="polite"></div>
 <button id="prompt" data-act="interact" hidden></button>

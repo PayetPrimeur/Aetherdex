@@ -110,3 +110,6 @@ export function readyCount() {
   for (const a of ACHIEVEMENTS) if (achState(a).ready) n++;
   return n;
 }
+
+/** Quêtes du jour prêtes à être prises, prime comprise. */
+export const readyToday = () => DAILY.filter((q) => { const p = progress('daily', q); return !p.done && p.n >= q.goal; }).length + (!S.quests.dailyBonus && dailyDone() >= DAILY_BONUS.need ? 1 : 0);
