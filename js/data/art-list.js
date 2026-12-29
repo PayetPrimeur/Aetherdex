@@ -176,6 +176,9 @@ export const ART = {
  "rendus/vesperine": "art/rendus/vesperine.webp",
  "rendus/zephora-buste": "art/rendus/zephora-buste.webp",
  "rendus/zephora": "art/rendus/zephora.webp",
+ "ui/coffre-eclats": "art/ui/coffre-eclats.webp",
+ "ui/coffre-ouverture": "art/ui/coffre-ouverture.webp",
+ "ui/coffre-scene": "art/ui/coffre-scene.webp",
  "ui/equipe": "art/ui/equipe.webp",
  "ui/nuage": "art/ui/nuage.webp",
  "ultimes/liorelle": "art/ultimes/liorelle.webp"

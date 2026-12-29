@@ -21,6 +21,7 @@ import { menuArt, menuColor } from './menu-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
 import * as Duel from './duel.js';
+import { skyAt } from './sky.js';
 import * as Alive from './alive.js';
 import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
@@ -47,7 +48,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const blocked = () => document.body.classList.contains('panel') || document.body.classList.contains('open-menu') || !!document.querySelector('dialog[open]') || !!speech();
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
-function things() {
+let round = 0, listAt = -1, listed = [];
+/** Ce qui est à portée sur la carte. Calculé une fois par image, même demandé plusieurs fois. */
+function things() { if (listAt !== round) { listAt = round; listed = gather(); } return listed; }
+function gather() {
   const s = S.campaign.best, list = W.PLACES.map((p) => ({ ...p, ...(isAvailable(p.view, s) ? {} : { quiet: true, shut: `Palier ${ACCESS[p.view]}` }), sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { if (isAvailable(p.view, S.campaign.best)) location.hash = p.view; } }));
   const at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
@@ -160,6 +164,7 @@ function update(dt) {
   if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
 function reward(n, r) {
+  if (n.kind === 'coffre') openLid(n.x, n.y);
   sfx.ok(); haptic();
   const [[k, v]] = Object.entries(r), txt = k === 'essence' ? Object.entries(v).map(([t, x]) => `+${x} essence ${TYPES[t].label}`)[0] : `+${fmt(v)} ${resName[k]}`;
   bits.push({ text: txt, x: n.x, y: n.y, h: 50, t: 1.4 });
@@ -231,15 +236,15 @@ on('battleClosed', () => {
   setTimeout(next, 500);
 });
 /** Mini-carte : le monde autour du héros, sous la même brume que la grande. La toucher ouvre la carte. */
-const mini = { map: null, veil: null, at: 0, fog: 0 };
+const mini = { map: null, veil: null, at: 0, fog: -1 };
 function miniMap(now) {
-  const c = $('#mini canvas'), R = 128; if (now - mini.at < 90 || !c.offsetParent) return; mini.at = now;
+  const c = $('#mini canvas'), R = 128; if (now - mini.at < 160 || !c.offsetParent) return; mini.at = now;
   if (!mini.map) { mini.map = new Image(); mini.map.src = artUrl('lieux/carte') || ''; }
-  if (now - mini.fog > 4000) { mini.fog = now; World.discover(); const v = new Image(); v.onload = () => { mini.veil = v; }; v.src = veilUrl(); }
+  if (mini.fog !== World.openCount()) { mini.fog = World.openCount(); mini.veil = veilOf(); }
   if (c.width !== R * 2) c.width = c.height = R * 2;
   const q = c.getContext('2d'), wide = 2700, p = S.world, X = (o) => R + (o.x - p.x) / wide * R * 2, Y = (o) => R + (o.y - p.y) / wide * R * 2;
   q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#c9cbee'; q.fillRect(0, 0, R * 2, R * 2);
-  for (const m of [mini.map, mini.veil]) if (m?.complete && m.naturalWidth) q.drawImage(m, X({ x: 0 }), Y({ y: 0 }), W.WIDTH / wide * R * 2, W.HEIGHT / wide * R * 2);
+  for (const m of [mini.map, mini.veil]) if (m && (m.getContext || (m.complete && m.naturalWidth))) q.drawImage(m, X({ x: 0 }), Y({ y: 0 }), W.WIDTH / wide * R * 2, W.HEIGHT / wide * R * 2);
   const dot = (o, color, r, edge = 0) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 20; if (d > far) { if (!edge) return; x *= far / d; y *= far / d; } q.beginPath(); q.arc(R + x, R + y, r, 0, 7); q.fillStyle = color; q.fill(); q.lineWidth = 4; q.strokeStyle = '#fff'; q.stroke(); };
   for (const t of things()) if (World.seen(Math.floor(t.x / W.WIDTH * World.FOG_N), Math.floor(t.y / W.HEIGHT * World.FOG_N))) { if (t.foe) dot(t, '#e8566f', 8); else if (t.view) dot(t, '#7a6bea', 7); else if (t.npc) dot(t, '#4bb58a', 7); }
   dot(Explore.target(p) || Story.objective(), '#ffc53d', 11, 1);
@@ -323,6 +328,12 @@ action('reload', () => location.reload());
 const STILL = new Set(['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore', 'voute']);
 /** Chaque lieu se tourne un peu vers le centre du camp. */
 const FACE = { cercle: 0.5, tente: -0.45, forge: 0.35, arche: 0.55, tableau: -0.4 };
+/** La lumière du moment. En combat, la nuit reste claire : on doit tout lire. */
+function light(least = 0) { const h = skyAt(Date.now() / 1000, Story.beaten(1)); if (h.jour < least) h.jour = least; sky = sky ? { jour: sky.jour + Math.max(-0.02, Math.min(0.05, h.jour - sky.jour)), soir: sky.soir + Math.max(-0.02, Math.min(0.02, h.soir - sky.soir)) } : h; three.hour(sky.jour, sky.soir); }
+let sky = null;
+/** Coffres que l'on vient d'ouvrir : le couvercle se lève, la lumière sort, puis il disparaît. */
+const lids = [];
+export const openLid = (x, y, k = 1.05) => lids.push({ x, y, k, t: 0 });
 function draw3d(dt) {
   /** Même appel que le dessin 2D, mais l'objet est posé dans le décor 3D (visible à l'image suivante). */
   const solid = (art, x, y, k = 1) => { if (!three.place(art.key, x, y, k)) baked(art, x, y, k); };
@@ -334,6 +345,7 @@ function draw3d(dt) {
   folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.place('p' + q.kind, q.x, q.y, q.s, (q.x % 7) * 0.12 - 0.4); });
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
+  for (const l of lids) { l.t += dt; three.place(['tresor1', 'tresor2', 'tresor3', 'tresor'][Math.min(3, Math.floor(l.t * 11))], l.x, l.y, l.k * (l.t > 1.5 ? Math.max(0.01, 1 - (l.t - 1.5) * 4) : 1), 0.15); } while (lids[0]?.t > 1.75) lids.shift();
   for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.place('m' + l.id, l.x, l.y, 1.05);
   Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, mark, project: C.project });
   for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
@@ -350,15 +362,13 @@ function draw3d(dt) {
     else if (t.spot) { floors.push([() => { g.globalAlpha = 0.5 + Math.sin(clock * 3 + t.x) * 0.25; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(t.x, t.y, 25, 0, 7); g.stroke(); g.globalAlpha = 1; }, t.x, t.y]); pin(t.x, t.y, 30, '#ffe7ac'); }
     else if (t.foe) { const us = t.foe.units, lead = us.find((u) => u.boss) || us[0]; [lead, ...us.filter((u) => u !== lead).slice(0, 2)].forEach((u, i) => { const look = foeLook(u.sp, !!u.boss); folk.push({ id: t.id + i, key: `${u.sp.id}${!!u.boss}`, look, x: t.x + [0, -66, 66][i], y: t.y - (i ? 26 : 0), face: near, tall: u.boss ? 1.55 : 1 }); }); if (far < 420) pin(t.x, t.y, lead.boss ? 190 : 124, '#ff9a85'); }
   }
-  three.render(dt, cam, folk);
+  three.mist(fogs); light(); three.render(dt, cam, folk);
   Land.use(g, dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH);
   if (goal) floors.push([() => { g.globalAlpha = 0.7; g.strokeStyle = '#ffe7ac'; g.lineWidth = 3; g.beginPath(); g.arc(goal.x, goal.y, 17 + Math.sin(clock * 7) * 3, 0, 7); g.stroke(); g.globalAlpha = 1; }, goal.x, goal.y]);
   for (const [fn, x, y] of floors) { const q = C.project(x, y); if (q) { C.lay(g, dpr, x, y, q); fn(); } }
-  const row = items.map(([y, fn, x]) => ({ q: C.project(x, y), x, y, fn })).filter((o) => o.q && o.q.v < C.FAR), wide = VW / cam.zoom * 1.05 + 160, B = 170;
-  // La brume recouvre les zones fermées
-  for (let j = Math.floor((cam.y - C.FAR) / B); j <= (cam.y + 800) / B; j++) for (let i = Math.floor((cam.x - wide) / B); i <= (cam.x + wide) / B; i++) { const x = (i + (j & 1) / 2) * B, y = j * B, z = World.zoneAt(x, y), a = x < -100 || y < -100 || x > W.WIDTH + 100 || y > W.HEIGHT + 100 ? 1 : z < 0 ? 0 : fogs[z]; if (a < 0.02) continue; const q = C.project(x, y); if (q && Math.abs(q.x - VW / 2) < VW / 2 + 260 * q.s) row.push({ q, puff: a, i: i * 7 + j * 13 }); }
+  const row = items.map(([y, fn, x]) => ({ q: C.project(x, y), x, y, fn })).filter((o) => o.q && o.q.v < C.FAR);
   row.sort((a, b) => b.q.v - a.q.v);
-  for (const o of row) { if (o.puff) { g.setTransform(dpr, 0, 0, dpr, 0, 0); Land.puff(o.q, o.i, clock, Math.min(0.96, o.puff)); } else { C.stand(g, dpr, o.x, o.y, o.q); o.fn(); } }
+  for (const o of row) { C.stand(g, dpr, o.x, o.y, o.q); o.fn(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); for (const fn of overs) fn(); Alive.over(g);
   if (Explore.carried()) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); three.place('xi_' + Explore.carried(), p.x, p.y, 0.8, 0, 108); } }
   hud(p, tags);
@@ -371,7 +381,7 @@ function duel3d(dt) {
   for (const l of World.landmarks) if (inside(l.x, l.y, 300) && !Duel.inArena(l.x, l.y)) three.place('m' + l.id, l.x, l.y, 1.05);
   for (const t of W.PLACES) if (inside(t.x, t.y, 300)) three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300) && !Duel.inArena(q.x, q.y)) three.place('p' + q.kind, q.x, q.y, q.s, 0); });
-  Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
+  Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.mist(W.ZONES.map(() => 0)); light(0.5); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH); const L = Duel.layers(g, dpr); L.ground(); g.setTransform(dpr, 0, 0, dpr, 0, 0); air(); Duel.over();
 }
 const FLAT = new Set(['mare', 'morsure', 'nenuphars']);              // couchés sur le sol : dessinés avant tout le reste
@@ -496,11 +506,11 @@ function hud(p, tags) {
   if (!speech()) for (const t of tags) { g.globalAlpha = t.show; label(t); } g.globalAlpha = 1;
   // Butin ramassé
   const at = S.hero.name && C.project(p.x, p.y);
-  if (at) { const y = at.y + 21; g.font = "600 13.5px Forum, serif"; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
+  if (at) { const y = at.y + 21; g.font = "400 12.5px Forum, serif"; g.lineWidth = 2.6; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
   for (const b of bits) {
     const o = C.project(b.x, b.y, b.h); if (!o) continue;
     g.globalAlpha = Math.min(1, b.t * 2);
-    if (b.text) { g.font = "800 20px Forum, serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
+    if (b.text) { g.font = "400 16px Forum, serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, sous le doigt pendant le déplacement
@@ -510,16 +520,16 @@ function hud(p, tags) {
 const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
   const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.sx ?? t.x, t.sy ?? t.y, h); if (!o) return;
-  const big = t.view || t.gate, px = big ? 21 : 16; g.font = `700 ${px}px Forum, serif`;
+  const big = t.view || t.gate, px = big ? 16 : 13.5; g.font = `400 ${px}px Forum, serif`;
   const w = g.measureText(t.tag).width;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
   // Écrit sur la scène, comme le nom du héros : ni plaque ni cadre
-  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#141534b8'; g.strokeText(t.tag, o.x, o.y + px * 0.35); g.lineWidth = 2.4; g.strokeStyle = '#141534'; g.strokeText(t.tag, o.x, o.y + px * 0.35);
+  g.lineJoin = 'round'; g.lineWidth = 3.6; g.strokeStyle = '#141534a0'; g.strokeText(t.tag, o.x, o.y + px * 0.35); g.lineWidth = 1.6; g.strokeStyle = '#141534'; g.strokeText(t.tag, o.x, o.y + px * 0.35);
   g.fillStyle = t.hot ? '#ffc2b4' : '#fff1cd'; g.fillText(t.tag, o.x, o.y + px * 0.35);
 }
 function mark(x, y, color = '#ffd257') { const b = y + Math.sin(clock * 3) * 4, k = 1 + Math.sin(clock * 5) * 0.08, l = g.createRadialGradient(x, b, 1, x, b, 26); l.addColorStop(0, '#fff6d0d0'); l.addColorStop(0.35, '#ffdf8a66'); l.addColorStop(1, '#ffdf8a00'); g.fillStyle = l; g.fillRect(x - 26, b - 26, 52, 52); g.fillStyle = color; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = (i % 2 ? 3.6 : i % 4 ? 9 : 14) * k; g.lineTo(x + Math.sin(a) * r, b - Math.cos(a) * r); } g.closePath(); g.fill(); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x, b, 2.6, 0, 7); g.fill(); }
 
-let closeUp = 1;
+let closeUp = 1, hidden = 0;
 /** Bulle de parole au-dessus de celui qui parle. */
 function speechAt() {
   const sp = speech(), el = $('#speech'); if (!sp) return;
@@ -536,7 +546,7 @@ function ease(ms) {
 export function frame(now) {
   const ms = now - prev, dt = Math.min(0.08, ms / 1000); prev = now;
   if (!cv) return;
-  clock += dt;
+  clock += dt; round++;
   if (Duel.active()) {
     stick = null; me.moving = false; keys.clear(); Duel.update(dt);
     const [qx, qy] = Duel.quake(), cy = cam.cy; cam.x += qx / cam.zoom; cam.cy += qy; if (three) duel3d(dt); else draw(); cam.x -= qx / cam.zoom; cam.cy = cy;
@@ -553,6 +563,8 @@ export function frame(now) {
   closeUp += ((sp ? 1.5 : 1) - closeUp) * k; C.lean(closeUp);
   if (sp && Math.abs(sp.x - S.world.x) > 6) me.dir = sp.x > S.world.x ? 1 : -1;
   cam.x += (tx - cam.x) * (far ? 1 : k); cam.y += (ty - cam.y) * (far ? 1 : k);
+  // Un écran couvre le monde : inutile de le redessiner dessous
+  if (document.body.classList.contains('panel') || $('#dialog').open) { if (++hidden > 3) return; } else hidden = 0;
   if (three) draw3d(dt); else draw(); compass(); miniMap(performance.now()); placeBubble(); speechAt(); if (ms < 200) ease(ms);
 }
 function size(keep) {
@@ -561,16 +573,19 @@ function size(keep) {
   cv.width = VW * dpr; cv.height = VH * dpr; dark.width = Math.ceil(VW / 4); dark.height = Math.ceil(VH / 4);
 }
 
-/* ---------- Carte : elle se dessine au fur et à mesure de la marche ---------- */
-/** Nuages posés sur ce qui n'a pas été vu : une petite image agrandie, donc des bords doux. */
-function veilUrl() {
-  const n = World.FOG_N, k = 10, c = document.createElement('canvas'), t = c.getContext('2d'), m = document.createElement('canvas'), q = m.getContext('2d'); c.width = c.height = n * k; m.width = m.height = n; q.fillStyle = '#d5d6f2';
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!World.seen(i, j)) { q.globalAlpha = 0.97; q.fillRect(i, j, 1, 1); }
+/* ---------- Carte : chaque zone se dévoile d'un bloc, en s'ouvrant ---------- */
+/** Nuages posés sur les zones fermées, chacune d'un seul tenant (demande de Romain). Refait seulement quand une zone s'ouvre. */
+let veiled = null, veiledAt = -1;
+function veilOf() {
+  if (veiledAt === World.openCount()) return veiled; veiledAt = World.openCount();
+  const n = 64, k = 9, c = veiled = document.createElement('canvas'), t = c.getContext('2d'), m = document.createElement('canvas'), q = m.getContext('2d'), shut = (i, j) => !World.isOpen(World.zoneAt((i + 0.5) / n * W.WIDTH, (j + 0.5) / n * W.HEIGHT)), grid = Array.from({ length: n * n }, (_, i) => shut(i % n, Math.floor(i / n))); c.width = c.height = n * k; m.width = m.height = n; q.fillStyle = '#d5d6f2';
+  grid.forEach((s, i) => { if (s) q.fillRect(i % n, Math.floor(i / n), 1, 1); });
   t.imageSmoothingQuality = 'high'; t.drawImage(m, 0, 0, c.width, c.height);
   // Relief des nuages : des boules claires et ombrées, toujours les mêmes
-  for (let k2 = 0; k2 < n * n * 1.6; k2++) { const a = Math.sin(k2 * 12.9898) * 43758.5453, b = Math.sin(k2 * 78.233) * 12543.123, x = (a - Math.floor(a)) * n, y = (b - Math.floor(b)) * n, i = Math.floor(x), j = Math.floor(y); let shut = true; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (i + u >= 0 && j + v >= 0 && i + u < n && j + v < n && World.seen(i + u, j + v)) shut = false; if (!shut) continue; const r = k * (0.7 + (k2 % 7) * 0.16), g2 = t.createRadialGradient(x * k - r * 0.25, y * k - r * 0.4, 0, x * k, y * k, r); g2.addColorStop(0, 'rgba(255,255,255,.75)'); g2.addColorStop(0.6, 'rgba(236,236,255,.35)'); g2.addColorStop(1, 'rgba(150,152,205,0)'); t.fillStyle = g2; t.fillRect(x * k - r, y * k - r, r * 2, r * 2); }
-  return c.toDataURL();
+  for (let u = 0; u < n * n * 1.3; u++) { const a = Math.sin(u * 12.9898) * 43758.5453, b = Math.sin(u * 78.233) * 12543.123, x = (a - Math.floor(a)) * n, y = (b - Math.floor(b)) * n, i = Math.floor(x), j = Math.floor(y); if (!grid[j * n + i]) continue; const r = k * (0.8 + (u % 7) * 0.2), g2 = t.createRadialGradient(x * k - r * 0.25, y * k - r * 0.4, 0, x * k, y * k, r); g2.addColorStop(0, 'rgba(255,255,255,.75)'); g2.addColorStop(0.6, 'rgba(236,236,255,.35)'); g2.addColorStop(1, 'rgba(150,152,205,0)'); t.fillStyle = g2; t.fillRect(x * k - r, y * k - r, r * 2, r * 2); }
+  return c;
 }
+const veilUrl = () => veilOf().toDataURL();
 const PIN = { f: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11 11M20 4 9 15M6 13l5 5M18 13l-5 5M7 17l-3 3M17 17l3 3"/></svg>', x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M12 8.500 15.500 12 12 15.500 8.500 12Z" fill="currentColor"/></svg>', c: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M4 11V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v3ZM4 11h16v8H4ZM12 10v4"/></svg>', g: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V11a7 7 0 0 1 14 0v10M3 21h18M12 12v5M9.500 14.500 12 12l2.500 2.500"/></svg>' };
 function mapHtml() {
   World.discover();

@@ -6,7 +6,7 @@ export const TEX = {ombres: 'ombres.webp', feuillage: 'feuillage.webp', ecorce_p
 /** Rempli par load() : paquets de modèles et textures. */
 export const box = { nature: null, gens: null, village: null, tex: {} };
 const unpack = async (file) => { const buf = await new Response((await fetch(new URL(`../../art3d/${file}`, import.meta.url))).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true); return { buf, at: 4 + n, head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) }; };
-const loadTex = async (k) => { const t = await new T.TextureLoader().loadAsync(new URL(`../../art3d/${TEX[k]}`, import.meta.url).href); if (k === 'ombres') { t.format = T.RedFormat; t.flipY = false; return t; } t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = /peinte/.test(k) ? T.MirroredRepeatWrapping : T.RepeatWrapping; t.anisotropy = 8; return t; };
+const loadTex = async (k) => { const t = await new T.TextureLoader().loadAsync(new URL(`../../art3d/${TEX[k]}`, import.meta.url).href); if (k === 'ombres') { t.format = T.RedFormat; t.flipY = false; return t; } t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = /peinte/.test(k) ? T.MirroredRepeatWrapping : T.RepeatWrapping; t.anisotropy = /feuillage|Leaves|Flowers|Mush/.test(k) ? 1 : 3; return t; };
 /** Un téléphone perd parfois une requête : on réessaie deux fois avant d'abandonner. */
 const again = async (f, n = 2) => { for (;;) { try { return await f(); } catch (e) { if (!n--) throw e; await new Promise((r) => setTimeout(r, 700)); } } };
 let going = null;
