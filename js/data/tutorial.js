@@ -5,6 +5,7 @@ export const TIPS = [
   { id: 'marcher', when: (c) => world(c), at: null, text: 'Glisse ton doigt pour marcher, ou touche un endroit.' },
   { id: 'parler', when: (c) => world(c) && c.near?.startsWith('pnj-'), at: '#prompt', text: 'Une bulle apparaît quand tu peux agir. Touche-la.' },
   { id: 'menu', when: (c) => world(c) && c.S.story.on, at: '#dock [data-to="menu"]', text: 'Menu ouvre tous les autres lieux, sans bouger.' },
+  { id: 'minicarte', when: (c) => world(c) && c.S.campaign.best > 1 && c.sees('#mini'), at: '#mini', text: 'Le point doré, c\'est ton objectif. Touche pour voir toute la carte.' },
   { id: 'cercle', when: (c) => world(c) && c.near === 'cercle', at: '#prompt', text: 'Le Cercle réveille l\'écho des héros tombés.' },
   { id: 'appel', when: (c) => c.view === 'spheres' && !c.dialog && c.sees('.pulls'), at: '.pulls', text: 'Une clé, un appel. Dix d\'un coup, c\'est plus de chances d\'un héros rare.' },
   { id: 'pitie', when: (c) => c.view === 'spheres' && !c.dialog && Object.values(c.S.mons).length > 0 && c.sees('.pity'), at: '.pity', text: 'Jauge pleine : le meilleur est garanti.' },

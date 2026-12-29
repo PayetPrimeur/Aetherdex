@@ -517,4 +517,9 @@ await test('connexion et boutique : une fois par jour, jours manqués sans perte
   for (const o of OFFERS) { assert(!o.give.aube); S.res.gold = S.res.crystals = 1e6; for (let i = 0; i < o.max; i++) { const c = D.priceOf(o), g = c && Object.keys(c)[0], had = g && S.res[g]; assert(D.buy(o.id)); if (g) assert.equal(S.res[g], had - c[g]); } assert.equal(D.buy(o.id), null); }
   newGame(); S.res.crystals = 0; assert.equal(D.buy('cle'), null); assert.equal(D.buy('constructor'), null); D.buy('cadeau'); assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).shop, S.shop); const bad = JSON.parse(JSON.stringify(S)); bad.shop.n = { cle: 99, '<b>': 3 }; assert.deepEqual(hydrate(bad).shop.n, { cle: 2 }); newGame();
 });
+await test('déblocage progressif : une activité à la fois, jamais avant qu\'elle serve, rien ne se referme', async () => {
+  const { ACCESS, isAvailable, newOnes } = await import('../js/data/access-config.js'), { DUNGEONS } = await import('../js/data/dungeons.js');
+  for (const k of ['spheres', 'collection', 'quetes', 'menu']) assert(isAvailable(k, 1)); const seen = []; for (let b = 1; b < 40; b++) { const l = newOnes(b, b + 1); assert(l.length <= 2); seen.push(...l); } assert.deepEqual([...seen].sort(), Object.keys(ACCESS).sort());
+  assert(ACCESS.vague >= DUNGEONS.vague.unlock && ACCESS.donjons >= DUNGEONS.forge.unlock);
+});
 console.log(`${n} tests réussis`);

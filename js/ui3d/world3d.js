@@ -42,7 +42,7 @@ export function height(x, y) {
 function pathMap() {
   const N = 1900, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH, { trails, discs } = World.map(); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round';
   const line = (t, w, a) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w * k; g.beginPath(); t.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.y * k)); g.stroke(); };
-  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 196 : 136) * s, a * (t.main ? 1 : 0.8)); }
+  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 176 : 114) * s, a * (t.main ? 1 : 0.8)); }
   for (const d of discs) { const r = d.r * (d.key === 'camp' ? 0.72 : 0.62) * k, q = g.createRadialGradient(d.x * k, d.y * k, 0, d.x * k, d.y * k, r); q.addColorStop(0, `rgba(255,255,255,${d.key === 'camp' ? 0.85 : 0.6})`); q.addColorStop(0.6, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((d.x - d.r) * k, (d.y - d.r) * k, d.r * 2 * k, d.r * 2 * k); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.format = T.RedFormat; return t;
 }
@@ -96,7 +96,7 @@ function forest() {
   for (const q of World.map().props) {
     const t = TREES.has(q.kind), b = BUSH[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
     if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = q.s, deep = o < -185; plant('a_' + q.kind, q.x, q.y, s, turnY, (m) => (q.kind === 'bouleau' && BARK[m] ? white : BARK[m]) || toneOf(m, q.kind), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
-    else if (b) { plant('a_' + b[0], q.x, q.y, b[1] * q.s, turnY, (m) => toneOf(m, m === 'Petales' ? q.kind : b[0]), true, null, 0, -0.05); feet.push([q.x, q.y, 52 * q.s]); }
+    else if (b) { if (openness(q.x, q.y) > 16) continue; plant('a_' + b[0], q.x, q.y, b[1] * q.s, turnY, (m) => toneOf(m, m === 'Petales' ? q.kind : b[0]), true, null, 0, -0.05); feet.push([q.x, q.y, 52 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers

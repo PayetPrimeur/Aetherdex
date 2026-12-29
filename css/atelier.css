@@ -286,3 +286,11 @@ body:not(.open-menu) #quick-nav { translate: 0; }
 #fold { width: 62px; height: 62px; background: none; z-index: 22; rotate: none !important; filter: drop-shadow(0 4px 7px #05082080); } #fold .face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 30%, #a9c6ff, #5e62c9 60%, #2d2f7c); } #fold .face img { position: absolute; left: -4%; top: 2%; width: 108%; }
 #fold .ring-f { position: absolute; inset: -4px; width: auto; height: auto; overflow: visible; filter: none; } #fold .pip { z-index: 2; right: -1px; top: -1px; width: 15px; height: 15px; background: #ff7f96; box-shadow: 0 0 0 2.500px #fff; } #fold:active { scale: .94; }
 .open-menu :is(#prompt, #stick, #banner) { opacity: 0 !important; pointer-events: none; }
+
+/* Mini-carte, en bas à gauche, au-dessus des activités : même anneau que le portrait */
+#mini { position: fixed; z-index: 20; left: 12px; bottom: calc(var(--safe-b, 0px) + 122px); width: clamp(92px, 26vw, 128px); aspect-ratio: 1; padding: 0; border: 0; background: none; border-radius: 50%; filter: drop-shadow(0 5px 9px #05082080); transition: opacity .3s; } #mini canvas { width: 100%; height: 100%; border-radius: 50%; display: block; } #mini .ring-f { position: absolute; inset: -3px; overflow: visible; } #mini:active { scale: .95; }
+:is(.fight, .talking, .panel, .open-menu) #mini { display: none; } @media (max-height: 460px) { #mini { bottom: calc(var(--safe-b, 0px) + 12px); width: 92px; } }
+/* Une activité s'ouvre */
+.arrival { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; border: 0; background: radial-gradient(circle at 50% 45%, #2c2f7acc, #0b0e30f2 75%); animation: fade-in .3s; transition: opacity .3s; overflow: hidden; } .arrival.off { opacity: 0; } @keyframes fade-in { from { opacity: 0; } }
+.arrival .rays { position: absolute; left: 50%; top: 45%; } .arrival .obj { width: min(52vw, 240px); height: min(52vw, 240px); animation: arrive .7s cubic-bezier(.2, 1.5, .4, 1); } @keyframes arrive { from { scale: .2; opacity: 0; translate: 0 60px; } }
+.arrival small { position: relative; min-width: 230px; margin-top: -26px; padding: 40px 34px 34px; background: var(--cloud) center / 100% 100% no-repeat; font: 400 28px/1 var(--font); color: #35326b; text-align: center; }

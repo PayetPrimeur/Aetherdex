@@ -16,6 +16,7 @@ import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import * as Daily from '../systems/daily.js';
+import { ACCESS, isAvailable, newOnes } from '../data/access-config.js';
 import { menuArt, menuColor } from './menu-art.js';
 import * as C from './camera.js';
 import * as Land from './horizon.js';
@@ -47,8 +48,8 @@ const blocked = () => document.body.classList.contains('panel') || document.body
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 function things() {
-  const list = W.PLACES.map((p) => ({ ...p, sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { location.hash = p.view; } }));
-  const s = S.campaign.best, at = World.stagePos(s), enc = K.encounter('campaign', s);
+  const s = S.campaign.best, list = W.PLACES.map((p) => ({ ...p, ...(isAvailable(p.view, s) ? {} : { quiet: true, shut: `Palier ${ACCESS[p.view]}` }), sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { if (isAvailable(p.view, S.campaign.best)) location.hash = p.view; } }));
+  const at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
     tag: enc.title || (enc.boss ? 'Gardien' : `Palier ${s}`), hot: true, verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
@@ -99,7 +100,7 @@ function drag(e) {
 }
 function up(e) {
   if (!stick || e.pointerId !== stick.id) return;
-  const tap = !stick.on && !(Math.hypot(e.clientX - REST(), e.clientY - (VH - 196)) < 60); stick = null;   // toucher le rond ne fait pas marcher
+  const tap = !stick.on; stick = null;
   if (!tap || e.type === 'pointercancel') return;
   // Toucher un lieu ou un personnage : on y marche, puis on interagit. Le plus proche de la caméra l'emporte.
   const hit = things().map((t) => [t, C.project(t.x, t.y)]).filter(([t, q]) => q && Math.abs(q.x - e.clientX) < Math.max(26, 66 * q.s) && e.clientY < q.y + 34 * q.s && e.clientY > q.y - Math.max(40, (t.view ? 170 : t.foe ? 150 : 105) * q.s)).sort((a, b) => b[1].s - a[1].s)[0]?.[0];
@@ -189,7 +190,7 @@ function prompt() {
   el.hidden = !near;
   if (!near) return;
   const icon = near.npc ? 'talk' : near.foe ? 'fight' : near.view || near.gate ? 'door' : near.spot ? 'eye' : 'hand', name = near.tag ? '' : near.name;
-  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
+  el.className = near.quiet ? 'still' : ''; el.innerHTML = `${near.quiet ? '' : `<svg viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DO[icon]}</svg>`}<span>${name ? `<small>${esc(name)}</small>` : ''}${near.quiet ? '' : `<b>${esc(near.id === 'lanterne' ? 'Ouvrir' : near.view ? 'Entrer' : near.verb)}</b>`}${near.shut ? `<b>${esc(near.name)}</b><small>${near.shut}</small>` : ''}${near.sub && !near.npc ? `<small>${esc(near.sub)}</small>` : ''}</span>`;
   placeBubble();
 }
 let bannerT = 0;
@@ -205,7 +206,6 @@ function compass() {
   const t = f.text; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
 }
 
-const REST = () => 82;
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
 /** Le menu : une colonne de petits nuages qui flottent devant le monde (décision de Romain). D'abord les héros, puis les combats, puis les gains, puis les outils. */
@@ -213,12 +213,36 @@ const ISLES = ['collection', 'equipement', 'donjons', 'quetes', 'arene', 'carte'
 /** Sous le pouce : ce que l'on fait à chaque partie. En haut : ce qui change chaque jour. [dessin, action, nom, écran] */
 const DOCK = [['spheres', 'go', 'Invoquer'], ['vague', 'rush', 'Déferlante'], ['boutique', 'go', 'Boutique'], ['menu', 'fold', 'Menu']];
 const TODAY = [['evenement', 'events', 'Événements'], ['connexion', 'login', 'Connexion quotidienne'], ['jour', 'dayQuests', 'Quêtes du jour']];
+let shown = 0;
 function quickNav() {
+  const best = shown = S.campaign.best;
   const name = Object.fromEntries(W.PLACES.map((p) => [p.view, p.name]));
-  $('#quick-nav').innerHTML = ISLES.map((v, i) => { const tool = { carte: ['map', 'Carte'], reglages: ['settings', 'Réglages'] }[v]; return `<button class="isle" data-act="${tool ? tool[0] : 'go'}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}"><span class="obj">${menuArt(v)}</span><small>${esc(tool ? tool[1] : name[v])}</small><span class="pip" hidden></span></button>`; }).join('');
+  $('#quick-nav').innerHTML = ISLES.filter((v) => isAvailable(v, best)).map((v, i) => { const tool = { carte: ['map', 'Carte'], reglages: ['settings', 'Réglages'] }[v]; return `<button class="isle" data-act="${tool ? tool[0] : 'go'}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}"><span class="obj">${menuArt(v)}</span><small>${esc(tool ? tool[1] : name[v])}</small><span class="pip" hidden></span></button>`; }).join('');
   const thing = ([v, act, label], i, bare) => `<button class="thing" data-act="${act}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}" aria-label="${label}"><span class="obj">${menuArt(v)}</span>${bare ? '' : `<small>${label}</small>`}<span class="pip" hidden></span></button>`;
-  $('#dock').innerHTML = DOCK.map((d, i) => thing(d, i)).join(''); $('#today').innerHTML = TODAY.map((d, i) => thing(d, i, true)).join('');
-  $('#quick-nav').addEventListener('click', () => fold(false));                          // un lieu choisi, ou un toucher à côté : le menu se referme
+  $('#dock').innerHTML = DOCK.filter(([v]) => isAvailable(v, best)).map((d, i) => thing(d, i)).join(''); $('#today').innerHTML = TODAY.filter(([v]) => isAvailable(v, best)).map((d, i) => thing(d, i, true)).join('');
+  pips();
+}
+/** Une activité s'ouvre : elle arrive en grand, une par une, puis rejoint sa place. */
+const NAMES = { arene: 'Coffre', connexion: 'Cadeau du jour', equipement: 'Forge', donjons: 'Donjons', boutique: 'Boutique', jour: 'Quêtes du jour', vague: 'Déferlante', evenement: 'Événements' };
+on('battleClosed', () => {
+  const l = newOnes(shown, S.campaign.best); if (shown === S.campaign.best) return; quickNav();
+  const next = () => { const k = l.shift(); if (!k) return; const n = document.createElement('button'); n.className = 'arrival'; n.style.setProperty('--c', menuColor(k)); n.innerHTML = `<span class="rays"></span><span class="obj">${menuArt(k)}</span><small>${NAMES[k]}</small>`; document.body.append(n); sfx.reveal(2); const born = performance.now(); n.onclick = () => { if (performance.now() - born < 500) return; n.classList.add('off'); setTimeout(() => { n.remove(); next(); }, 320); }; };
+  setTimeout(next, 500);
+});
+/** Mini-carte : le monde autour du héros, sous la même brume que la grande. La toucher ouvre la carte. */
+const mini = { map: null, veil: null, at: 0, fog: 0 };
+function miniMap(now) {
+  const c = $('#mini canvas'), R = 128; if (now - mini.at < 90 || !c.offsetParent) return; mini.at = now;
+  if (!mini.map) { mini.map = new Image(); mini.map.src = artUrl('lieux/carte') || ''; }
+  if (now - mini.fog > 4000) { mini.fog = now; World.discover(); const v = new Image(); v.onload = () => { mini.veil = v; }; v.src = veilUrl(); }
+  if (c.width !== R * 2) c.width = c.height = R * 2;
+  const q = c.getContext('2d'), wide = 1900, p = S.world, X = (o) => R + (o.x - p.x) / wide * R * 2, Y = (o) => R + (o.y - p.y) / wide * R * 2;
+  q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#c9cbee'; q.fillRect(0, 0, R * 2, R * 2);
+  for (const m of [mini.map, mini.veil]) if (m?.complete && m.naturalWidth) q.drawImage(m, X({ x: 0 }), Y({ y: 0 }), W.WIDTH / wide * R * 2, W.HEIGHT / wide * R * 2);
+  const dot = (o, color, r, edge = 0) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 20; if (d > far) { if (!edge) return; x *= far / d; y *= far / d; } q.beginPath(); q.arc(R + x, R + y, r, 0, 7); q.fillStyle = color; q.fill(); q.lineWidth = 4; q.strokeStyle = '#fff'; q.stroke(); };
+  for (const t of things()) if (World.seen(Math.floor(t.x / W.WIDTH * World.FOG_N), Math.floor(t.y / W.HEIGHT * World.FOG_N))) { if (t.foe) dot(t, '#e8566f', 8); else if (t.view) dot(t, '#7a6bea', 7); else if (t.npc) dot(t, '#4bb58a', 7); }
+  dot(Explore.target(p) || Story.objective(), '#ffc53d', 11, 1);
+  q.translate(R, R); q.rotate(Math.atan2(Math.sin(me.face ?? 0), -Math.cos(me.face ?? 0))); q.beginPath(); q.moveTo(0, -20); q.lineTo(14, 15); q.lineTo(0, 7); q.lineTo(-14, 15); q.closePath(); q.fillStyle = '#3c5bd8'; q.fill(); q.lineWidth = 5; q.lineJoin = 'round'; q.strokeStyle = '#fff'; q.stroke();
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
@@ -478,9 +502,8 @@ function hud(p, tags) {
     if (b.text) { g.font = "800 20px Forum, serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
-  // Joystick : un simple rond, au repos en bas à gauche, sous le doigt pendant le déplacement
-  const jx = stick?.on ? stick.x : REST(), jy = stick?.on ? stick.y : VH - 196;
-  if (!blocked()) { g.globalAlpha = stick?.on ? 0.3 : 0.16; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = stick?.on ? 0.85 : 0.4; g.beginPath(); g.arc(jx + (stick?.dx || 0) * 52, jy + (stick?.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // Joystick : un simple rond, sous le doigt pendant le déplacement
+  if (stick?.on && !blocked()) { const jx = stick.x, jy = stick.y; g.globalAlpha = 0.3; g.fillStyle = '#f3e7c6'; g.beginPath(); g.arc(jx, jy, 52, 0, 7); g.fill(); g.globalAlpha = 0.85; g.beginPath(); g.arc(jx + (stick.dx || 0) * 52, jy + (stick.dy || 0) * 52, 23, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
 /** Hauteur de l'étiquette au-dessus du sol, selon ce qu'elle nomme. */
 const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
@@ -529,7 +552,7 @@ export function frame(now) {
   closeUp += ((sp ? 1.5 : 1) - closeUp) * k; C.lean(closeUp);
   if (sp && Math.abs(sp.x - S.world.x) > 6) me.dir = sp.x > S.world.x ? 1 : -1;
   cam.x += (tx - cam.x) * (far ? 1 : k); cam.y += (ty - cam.y) * (far ? 1 : k);
-  if (three) draw3d(dt); else draw(); compass(); placeBubble(); speechAt(); if (ms < 200) ease(ms);
+  if (three) draw3d(dt); else draw(); compass(); miniMap(performance.now()); placeBubble(); speechAt(); if (ms < 200) ease(ms);
 }
 function size(keep) {
   VW = innerWidth; VH = fullHeight(); if (keep !== true) dpr = Math.min(2, devicePixelRatio || 1); C.lens(VW, VH);
@@ -560,7 +583,8 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); wake3d(); quickNav(); fold(false);
+  World.place(); size(); wake3d(); quickNav(); fold(false); $('#quick-nav').addEventListener('click', () => fold(false));   // un lieu choisi, ou un toucher à côté : le menu se referme
+ 
   setInterval(() => { if (document.hidden) return; pips(); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
   World.discover();

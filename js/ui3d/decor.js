@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from './merge.js';
 import { hash, lerp, noise, smooth } from './light.js';
+import { toneOf } from './trees.js';
 import { FLORA, leafOf, painted, uTime } from './models.js';
 
 const TAU = Math.PI * 2, H = (k) => hash(k, 9.1), V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -33,6 +34,8 @@ function rough(g, k, seed) { const P = g.attributes.position; for (let i = 0; i 
 const gems = {}; function gem(c) { if (gems[c]) return gems[c]; const m = gems[c] = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, emissive: new T.Color(c), emissiveIntensity: 0.55 }); return m; }
 const cloth = {}; function fabric(a, b, n) { const k = a + b + n; if (cloth[k]) return cloth[k]; const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 256, 64); g.fillStyle = b; for (let i = 0; i < n; i++) g.fillRect((i + 0.5) * 256 / n, 0, 128 / n, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; const m = cloth[k] = new T.MeshStandardMaterial({ map: t, side: T.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.22 }); return m; }
 const moss = (s, n, r, y = 0, seed = 0) => { for (let i = 0; i < n; i++) { const a = H(i + seed) * TAU, d = r * (0.7 + 0.5 * H(i * 3 + seed)); s.put(i % 3 ? 'Clover_' + (1 + i % 2) : 'Fern_1', Math.cos(a) * d, y, Math.sin(a) * d, a, (i % 3 ? 0.7 : 0.34) * (0.8 + H(i + 5) * 0.5)); } return s; };
+/** Masse de feuillage peinte, comme celle des arbres (trees.js). */
+const leafy = (s, x, y, z, k, tone = 'chene', kind = 'buisson') => { for (const f of FLORA['a_' + kind]) { const o = new T.Mesh(f.g, toneOf(f.m, f.m === 'Petales' ? kind : tone)); o.position.set(x, y, z); o.scale.set(k, k * 0.95, k); o.rotation.y = x * 5 + z; s.live(o, () => {}); } return s; };
 const spin = (v, a = 0) => (o, t) => { o.rotation.y = a + t * v; }, bob = (y, k = 0.08, v = 1.6) => (o, t) => { o.position.y = y + Math.sin(t * v) * k; };
 const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = true; return o; };
 const ringGlow = (r, w, c, k, y) => { const o = new T.Mesh(new T.RingGeometry(r - w, r, 64).rotateX(-Math.PI / 2), glowMat(c, k)); o.position.y = y; return o; };
@@ -73,7 +76,7 @@ const BUILD = {
   blanterne: (s) => { const X = -0.9, Z = 0.35, Y = 3.2; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.3, L = 1.7 + H(i) * 1.1; s.tube([[1.15 + Math.cos(a) * 0.35, 1.1, -0.9 + Math.sin(a) * 0.35], [1.15 + Math.cos(a) * 0.95, 0.4, -0.9 + Math.sin(a) * 0.95], [1.15 + Math.cos(a) * L, 0.02, -0.9 + Math.sin(a) * L]], 0.34, 0.07, '#ffffff', 'ecorce'); }
     for (const [o, r, c] of [[0, 0.52, '#ffffff'], [2.1, 0.42, '#f0e0d0'], [4.2, 0.4, '#e2d2c6']]) s.tube([0, 1, 2, 3, 4, 5].map((k) => { const y = k / 5, a = o + y * 4.2, w = 0.34 * (1 - y * 0.4); return [1.15 - Math.sin(y * 2.2) * 0.75 + Math.cos(a) * w + y * y * 0.9, y * 4.9, -0.9 + Math.sin(a) * w + y * 0.2]; }), r, r * 0.55, c, 'ecorce', 14);
     const br = [[[1.2, 4.6, -0.7], [0.6, 5.7, -0.4], [-0.6, 6.05, 0.1], [-1.6, 5.5, 0.4]], [[1.3, 4.6, -0.7], [2.1, 5.4, -0.9], [2.9, 5.7, -0.6], [3.4, 6.2, -0.4]], [[1.2, 4.7, -0.7], [1.2, 5.9, -1.4], [0.6, 6.6, -2]], [[0.9, 2.1, -0.6], [0, 1.7, 0.1], [-0.9, 1.75, 0.4], [-1.7, 2.3, 0.5]], [[0.9, 2, -0.6], [0.1, 1.35, 0.6], [-0.6, 1.6, 1], [-0.95, 2.15, 1.05]], [[1, 2.1, -0.7], [0.2, 1.8, -0.7], [-0.7, 1.7, -0.5], [-1.3, 2.2, -0.35]]]; for (const [i, b] of br.entries()) s.tube(b, i < 3 ? 0.27 : 0.2, 0.06, '#ffffff', 'ecorce', 10);
-    for (const [x, y, z, k] of [[-1.7, 5.4, 0.3, 0.7], [-0.4, 6, -0.3, 0.8], [1, 6.2, -1.2, 1.1], [2.4, 5.7, -0.9, 0.9], [3.4, 6, -0.4, 0.75], [0.6, 6.5, -2, 0.9], [1.9, 6.3, -1.7, 1]]) s.put('Bush_Common', x, y - 0.35, z, x * 5, k);
+    for (const [x, y, z, k] of [[-1.7, 5.4, 0.3, 0.7], [-0.4, 6, -0.3, 0.8], [1, 6.2, -1.2, 1.1], [2.4, 5.7, -0.9, 0.9], [3.4, 6, -0.4, 0.75], [0.6, 6.5, -2, 0.9], [1.9, 6.3, -1.7, 1]]) leafy(s, x, y - 0.3, z, k * 1.75);
     // La grande lanterne du hameau
     fanal(s, X, Y - 1.15, Z, 3.9); s.tube([[X, Y + 2.3, Z], [X - 0.1, Y + 2.55, Z - 0.05], [X, Y + 2.8, Z - 0.1]], 0.03, 0.03, '#8a6238');
     for (let i = 0; i < 10; i++) { const o = new T.Mesh(new T.SphereGeometry(0.035, 6, 5), glowMat('#ffe9a0', 1.8)); s.live(o, (q, t) => { const a = t * (0.2 + i * 0.02) + i * 2.4; q.position.set(X + Math.cos(a) * (1.6 + (i % 3) * 0.5), 1.2 + ((i * 0.37 + t * 0.12) % 1) * 3.4, Z + Math.sin(a) * (1.6 + (i % 3) * 0.4)); }); }
