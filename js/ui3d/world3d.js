@@ -3,6 +3,7 @@
 // 50 unités de la carte = 1 mètre ici. Aucune règle de jeu dans ce fichier.
 import * as T from '../vendor/three.module.min.js';
 import { clamp, fbm, lerp, noise, rnd, smooth } from './light.js';
+import { toneOf } from './trees.js';
 import { BARK, FLORA, NOISE, SHADE, uShade, uWorld, foliage, leafOf, painted, sprig, uArena, uHero, uNz, uOpen, uPace, uTime, uView } from './models.js';
 import { alive, uCape, uInk } from './people.js';
 import { TONS } from './painter.js';
@@ -41,7 +42,7 @@ export function height(x, y) {
 function pathMap() {
   const N = 1900, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH, { trails, discs } = World.map(); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round';
   const line = (t, w, a) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w * k; g.beginPath(); t.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.y * k)); g.stroke(); };
-  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 134 : 86) * s, a * (t.main ? 1 : 0.8)); }
+  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 190 : 96) * s, a * (t.main ? 1 : 0.8)); }
   for (const d of discs) { const r = d.r * (d.key === 'camp' ? 0.72 : 0.62) * k, q = g.createRadialGradient(d.x * k, d.y * k, 0, d.x * k, d.y * k, r); q.addColorStop(0, `rgba(255,255,255,${d.key === 'camp' ? 0.85 : 0.6})`); q.addColorStop(0.6, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((d.x - d.r) * k, (d.y - d.r) * k, d.r * 2 * k, d.r * 2 * k); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.format = T.RedFormat; return t;
 }
@@ -76,11 +77,11 @@ const waterMat = (field, pond) => new T.ShaderMaterial({ transparent: true, unif
     float ec = smoothstep(.52,.6, n*.5 + m*.35 + smoothstep(4.,-22.,w)*.42); c = mix(c, vec3(.72,.82,.78), ec*smoothstep(16.,-10.,w)*.75); gl_FragColor = vec4(tons(c), ${pond ? 'smoothstep(-20.,-12.,w)*.94' : '.9'}); }` });
 
 /* ---------- Forêt : chaque plante de la carte devient un modèle, dessiné seulement quand il est à l'écran ---------- */
-const KIND = { chene: ['CommonTree_5', 'chene', 1.02], hetre: ['CommonTree_3', 'hetre', 0.86], bouleau: ['CommonTree_2', 'tilleul', 0.8], pommier: ['CommonTree_5', 'verger', 0.86], cerisier: ['CommonTree_5', 'cerisier', 0.86], pin: ['Pine_5', 'sapin', 0.84], sapin: ['Pine_2', 'sapin', 0.92], erable: ['CommonTree_1', 'erable', 0.86], saule: ['TwistedTree_5', 'saule', 0.4], peuplier: ['CommonTree_3', 'tilleul', 1], geant: ['TwistedTree_1', 'chene', 0.72] };
+const TREES = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin', 'sapin', 'erable', 'saule', 'peuplier', 'geant']);
+/** Buissons : [modèle, taille]. */
+const BUSH = { buisson: ['buisson', 1], hortensia: ['fleuri', 0.95], rosier: ['fleuri', 0.95], baies: ['fleuri', 0.85], bruyere: ['fleuri', 0.6] };
 const LOW = { fougere: ['Fern_1', 0.13], hortensia: ['Bush_Common_Flowers', 0.6], rosier: ['Bush_Common_Flowers', 0.6], baies: ['Bush_Common', 0.58], buisson: ['Bush_Common', 0.68], spores: ['Mushroom_Laetiporus', 0.5], fleurs: ['Flower_3_Group', 0.34], lys: ['Flower_4_Group', 0.3], bruyere: ['Bush_Common_Flowers', 0.42], clochette: ['Flower_4_Group', 0.28], tournelune: ['Flower_3_Group', 0.4], roseau: ['Plant_1', 0.75], champignon: ['Mushroom_Common', 1.6], rocher: ['Rock_Medium_1', 0.42], tronc: ['Rock_Medium_3', 0.34], souche: ['Rock_Medium_2', 0.36], nenuphars: ['Plant_7_Big', 0.8], morsure: ['Rock_Medium_2', 0.3], soleil: ['Rock_Medium_3', 0.36] };
-const PALETTES = { verger: ['#2d5a4c', '#66905c', '#b8bd7c'], cerisier: ['#5a4a62', '#a77b8c', '#d9b3b8'], erable: ['#4c4a3e', '#8d7246', '#c4a368'], saule: ['#28584f', '#5a8a62', '#a3b878'] }, extra = {};
-const leaves = (map, pal) => (PALETTES[pal] ? (extra[map + pal] ||= foliage(map, PALETTES[pal], 0.07)) : leafOf(map, pal, 0.07));
-const CELL = 340, plots = new Map(), at = new T.Object3D();
+const CELL = 480, plots = new Map(), at = new T.Object3D();
 /** Range une plante dans son carré de terrain. */
 function plant(kind, x, y, s, turnY, mat, cast, part = null, tilt = 0, dy = 0) {
   const id = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`; at.position.set(x * M, height(x, y) + dy, y * M); at.rotation.set(tilt, turnY, tilt * 0.7); at.scale.setScalar(s); at.updateMatrix();
@@ -91,10 +92,11 @@ const lots = []; let bare = false;
 function lot(m) { m.matrixAutoUpdate = false; lots.push({ m, x: m.boundingSphere.center.x, z: m.boundingSphere.center.z, r: m.boundingSphere.radius, on: false }); }
 function near(x, z, wide) { for (const l of lots) { const on = Math.abs(l.x - x) < wide + l.r && z - l.z < 44 + l.r && l.z - z < 18 + l.r; if (on !== l.on) { l.on = on; if (on) scene.add(l.m); else scene.remove(l.m); } } }
 function forest() {
-  const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }), Leaves_NormalTree_C: leafOf('Leaves_NormalTree_C', 'buisson', 0.03), Leaves_TwistedTree_C: leafOf('Leaves_TwistedTree_C', 'chene', 0.03) }, low = (m) => st[m], feet = [], wood = (m) => !!BARK[m];
+  const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }), Leaves_NormalTree_C: leafOf('Leaves_NormalTree_C', 'buisson', 0.03), Leaves_TwistedTree_C: leafOf('Leaves_TwistedTree_C', 'chene', 0.03) }, low = (m) => st[m], white = painted('Bark_DeadTree', { moss: 0.1, see: true, tint: '#fffaf0', bark: 0 }), feet = [], wood = (m) => !!BARK[m];
   for (const q of World.map().props) {
-    const t = KIND[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
-    if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = t[2] * q.s, deep = o < -185; plant(t[0], q.x, q.y, s, turnY, (m) => BARK[m] || leaves(m, t[1]), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
+    const t = TREES.has(q.kind), b = BUSH[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
+    if (t) { const o = openness(q.x, q.y); if (o < -240 && (q.x + q.y) % 2 < 1) continue; const s = q.s, deep = o < -185; plant((o < -110 ? 'b_' : 'a_') + q.kind, q.x, q.y, s, turnY, (m) => (q.kind === 'bouleau' && BARK[m] ? white : BARK[m]) || toneOf(m, q.kind), true, deep ? (m) => !wood(m) : null, ((q.x % 7) - 3) * 0.012, -0.2); feet.push([q.x, q.y, 105 * q.s]); }
+    else if (b) { if (openness(q.x, q.y) > 16) continue; plant('a_' + b[0], q.x, q.y, b[1] * q.s, turnY, (m) => toneOf(m, m === 'Petales' ? q.kind : b[0]), true, null, 0, -0.05); feet.push([q.x, q.y, 52 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
@@ -110,18 +112,14 @@ function forest() {
 
 /* ---------- Ponts, passerelles et gués ---------- */
 function bridges() {
-  const wood = new T.MeshStandardMaterial({ color: '#a97c50', roughness: 1 }), dark = new T.MeshStandardMaterial({ color: '#6b4c36', roughness: 1 }), box = new T.BoxGeometry(1, 1, 1), pole = new T.CylinderGeometry(1, 1.15, 1, 8), planks = [], poles = [], q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-  const beam = (a, b, r) => { const d = b.clone().sub(a), l = d.length(); poles.push(new T.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q.clone().setFromUnitVectors(up, d.normalize()), new T.Vector3(r, l, r))); };
   for (const b of World.map().bridges) {
     if (b.kind === 'gue') { for (const s of World.stones(b)) { const [f] = FLORA.Rock_Medium_2, m = new T.Mesh(f.g, painted('Rocks_Diffuse', { moss: 0.3 })); m.scale.set(0.27, 0.22, 0.27); m.position.set(s.x * M, -0.42, s.y * M); m.rotation.y = s.x; m.castShadow = m.receiveShadow = true; scene.add(m); } continue; }
-    const n = b.pts.length, P = (k) => { const f = clamp(k) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i, u = b.pts[i], v = b.pts[i + 1]; return { x: lerp(u.x, v.x, t), y: lerp(u.y, v.y, t), a: Math.atan2(v.x - u.x, v.y - u.y) }; }, len = b.pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - b.pts[i - 1].x, p.y - b.pts[i - 1].y) : 0), 0) + 70, N = Math.round(len / 15), H = (k) => World.rise(b, k) * M + 0.1;
+    const n = b.pts.length, P = (k) => { const f = clamp(k) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i, u = b.pts[i], v = b.pts[i + 1]; return { x: lerp(u.x, v.x, t), y: lerp(u.y, v.y, t), a: Math.atan2(v.x - u.x, v.y - u.y) }; }, len = b.pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - b.pts[i - 1].x, p.y - b.pts[i - 1].y) : 0), 0) + 70, H = (k) => World.rise(b, k) * M + 0.1;
     // Il dépasse un peu sur chaque rive
     const E = (k) => { const e = 35 / len, p = P((k - e) / (1 - 2 * e)), end = k < e ? (k - e) * len : k > 1 - e ? (k - 1 + e) * len : 0; return { x: p.x + Math.sin(p.a) * end, y: p.y + Math.cos(p.a) * end, a: p.a }; }, w = b.w * M;
-    if (b.kind === 'rondin') { for (let i = 0; i < 6; i++) { const a = E(i / 6), c = E((i + 1) / 6); beam(new T.Vector3(a.x * M, H(i / 6) - 0.16, a.y * M), new T.Vector3(c.x * M, H((i + 1) / 6) - 0.16, c.y * M), 0.36); } continue; }
-    for (let i = 0; i <= N; i++) { const p = E(i / N); planks.push(new T.Matrix4().compose(new T.Vector3(p.x * M, H(i / N) - 0.06, p.y * M), q.clone().setFromEuler(new T.Euler(0, p.a + rnd(-0.03, 0.03), 0)), new T.Vector3(w * 2 + rnd(0.05, 0.25), 0.1, 0.26))); }
-    const R = Math.max(3, Math.round(len / 62)); for (const s of [-1, 1]) { let was = null; for (let i = 0; i <= R; i++) { const k = i / R, p = E(k), x = p.x * M + Math.cos(p.a) * s * (w + 0.06), z = p.y * M - Math.sin(p.a) * s * (w + 0.06), y = H(k), top = new T.Vector3(x, y + (b.kind === 'cordes' ? 0.8 : 0.92), z); beam(new T.Vector3(x, y - 0.5, z), top, 0.075); if (was) beam(was, top, b.kind === 'cordes' ? 0.028 : 0.05); was = top; } }
+    const o = E(0.5), g = Decor.bridge(b.kind, (k) => { const p = E(k); return { x: (p.x - o.x) * M, z: (p.y - o.y) * M, y: H(k), a: p.a }; }, w, len * M);
+    g.position.set(o.x * M, 0, o.y * M); scene.add(g);
   }
-  for (const [l, g, m] of [[planks, box, wood], [poles, pole, dark]]) { if (!l.length) continue; const k = new T.InstancedMesh(g, m, l.length); l.forEach((a, i) => k.setMatrixAt(i, a)); k.castShadow = k.receiveShadow = true; k.frustumCulled = false; scene.add(k); }
 }
 
 /* ---------- Lanternes le long des sentiers ---------- */

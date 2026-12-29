@@ -14,7 +14,7 @@ export const DUNGEONS = {
   },
   vague: {
     label: 'Déferlante', desc: 'Des combats qui s\'enchaînent, sans limite. Chaque victoire rapporte, un chef garde chaque dizaine, et le 50e combat ouvre un coffre avec une arme épique ou légendaire. Une défaite ne fait rien perdre.',
-    unlock: 3,
+    unlock: 7,
   },
   tour: {
     label: 'Tour', desc: '100 paliers de plus en plus rudes. Remise à zéro chaque mois.',

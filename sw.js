@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-0f360a0ed1';
+const CACHE = 'aetherdex-0c29552af3';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -182,6 +182,7 @@ const FILES = [
  "art/ui/equipe.webp",
  "art/ui/nuage.webp",
  "art/ultimes/liorelle.webp",
+ "art3d/feuillage.webp",
  "art3d/gens.bin",
  "art3d/lame-liorelle.webp",
  "art3d/n_Bark_DeadTree.webp",
@@ -248,6 +249,7 @@ const FILES = [
  "js/core/loop.js",
  "js/core/rng.js",
  "js/core/state.js",
+ "js/data/access-config.js",
  "js/data/art-list.js",
  "js/data/banners.js",
  "js/data/characters.js",
@@ -335,6 +337,7 @@ const FILES = [
  "js/ui3d/painter.js",
  "js/ui3d/people.js",
  "js/ui3d/spells.js",
+ "js/ui3d/trees.js",
  "js/ui3d/wardrobe.js",
  "js/ui3d/world3d.js",
  "js/vendor/three.module.min.js",
