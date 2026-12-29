@@ -173,7 +173,8 @@ async function start() {
   on('key', () => save());
 
   initCloud();
-  initPwa();
+  // Nouvelle version prête : on repart avec elle dès que rien n'est en cours (jamais au milieu d'un combat, d'un dialogue ou d'une invocation)
+  initPwa(null, () => { const go = () => { if (Prologue.playing() || document.querySelector('dialog[open], .arrival') || document.body.matches('.fight, .talking')) return setTimeout(go, 1500); save(true); location.reload(); }; go(); });
   emit('ready');
   setTimeout(() => World.checkGpu(), 6000);
 }

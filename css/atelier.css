@@ -294,3 +294,6 @@ body:not(.open-menu) #quick-nav { translate: 0; }
 .arrival { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; border: 0; background: radial-gradient(circle at 50% 45%, #2c2f7acc, #0b0e30f2 75%); animation: fade-in .3s; transition: opacity .3s; overflow: hidden; } .arrival.off { opacity: 0; } @keyframes fade-in { from { opacity: 0; } }
 .arrival .rays { position: absolute; left: 50%; top: 45%; } .arrival .obj { width: min(52vw, 240px); height: min(52vw, 240px); animation: arrive .7s cubic-bezier(.2, 1.5, .4, 1); } @keyframes arrive { from { scale: .2; opacity: 0; translate: 0 60px; } }
 .arrival small { position: relative; min-width: 230px; margin-top: -26px; padding: 40px 34px 34px; background: var(--cloud) center / 100% 100% no-repeat; font: 400 28px/1 var(--font); color: #35326b; text-align: center; }
+
+/* Safari n'étire pas un dessin seulement par ses bords : la taille des anneaux est donnée */
+#mini .ring-f { inset: auto; left: -3px; top: -3px; width: calc(100% + 6px); height: calc(100% + 6px); } #fold .ring-f { inset: auto; left: -4px; top: -4px; width: calc(100% + 8px) !important; height: calc(100% + 8px) !important; }

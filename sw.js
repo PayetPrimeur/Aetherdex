@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
-// Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-e26ea13929';
+// Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
+const CACHE = 'aetherdex-3be9cf1d54';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -344,8 +344,13 @@ const FILES = [
  "manifest.webmanifest"
 ];
 
+// Une version est prise en entier ou pas du tout : tous ses fichiers sont téléchargés d'abord, puis servis ensemble. Aucun mélange possible.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE), todo = [...FILES];
+    const take = async () => { for (let f; (f = todo.pop());) { const r = await fetch(new Request(f, { cache: 'no-cache' })); if (!r.ok) throw new Error(f); await c.put(f, r); } };
+    await Promise.all(Array.from({ length: 8 }, take)); await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
@@ -356,14 +361,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;     // Firebase n'est jamais mis en cache
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    try {
-      const res = await fetch(e.request, { signal: AbortSignal.timeout(6000) });
-      if (res.ok) cache.put(e.request, res.clone());
-      return res;
-    } catch {
-      return (await cache.match(e.request, { ignoreSearch: true }))
-        || (e.request.mode === 'navigate' ? cache.match('./index.html') : Response.error());
-    }
+    const hit = await (await caches.open(CACHE)).match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    try { return await fetch(e.request); } catch { return e.request.mode === 'navigate' ? (await caches.match('./index.html')) || Response.error() : Response.error(); }
   })());
 });

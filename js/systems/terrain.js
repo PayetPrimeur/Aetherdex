@@ -213,12 +213,6 @@ function make() {
       props.push({ kind, x: Math.round(p.x), y: Math.round(y), s: 1, v: 0, wonder: true }); ponds.splice(ponds.indexOf(p), 1); return;
     }
   });
-  // Quelques voûtes de racines au-dessus du sentier, là où il file droit devant la caméra
-  main.forEach((pts, zone) => {
-    const got = [];
-    for (let i = Math.floor(pts.length * 0.45); i < pts.length - 6 && got.length < 1; i++) { const a = pts[i - 3], b = pts[i + 3], p = pts[i]; if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y) * 0.35 || sample(wet, p.x, p.y) > -190 || discs.some((d) => dist(d, p) < d.r + 170) || got.some((q) => dist(q, p) < 900)) continue; got.push(p); for (let k = props.length - 1; k >= 0; k--) if (Math.abs(props[k].x - p.x) < 165 && props[k].y > p.y - 40 && props[k].y < p.y + 60) props.splice(k, 1); props.push({ kind: 'voute', x: Math.round(p.x), y: Math.round(p.y), s: 1.7, v: got.length % 3 === 1 ? zone % 3 : (zone + 1) % 3 }); }
-  });
-
   // Une mare au fond d'une trouée, jamais en travers d'un chemin.
   for (const d of ponds) for (let t = 0; t < 40; t++) {
     const p = { x: d.x + (rng() - 0.5) * d.r * 2, y: d.y + (rng() - 0.5) * d.r * 2 }, s = 0.62 + rng() * 0.3;

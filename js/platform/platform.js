@@ -25,11 +25,14 @@ export async function restore() {
 
 /* ---------- Installation de la web app ---------- */
 let promptEvent = null;
-export function initPwa(onReady) {
+export function initPwa(onReady, onFresh) {
   globalThis.addEventListener?.('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; onReady?.(); });
   // Pas de service worker dans l'app native (fichiers déjà embarqués) ni dans un cadre d'aperçu.
   if (!isNative() && !isFramed() && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[pwa]', err));
+    const had = !!navigator.serviceWorker.controller; let told = false;
+    // Une nouvelle version vient de prendre la place de l'ancienne : la page doit repartir avec elle, sinon les deux se mélangent
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !told) { told = true; onFresh?.(); } });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch((err) => console.warn('[pwa]', err));
   }
 }
 export const canPrompt = () => !!promptEvent;
