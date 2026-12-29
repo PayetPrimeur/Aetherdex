@@ -18,7 +18,7 @@ import { MAX_RANK, fuseCost, levelCap, levelCost, emptyTeam, FRONT, TEAM_SIZE } 
 
 const KEY = 'aetherdex.save';
 const BACKUP = 'aetherdex.save.bak';
-const SEEN_N = (WIDTH / 200) ** 2;                         // une case de découverte tous les 200 pas
+const SEEN_N = (WIDTH / 340) ** 2;                         // une case de découverte tous les 340 pas
 export const SAVE_VERSION = 6;
 
 function fresh() {

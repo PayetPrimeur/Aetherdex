@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Réseau d'abord, cache en secours : une mise à jour est visible tout de suite, et le jeu marche hors connexion.
-const CACHE = 'aetherdex-0c29552af3';
+const CACHE = 'aetherdex-e26ea13929';
 const FILES = [
  "./",
  "art/fonds/air.webp",

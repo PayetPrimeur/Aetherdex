@@ -9,7 +9,7 @@ import { seeded, weighted } from '../core/rng.js';
 
 /** Bosquet d'un point : grandes taches irrégulières d'environ 1000 de large, jamais deux semblables côte à côte. */
 export function groveAt(x, y) {
-  const C = 1050, a = x + Math.sin(y / 260) * 130, b = y + Math.sin(x / 300) * 130, i0 = Math.floor(a / C), j0 = Math.floor(b / C); let best = 0, gap = Infinity;
+  const C = 1500, a = x + Math.sin(y / 260) * 130, b = y + Math.sin(x / 300) * 130, i0 = Math.floor(a / C), j0 = Math.floor(b / C); let best = 0, gap = Infinity;
   for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5, k = Math.sin(i * 269.5 + j * 183.3) * 24634.6, d = ((i + 0.2 + (h - Math.floor(h)) * 0.6) * C - a) ** 2 + ((j + 0.2 + (k - Math.floor(k)) * 0.6) * C - b) ** 2; if (d < gap) { gap = d; best = (((i + j * 2) % 6) + 6) % 6; } }
   return best;
 }
@@ -43,7 +43,7 @@ function curve(pts) {
 
 /* ---------- Champ d'ouverture : positif = dégagé, négatif = profondeur dans la forêt ---------- */
 /** Largeur des chemins : de vraies routes, pas des couloirs (demande de Romain). */
-export const WIDE = 1.36;
+export const WIDE = 1.36, ROAD = 170;                    // ROAD : demi-largeur dégagée de la route principale, avant WIDE
 export const GRID = 40, THICK = -88;                       // au-delà de THICK, la forêt ne se traverse plus
 const NX = W.WIDTH / GRID + 1, NY = W.HEIGHT / GRID + 1, FLOOR = -400;
 
@@ -57,20 +57,20 @@ function make() {
 
   /* Sentiers principaux */
   const main = W.ZONES.map((z, i) => {
-    const from = gate(i - 1, i), to = i + 1 < W.ZONES.length ? gate(i, i + 1) : { x: z.at[0] + 250, y: z.at[1] - 620 }, c = center(i), way = [from], sway = i % 2 ? 1 : -1;
+    const from = gate(i - 1, i), to = i + 1 < W.ZONES.length ? gate(i, i + 1) : { x: z.at[0] + 400, y: z.at[1] - 1050 }, c = center(i), way = [from], sway = i % 2 ? 1 : -1;
     // Il part d'un côté, repasse de l'autre, et fait le tour du centre : jamais droit au but.
-    const legs = [[0.22, 620 * sway], [0.42, -120 * sway], [0.6, -640 * sway], [0.82, 260 * sway]], dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
+    const legs = [[0.24, 900 * sway], [0.5, 0], [0.76, -900 * sway]], dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
     for (const [t, side] of legs) {
       for (let k = 1; k > 0; k -= 0.1) {
         const bend = Math.sin(t * Math.PI), p = { x: from.x + dx * t + (c.x - (from.x + to.x) / 2) * bend - dy / len * side * k, y: from.y + dy * t + (c.y - (from.y + to.y) / 2) * bend + dx / len * side * k };
-        if (inside(p, i, 330)) { way.push(p); break; }
+        if (inside(p, i, 520)) { way.push(p); break; }
       }
     }
     way.push(to);
     return curve(way);
   });
-  main.forEach((pts, zone) => { trails.push({ zone, pts, w: 62, main: true }); });
-  trails.push({ zone: -1, w: 62, main: true, pts: curve([{ x: W.CAMP.x, y: W.CAMP.y + 60 }, { x: W.CAMP.x + 90, y: W.CAMP.y - 420 }, main[0][0]]) });
+  main.forEach((pts, zone) => { trails.push({ zone, pts, w: ROAD, main: true }); });
+  trails.push({ zone: -1, w: ROAD, main: true, pts: curve([{ x: W.CAMP.x, y: W.CAMP.y + 60 }, { x: W.CAMP.x + 90, y: W.CAMP.y - 420 }, main[0][0]]) });
   const glades = Object.entries(W.GLADES).map(([key, [x, y, r, bend]]) => ({ key, x: W.CAMP.x + x, y: W.CAMP.y + y, r, bend }));
   for (const g of glades) if (g.key !== 'place') { const a = { x: W.CAMP.x, y: W.CAMP.y + 60 }, d = dist(a, g) || 1, n = { x: -(g.y - a.y) / d, y: (g.x - a.x) / d }; trails.push({ zone: -1, w: 44, spur: g.key, pts: curve([a, { x: a.x + (g.x - a.x) * 0.36 + n.x * g.bend, y: a.y + (g.y - a.y) * 0.36 + n.y * g.bend }, { x: a.x + (g.x - a.x) * 0.72 - n.x * g.bend * 0.5, y: a.y + (g.y - a.y) * 0.72 - n.y * g.bend * 0.5 }, { x: g.x, y: g.y }]) }); }
   const along = (zone, t) => { const l = main[zone], k = Math.min(l.length - 1.001, Math.max(0, t * (l.length - 1))), i = Math.floor(k), f = k - i; return { x: l[i].x + (l[i + 1].x - l[i].x) * f, y: l[i].y + (l[i + 1].y - l[i].y) * f }; };
@@ -79,8 +79,8 @@ function make() {
 
   const put = (key, p, r) => { slots[key] = { x: Math.round(p.x), y: Math.round(p.y), r }; discs.push({ ...slots[key], key }); };
   discs.push({ x: W.CAMP.x, y: W.CAMP.y, r: W.CAMP.r, key: 'camp' });
-  for (const [id, c] of Object.entries(NPCS)) if (c.zone >= 0) put(`npc-${id}`, beside(c.zone, 0.1, 74), 105);
-  for (const z of Object.keys(EXTRAS)) put(`lamp-${z}`, beside(W.ZONES.findIndex((k) => k.id === z), 0.9, 78), 110);
+  for (const [id, c] of Object.entries(NPCS)) if (c.zone >= 0) put(`npc-${id}`, beside(c.zone, 0.1, 165), 105);
+  for (const z of Object.keys(EXTRAS)) put(`lamp-${z}`, beside(W.ZONES.findIndex((k) => k.id === z), 0.9, 175), 110);
   put('gardien', along(W.ZONES.length - 1, 0.985), 250);
 
   /* Lieux cachés : loin du sentier principal, loin les uns des autres */
@@ -91,12 +91,12 @@ function make() {
     for (const [key, r] of want) {
       let best = null, score = -1;
       for (let t = 0, ok = 0; t < 2600 && ok < 26; t++) {
-        const ease = Math.max(0.35, 1 - t / 2600), p = { x: c.x + (rng() - 0.5) * 3300, y: c.y + (rng() - 0.5) * 3300 };
+        const ease = Math.max(0.35, 1 - t / 2600), p = { x: c.x + (rng() - 0.5) * 5900, y: c.y + (rng() - 0.5) * 5900 };
         if (!inside(p, zone, 280 + r) || [0, 1, 2, 3, 4, 5].some((k) => zoneAt(p.x + Math.cos(k * 1.05) * (r + 60), p.y + Math.sin(k * 1.05) * (r + 60)) !== zone)) continue;
         const road = Math.min(...main[zone].map((q) => dist(q, p))) - r, room = Math.min(...discs.map((d) => dist(d, p) - d.r - r));
-        if (road < 170 * ease || room < 130 * ease) continue;
+        if (road < 430 * ease || room < 380 * ease) continue;
         ok++;
-        const v = Math.min(room, road * 1.3, 520) - Math.max(0, dist(p, c) - 1300) * 0.4;
+        const v = Math.min(room, road * 1.2, 950) - Math.max(0, dist(p, c) - 2300) * 0.4;
         if (!best || v > score) { best = p; score = v; }
       }
       if (!best) throw new Error(`aucune place pour ${key}`);
@@ -115,33 +115,36 @@ function make() {
   });
 
   /* Petits chemins : chaque clairière rejoint le réseau, puis quelques boucles */
-  const wiggle = (a, b) => { const n = Math.max(1, Math.round(dist(a, b) / 260)), pts = [a]; for (let i = 1; i < n; i++) { const t = i / n, o = (rng() - 0.5) * 170, d = dist(a, b); pts.push({ x: a.x + (b.x - a.x) * t - (b.y - a.y) / d * o, y: a.y + (b.y - a.y) * t + (b.x - a.x) / d * o }); } pts.push(b); return curve(pts); };
+  const wiggle = (a, b) => { const n = Math.max(1, Math.round(dist(a, b) / 420)), pts = [a]; for (let i = 1; i < n; i++) { const t = i / n, o = (rng() - 0.5) * 210, d = dist(a, b); pts.push({ x: a.x + (b.x - a.x) * t - (b.y - a.y) / d * o, y: a.y + (b.y - a.y) * t + (b.x - a.x) / d * o }); } pts.push(b); return curve(pts); };
   W.ZONES.forEach((_, zone) => {
     const mine = Object.entries(slots).filter(([k, s]) => k !== 'gardien' && !k.startsWith('npc-') && !k.startsWith('lamp-') && zoneAt(s.x, s.y) === zone).map(([key, s]) => ({ key, ...s }));
-    const net = main[zone].filter((_, i) => i % 4 === 0).map((p) => ({ ...p })), left = [...mine];
+    const net = main[zone].filter((_, i) => i % 4 === 0).map((p) => ({ ...p })), left = [...mine], forks = [];
     while (left.length) {
       let pickd = null;
-      for (const s of left) for (const p of net) { const d = dist(s, p) - s.r; if (!pickd || d < pickd.d) pickd = { d, s, p }; }
+      for (const s of left) for (const p of net) { const d = dist(s, p) - s.r + (forks.some((f) => dist(f, p) < 420) ? 500 : 0); if (!pickd || d < pickd.d) pickd = { d, s, p }; }
       const { s, p } = pickd, pts = wiggle(p, s);
-      trails.push({ zone, pts, w: s.r > 100 ? 40 : 34, faint: true }); left.splice(left.indexOf(s), 1);
+      forks.push(p); trails.push({ zone, pts, w: s.r > 100 ? 58 : 52, faint: true }); left.splice(left.indexOf(s), 1);
       net.push({ x: s.x, y: s.y }, ...pts.filter((_, i) => i % 5 === 2));
     }
-    for (const s of mine) { const o = mine.filter((k) => k !== s && dist(k, s) < 1000).sort((a, b) => dist(a, s) - dist(b, s))[1]; if (o && rng() < 0.6) trails.push({ zone, pts: wiggle(s, o), w: 36, faint: true }); }
+    for (const s of mine) { const o = mine.filter((k) => k !== s && dist(k, s) < 1500).sort((a, b) => dist(a, s) - dist(b, s))[1]; if (o && rng() < 0.22) trails.push({ zone, pts: wiggle(s, o), w: 52, faint: true }); }
   });
   for (const [a, b] of W.SHORTCUTS) {
     const g = gate(a, b), end = (i) => (i < 0 ? { x: W.CAMP.x, y: W.CAMP.y } : main[i].reduce((m, p) => (dist(p, g) < dist(m, g) ? p : m)));
-    trails.push({ zone: b, pts: [...wiggle(end(a), g), ...wiggle(g, end(b))], w: 40, faint: true, link: [a, b] });
+    trails.push({ zone: b, pts: [...wiggle(end(a), g), ...wiggle(g, end(b))], w: 60, faint: true, link: [a, b] });
   }
 
   /* ---------- Rivières : elles contournent les lieux, coupent les chemins, et chaque croisement reçoit son passage ---------- */
   const rivers = [], bridges = [];
   for (const spec of W.RIVERS) {
     const C = 100, N = W.WIDTH / C + 1, cost = new Float32Array(N * N), stops = spec.via.map((p) => (Array.isArray(p) ? { x: p[0], y: p[1] } : along(p.zone, p.t)));
+    // Le prix de chaque chemin, posé d'avance sur la grille
+    const toll = new Float32Array(N * N);
+    for (const t of trails) { const R = t.main ? 270 : 130, v = t.main ? 9 : 4, done = new Set(); for (let k = 0; k < t.pts.length; k += 2) { const q = t.pts[k]; for (let j = Math.max(0, Math.ceil((q.y - R) / C)); j <= Math.min(N - 1, (q.y + R) / C); j++) for (let i = Math.max(0, Math.ceil((q.x - R) / C)); i <= Math.min(N - 1, (q.x + R) / C); i++) { const id = j * N + i; if (!done.has(id) && Math.hypot(i * C - q.x, j * C - q.y) < R) { done.add(id); toll[id] += v; } } } }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const p = { x: i * C, y: j * C }; let c = 1 + (Math.sin(i * 1.7 + j * 0.6) + Math.sin(j * 1.3 - i * 0.5) + 2) * 0.9;
       for (const d of discs) { const g = dist(d, p) - d.r - spec.w; if (g < 85) c += 400; else if (g < 170) c += 3; }
       for (const s of Object.values(slots)) for (const f of s.fires || []) if (dist(f, p) < 150 + spec.w) c += 300;
-      for (const t of trails) for (let k = 0; k < t.pts.length; k += 3) if (dist(t.pts[k], p) < (t.main ? 150 : 105)) { c += t.main ? 9 : 4; break; }
+      c += toll[j * N + i];
       for (const r of rivers) for (const q of r.pts) if (dist(q, p) < 260) { c += 2; break; }
       cost[j * N + i] = c;
     }
@@ -159,8 +162,8 @@ function make() {
   }
   for (const r of rivers) r.pts.forEach((p, i) => { p.w = r.w * (1 + 0.16 * Math.sin(i * 0.31)); splat(p.x, p.y, p.w, wet); splat(p.x, p.y, p.w + 34); });
   for (const t of trails) {
-    let run = null; const w = t.main ? 60 : 44;
-    const close = () => { if (run && run.length > 2 && !(run.deep < 4)) { const c = run[run.length >> 1], twin = bridges.find((b) => dist(b.pts[b.pts.length >> 1], c) < 110); bridges.push({ pts: run, w, main: !!t.main, kind: twin ? 'gue' : t.main ? 'pont' : ['cordes', 'gue', 'rondin'][bridges.length % 3], zone: t.zone }); } run = null; };
+    let run = null; const w = t.main ? 92 : 54;
+    const close = () => { if (run && run.length > 2 && !(run.deep < 4)) { const c = run[run.length >> 1], twin = bridges.find((b) => dist(b.pts[b.pts.length >> 1], c) < 110); bridges.push({ pts: run, w, main: !!t.main, kind: t.main ? 'pont' : dist(run[0], run.at(-1)) < 170 ? 'rondin' : twin ? 'gue' : t.main ? 'pont' : ['cordes', 'gue', 'rondin'][bridges.length % 3], zone: t.zone }); } run = null; };
     for (let i = 0; i < t.pts.length; i++) { const a = t.pts[i], b = t.pts[i + 1] || a; for (let k = 0; k < 2; k++) { const p = { x: a.x + (b.x - a.x) * k / 2, y: a.y + (b.y - a.y) * k / 2 }, q = sample(wet, p.x, p.y); if (q > -30) { run ||= Object.assign([], { deep: -99 }); run.deep = Math.max(run.deep, q); run.push(p); } else close(); } }
     close();
   }
@@ -213,7 +216,7 @@ function make() {
   // Quelques voûtes de racines au-dessus du sentier, là où il file droit devant la caméra
   main.forEach((pts, zone) => {
     const got = [];
-    for (let i = 6; i < pts.length - 6 && got.length < 2; i++) { const a = pts[i - 3], b = pts[i + 3], p = pts[i]; if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y) * 0.35 || sample(wet, p.x, p.y) > -190 || discs.some((d) => dist(d, p) < d.r + 170) || got.some((q) => dist(q, p) < 900)) continue; got.push(p); for (let k = props.length - 1; k >= 0; k--) if (Math.abs(props[k].x - p.x) < 165 && props[k].y > p.y - 40 && props[k].y < p.y + 60) props.splice(k, 1); props.push({ kind: 'voute', x: Math.round(p.x), y: Math.round(p.y), s: 1, v: got.length % 3 === 1 ? zone % 3 : (zone + 1) % 3 }); }
+    for (let i = Math.floor(pts.length * 0.45); i < pts.length - 6 && got.length < 1; i++) { const a = pts[i - 3], b = pts[i + 3], p = pts[i]; if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y) * 0.35 || sample(wet, p.x, p.y) > -190 || discs.some((d) => dist(d, p) < d.r + 170) || got.some((q) => dist(q, p) < 900)) continue; got.push(p); for (let k = props.length - 1; k >= 0; k--) if (Math.abs(props[k].x - p.x) < 165 && props[k].y > p.y - 40 && props[k].y < p.y + 60) props.splice(k, 1); props.push({ kind: 'voute', x: Math.round(p.x), y: Math.round(p.y), s: 1.7, v: got.length % 3 === 1 ? zone % 3 : (zone + 1) % 3 }); }
   });
 
   // Une mare au fond d'une trouée, jamais en travers d'un chemin.
@@ -229,7 +232,7 @@ function make() {
   const edge = (zone, lo, hi, r) => {
     const roads = trails.filter((t) => t.zone === zone);
     for (let k = 0; k < 6000; k++) {
-      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], a = rng() * 6.28, d = 20 + rng() * 130, p = { x: Math.round(q.x + Math.cos(a) * d), y: Math.round(q.y + Math.sin(a) * d) }, o = at(p.x, p.y);
+      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], a = rng() * 6.28, d = 20 + rng() * (t.main ? 330 : 130), p = { x: Math.round(q.x + Math.cos(a) * d), y: Math.round(q.y + Math.sin(a) * d) }, o = at(p.x, p.y);
       if (o < lo || o > hi || zoneAt(p.x, p.y) !== zone || !inside(p, zone, 200) || !calm(p, r)) continue;
       taken.push(p); return p;
     }
