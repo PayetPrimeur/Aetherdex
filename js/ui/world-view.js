@@ -236,7 +236,7 @@ function miniMap(now) {
   if (!mini.map) { mini.map = new Image(); mini.map.src = artUrl('lieux/carte') || ''; }
   if (now - mini.fog > 4000) { mini.fog = now; World.discover(); const v = new Image(); v.onload = () => { mini.veil = v; }; v.src = veilUrl(); }
   if (c.width !== R * 2) c.width = c.height = R * 2;
-  const q = c.getContext('2d'), wide = 1900, p = S.world, X = (o) => R + (o.x - p.x) / wide * R * 2, Y = (o) => R + (o.y - p.y) / wide * R * 2;
+  const q = c.getContext('2d'), wide = 2700, p = S.world, X = (o) => R + (o.x - p.x) / wide * R * 2, Y = (o) => R + (o.y - p.y) / wide * R * 2;
   q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#c9cbee'; q.fillRect(0, 0, R * 2, R * 2);
   for (const m of [mini.map, mini.veil]) if (m?.complete && m.naturalWidth) q.drawImage(m, X({ x: 0 }), Y({ y: 0 }), W.WIDTH / wide * R * 2, W.HEIGHT / wide * R * 2);
   const dot = (o, color, r, edge = 0) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 20; if (d > far) { if (!edge) return; x *= far / d; y *= far / d; } q.beginPath(); q.arc(R + x, R + y, r, 0, 7); q.fillStyle = color; q.fill(); q.lineWidth = 4; q.strokeStyle = '#fff'; q.stroke(); };

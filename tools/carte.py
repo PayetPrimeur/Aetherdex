@@ -7,7 +7,7 @@ from PIL import Image
 from selenium import webdriver
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
-ONLY = 'ombres' in sys.argv; N, PX = (9, 340)
+ONLY = 'ombres' in sys.argv; N, PX = (15, 320)
 o = Options(); o.binary_location = glob.glob('/usr/lib/x86_64-linux-gnu/webkit2gtk-4.*/MiniBrowser')[0]; o.add_argument('--automation')
 d = webdriver.WebKitGTK(options=o, service=Service('/usr/bin/WebKitWebDriver')); d.set_script_timeout(120)
 R = lambda js, *a: d.execute_async_script("const k=arguments[arguments.length-1],A=arguments;(async()=>{" + js + "})().then(k,e=>k('ERR '+e+e.stack))", *a)
@@ -24,5 +24,5 @@ try:
                 if u.startswith('ERR'): raise SystemExit(u)
                 print(r, c, round(time.time() - t), R("return JSON.stringify(m3.stats())"), flush=True)
                 out.paste(Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGB').resize((PX, PX)), (c * PX, r * PX))
-        out.resize((2040, 2040), 3).save('art/lieux/carte.webp', quality=80, method=6) if not mask else out.convert('L').save('art3d/ombres.webp', quality=55, method=6); print(round(time.time() - t), 's')
+        out.resize((2400, 2400), 3).save('art/lieux/carte.webp', quality=78, method=6) if not mask else out.convert('L').resize((3400, 3400), 3).save('art3d/ombres.webp', quality=55, method=6); print(round(time.time() - t), 's')
 finally: d.quit()

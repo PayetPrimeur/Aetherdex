@@ -40,21 +40,21 @@ export function height(x, y) {
 }
 /** Sentiers et clairières, dessinés une fois : bords doux, que le sol peint rendra irréguliers. */
 function pathMap() {
-  const N = 1900, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH, { trails, discs } = World.map(); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round';
+  const N = 2720, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH, { trails, discs } = World.map(); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round';
   const line = (t, w, a) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w * k; g.beginPath(); t.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.y * k)); g.stroke(); };
-  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 190 : 96) * s, a * (t.main ? 1 : 0.8)); }
+  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? 300 : 128) * s, a * (t.main ? 1 : 0.8)); }
   for (const d of discs) { const r = d.r * (d.key === 'camp' ? 0.72 : 0.62) * k, q = g.createRadialGradient(d.x * k, d.y * k, 0, d.x * k, d.y * k, r); q.addColorStop(0, `rgba(255,255,255,${d.key === 'camp' ? 0.85 : 0.6})`); q.addColorStop(0.6, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((d.x - d.r) * k, (d.y - d.r) * k, d.r * 2 * k, d.r * 2 * k); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.format = T.RedFormat; return t;
 }
 /** Ombre douce au pied des arbres et des rochers : elle les ancre au sol. */
 function footMap(feet) {
-  const N = 1024, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH; c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+  const N = 1820, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH; c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
   for (const [x, y, r] of feet) { const q = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(0.5, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((x - r) * k, (y - r) * k, r * 2 * k, r * 2 * k); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.format = T.RedFormat; return t;
 }
 /** Ouverture de la forêt (rouge) et eau (vert), tous les 20 pas. */
 function fieldMap() {
-  const N = 381, a = new Uint8Array(N * N * 4), q = (v) => clamp((v + 160) / 255) * 255; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * 20, y = j * 20; a.set([q(openness(x, y)), q(depthOf(x, y)), World.groveAt(x, y) * 40, 255], (j * N + i) * 4); }
+  const N = 545, a = new Uint8Array(N * N * 4), q = (v) => clamp((v + 160) / 255) * 255; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * W.WIDTH / (N - 1), y = j * W.HEIGHT / (N - 1); a.set([q(openness(x, y)), q(depthOf(x, y)), World.groveAt(x, y) * 40, 255], (j * N + i) * 4); }
   const t = new T.DataTexture(a, N, N); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 
@@ -66,7 +66,7 @@ function ground(paths, field, feet) {
       vec3 terre = mix(vec3(.44,.325,.19), vec3(.61,.48,.285), a); float peb = smoothstep(.74,.8,gn(p*6. + 30.)); terre = mix(terre, terre*vec3(.84,.82,.86), peb*.4);
       float k = smoothstep(.3,.62, texture2D(paths, u).r + (a - .5)*.34 + (e - .5)*.03); vec3 c = mix(herbe, terre, k); c = mix(c, vec3(.5,.43,.29), smoothstep(-44.,-24.,w + (a - .5)*14.)*.85); c = mix(c, vec3(.13,.24,.24), smoothstep(-14.,14.,w));
       c *= .9 + .2*a + .1*(b - .5) + .07*(e - .5); c = mix(c, c*vec3(.8,.95,1.02), (1. - k)*smoothstep(.6,.2,a)*.6); c = mix(c, c*vec3(.3,.44,.5), texture2D(feet, u).r*.6); c *= mix(vec3(.36,.47,.58), vec3(1.), ombre(vec3(p.x, 0., p.y))); diffuseColor.rgb = c; }`); };
-  const G = 6, S = 48; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const g = new T.PlaneGeometry(WW / G, WH / G, S, S).rotateX(-Math.PI / 2).translate((i + 0.5) * WW / G, 0, (j + 0.5) * WH / G), p = g.attributes.position, n = g.attributes.normal; for (let k = 0; k < p.count; k++) { const x = p.getX(k) / M, y = p.getZ(k) / M, h = height(x, y), e = 24; p.setY(k, h); const v = new T.Vector3((height(x - e, y) - height(x + e, y)) / (2 * e * M), 1, (height(x, y - e) - height(x, y + e)) / (2 * e * M)).normalize(); n.setXYZ(k, v.x, v.y, v.z); } g.computeBoundingSphere(); const m = new T.Mesh(g, mat); m.receiveShadow = true; scene.add(m); }
+  const G = 10, S = 48; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const g = new T.PlaneGeometry(WW / G, WH / G, S, S).rotateX(-Math.PI / 2).translate((i + 0.5) * WW / G, 0, (j + 0.5) * WH / G), p = g.attributes.position, n = g.attributes.normal; for (let k = 0; k < p.count; k++) { const x = p.getX(k) / M, y = p.getZ(k) / M, h = height(x, y), e = 24; p.setY(k, h); const v = new T.Vector3((height(x - e, y) - height(x + e, y)) / (2 * e * M), 1, (height(x, y - e) - height(x, y + e)) / (2 * e * M)).normalize(); n.setXYZ(k, v.x, v.y, v.z); } g.computeBoundingSphere(); const m = new T.Mesh(g, mat); m.receiveShadow = true; scene.add(m); }
   // La plaine continue au-delà de la carte, sous la brume
   const far = new T.Mesh(new T.PlaneGeometry(WW * 2, WH * 2).rotateX(-Math.PI / 2).translate(WW / 2, -1.2, WH / 2), new T.MeshStandardMaterial({ color: '#2f5a55', roughness: 1 })); scene.add(far);
 }
@@ -100,7 +100,7 @@ function forest() {
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
-  for (const t of World.map().trails) for (let i = 4; i < t.pts.length; i += t.main ? 5 : 11) { const p = t.pts[i], a = rnd(6.28), d = rnd(6, t.main ? 58 : 34), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (depthOf(x, y) > -40) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][i % 3], x, y, rnd(0.6, 1.15), a, low, false); if (t.main && rnd() < 0.05) plant('RockPath_Round_Thin', p.x, p.y, 0.95, a, low, false, null, 0, 0.02); }
+  for (const t of World.map().trails) for (let i = 4; i < t.pts.length; i += t.main ? 5 : 11) { const p = t.pts[i], a = rnd(6.28), d = rnd(6, t.main ? 135 : 46), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (depthOf(x, y) > -40) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][i % 3], x, y, rnd(0.6, 1.15), a, low, false); if (t.main && rnd() < 0.05) plant('RockPath_Round_Thin', p.x, p.y, 0.95, a, low, false, null, 0, 0.02); }
   for (const p of plots.values()) { const m = new T.InstancedMesh(p.g, p.m, p.list.length); p.list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = p.cast; m.receiveShadow = true; if (p.m.userData.depth) m.customDepthMaterial = p.m.userData.depth; m.computeBoundingSphere(); lot(m); } plots.clear();
   // Herbe : de vrais brins, fondus dans la couleur du sol
   const herbe = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 }); herbe.onBeforeCompile = (s) => { Object.assign(s.uniforms, { t: uTime, hero: uHero, uShade, uWorld, uClear: uArena }); s.vertexShader = 'uniform float t; uniform vec3 hero; varying float vO;\n' + SHADE + s.vertexShader.replace('#include <project_vertex>', `vec4 iw = instanceMatrix*vec4(transformed, 1.); float k = uv.y; iw.x += (sin(t*1.7 + iw.x*.55 + iw.z*.4) + .5*sin(t*3.9 + iw.x*1.9))*.06*k; vec2 away = iw.xz - hero.xz; float d = length(away); iw.xz += normalize(away + .001)*smoothstep(1.,.1,d)*.5*k; iw.y -= smoothstep(1.,.1,d)*.22*k; vO = ombre(vec3(iw.x, 0., iw.z)); vec4 mvPosition = modelViewMatrix*iw; gl_Position = projectionMatrix*mvPosition;`); s.fragmentShader = 'varying float vO;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.4,.5,.6), vec3(1.), vO);'); };
@@ -128,7 +128,7 @@ function halo(size, color) { if (!haloTex) { const c = document.createElement('c
 function lanterns() {
   const post = Decor.lampPost(), pool = new T.MeshBasicMaterial({ map: haloTex || (halo(1, '#fff'), haloTex), color: '#ffc46a', transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }), disc = new T.PlaneGeometry(5.4, 5.4).rotateX(-Math.PI / 2);
   for (const t of World.map().trails.filter((k) => k.main)) for (let i = 9; i < t.pts.length - 6; i += 17) {
-    const p = t.pts[i], n = t.pts[i + 1], d = Math.hypot(n.x - p.x, n.y - p.y) || 1, s = (i / 17 | 0) % 2 ? 1 : -1, x = p.x - (n.y - p.y) / d * s * 86, y = p.y + (n.x - p.x) / d * s * 86; if (depthOf(x, y) > -60 || openness(x, y) < -60) continue;
+    const p = t.pts[i], n = t.pts[i + 1], d = Math.hypot(n.x - p.x, n.y - p.y) || 1, s = (i / 17 | 0) % 2 ? 1 : -1, x = p.x - (n.y - p.y) / d * s * 178, y = p.y + (n.x - p.x) / d * s * 178; if (depthOf(x, y) > -60 || openness(x, y) < -60) continue;
     const o = post.clone(true), h = halo(1.5, '#ffc56b'), l = new T.Mesh(disc, pool); h.position.set(0.7, 1.82, 0); l.position.set(0.7, 0.09, 0); o.add(h, l); o.position.set(x * M, height(x, y), y * M); if (p.x < x) o.rotation.y = Math.PI; o.userData.g = post; scene.add(o); lamps.push(o);
   }
 }

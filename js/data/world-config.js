@@ -1,9 +1,9 @@
 // Le monde de la Dernière Lanterne : une grande forêt vue de haut. Le campement est au sud, les zones l'entourent, la brume couvre celles qui sont fermées.
 // Ajouter une zone = une ligne dans ZONES avec son centre : sentiers, clairières, décor, ennemis et brume se construisent autour (systems/terrain.js).
-export const WIDTH = 7600;
-export const HEIGHT = 7600;
+export const WIDTH = 13600;
+export const HEIGHT = 13600;
 /** Change quand la carte est redessinée : les positions enregistrées sur l'ancienne sont oubliées. */
-export const MAP_VERSION = 3;
+export const MAP_VERSION = 4;
 
 /**
  * Un seul décor par biome, tiré de son world boss. Les zones d'un biome le partagent : seules les traces du boss
@@ -31,17 +31,17 @@ export const GROVES = [
 export const WONDERS = ['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore'];
 /** Rivière : elle passe par ces points. [zone, avancée] = elle coupe le sentier de cette zone. Un pont naît à chaque chemin croisé. */
 export const RIVERS = [
-  { w: 74, via: [[0, 3650], { zone: 3, t: 0.78 }, { zone: 4, t: 0.8 }, [7600, 3100]] },
-  { w: 58, via: [[2420, 2760], { zone: 0, t: 0.24 }, [5900, 7600]] },
+  { w: 112, via: [[0, 6500], { zone: 3, t: 0.78 }, { zone: 4, t: 0.8 }, [13600, 5500]] },
+  { w: 92, via: [[4300, 4900], { zone: 0, t: 0.24 }, [10600, 13600]] },
 ];
 // from = premier palier de campagne de la zone. at : centre sur la carte. landmark : monument, qui sert aussi de point de voyage.
 export const ZONES = [
-  { id: 'lisiere',  name: 'La Lisière pâle',        from: 1,  at: [3700, 5150], landmark: { name: 'La Porte de sève' } },
-  { id: 'souches',  name: 'Les Souches chantantes', from: 6,  at: [1500, 4850], landmark: { name: 'La Souche-mère' } },
-  { id: 'gue',      name: 'Le Gué sans fond',       from: 11, at: [1550, 2350], landmark: { name: 'La Cloche noyée' } },
-  { id: 'cairns',   name: 'Le Champ des cairns',    from: 21, at: [3900, 2800], landmark: { name: 'Le Doyen assis' } },
-  { id: 'cendres',  name: 'Les Vergers de cendre',  from: 36, at: [6150, 4100], landmark: { name: 'Le Soleil mordu' } },
-  { id: 'seuil',    name: 'Le Seuil blanc',         from: 51, at: [5750, 1350], landmark: { name: 'L\'Arche d\'aurore' } },
+  { id: 'lisiere',  name: 'La Lisière pâle',        from: 1,  at: [6620, 9220], landmark: { name: 'La Porte de sève' } },
+  { id: 'souches',  name: 'Les Souches chantantes', from: 6,  at: [2680, 8680], landmark: { name: 'La Souche-mère' } },
+  { id: 'gue',      name: 'Le Gué sans fond',       from: 11, at: [2770, 4210], landmark: { name: 'La Cloche noyée' } },
+  { id: 'cairns',   name: 'Le Champ des cairns',    from: 21, at: [6980, 5010], landmark: { name: 'Le Doyen assis' } },
+  { id: 'cendres',  name: 'Les Vergers de cendre',  from: 36, at: [11010, 7340], landmark: { name: 'Le Soleil mordu' } },
+  { id: 'seuil',    name: 'Le Seuil blanc',         from: 51, at: [10290, 2420], landmark: { name: 'L\'Arche d\'aurore' } },
 ].map((z, i, all) => {
   const b = BIOMES[0], k = i / (all.length - 1), traces = Object.fromEntries(Object.entries(b.traces).map(([t, n]) => [t, n * (0.4 + k * 4)]));
   return { ...z, biome: b.id, ground: b.ground, path: b.path, air: b.air, night: b.night[0].map((v, j) => v + (b.night[1][j] - v) * k), under: traces };
@@ -54,7 +54,7 @@ export const PROP_R = { morsure: 0, soleil: 17, sapinneige: 19, calcine: 15, cha
 
 /** Versions dessinées de chaque plante, 3 par défaut (js/ui/flora.js). */
 export const VARS = { fleurs: 6, hortensia: 4, rosier: 4, baies: 4, buisson: 4, herbe: 4, spores: 4 };
-export const CAMP = { x: 3800, y: 6560, r: 800 };
+export const CAMP = { x: 6800, y: 12300, r: 800 };
 export const SPAWN = { x: CAMP.x, y: CAMP.y + 190 };
 export const HOUSE = 0.8;                                    // taille des bâtiments
 /** Lieux du campement. name : écrit au-dessus du lieu, en un mot simple. view = écran ouvert ; r = collision ; reach = distance d'interaction. */
@@ -82,6 +82,6 @@ export const NODES = {
   coffre:   { label: 'clé',       every: Infinity },      // une seule fois par partie
 };
 export const NODES_PER_ZONE = { or: 5, poudre: 3, fleur: 4, eclat: 2, coffre: 2 };
-export const SPEED = 250;                                   // pixels du monde par seconde
+export const SPEED = 330;                                   // pixels du monde par seconde
 export const PICK = 40;                                     // distance de ramassage
 export const REACH = 96;

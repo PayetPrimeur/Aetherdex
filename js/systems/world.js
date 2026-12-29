@@ -109,7 +109,7 @@ export function home() { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; changed()
 export function place() { if (!S.world.x || !allowed(S.world.x, S.world.y) || openness(S.world.x, S.world.y) < T.THICK - 5) home(); move(S.world, 0, 0); }
 
 /* ---------- Découverte : la carte se dessine en marchant ---------- */
-export const FOG_CELL = 200, FOG_N = W.WIDTH / FOG_CELL;
+export const FOG_CELL = 340, FOG_N = W.WIDTH / FOG_CELL;
 export const seen = (i, j) => S.world.seen.charCodeAt(j * FOG_N + i) === 49;
 /** Éclaire les alentours du héros. Renvoie vrai si quelque chose de nouveau apparaît. */
 export function discover() {

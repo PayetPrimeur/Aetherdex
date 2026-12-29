@@ -22,8 +22,8 @@ class Crown {
   puff(x, y, z, rx, ry, m, k, mid = V(x, y - ry * 0.4, z), top = y + ry, low = y - ry, cell = 'feuillu') {
     const spin = rnd(6.28); if (lite) { m = Math.ceil(m * 0.5); k *= 1.36; }
     for (let j = 0; j < m; j++) {
-      const v = 1 - 1.72 * (j + 0.5) / m, a = j * 2.39996 + spin, h = Math.sqrt(1 - v * v), d = V(Math.cos(a) * h, v, Math.sin(a) * h), c = V(x + d.x * rx * rnd(0.74, 0.98), y + d.y * ry * rnd(0.74, 0.98), z + d.z * rx * rnd(0.74, 0.98));
-      const face = V(d.x, d.y * 0.8 + 0.42, d.z).add(V(rnd(-0.45, 0.45), rnd(-0.3, 0.3), rnd(-0.45, 0.45))).normalize(), side = V().crossVectors(UP, face).normalize(), f = V().crossVectors(face, side), t = rnd(6.28), s = k * rnd(0.8, 1.22) * (1.08 - Math.max(0, d.y) * 0.16);
+      const v = 1 - 1.72 * (j + 0.5) / m, a = j * 2.39996 + spin, h = Math.sqrt(1 - v * v), d = V(Math.cos(a) * h, v, Math.sin(a) * h), c = V(x + d.x * rx * rnd(0.72, 0.92), y + d.y * ry * rnd(0.72, 0.92), z + d.z * rx * rnd(0.72, 0.92));
+      const face = V(d.x, d.y * 0.8 + 0.42, d.z).add(V(rnd(-0.3, 0.3), rnd(-0.2, 0.2), rnd(-0.3, 0.3))).normalize(), side = V().crossVectors(UP, face).normalize(), f = V().crossVectors(face, side), t = rnd(6.28), s = k * rnd(0.8, 1.22) * (1.08 - Math.max(0, d.y) * 0.16);
       const r = side.clone().multiplyScalar(Math.cos(t) * s).addScaledVector(f, Math.sin(t) * s), g = side.multiplyScalar(-Math.sin(t) * s).addScaledVector(f, Math.cos(t) * s), all = c.clone().sub(mid).normalize(), n = d.clone().multiplyScalar(0.62).addScaledVector(all, 0.55).normalize();
       this.card(c, r, g, n, Math.max(0, Math.min(1, 0.14 + 0.62 * (c.y - low) / Math.max(0.1, top - low) + 0.26 * d.y)), cell);
     }
@@ -71,7 +71,7 @@ const MAKE = {
   cerisier: () => broad({ h: 1.5, r: 0.2, bend: -0.34, m: 21, k: 0.56, balls: [[0, 3.3, 0, 1.3, 0.85], [1.25, 2.85, 0.2, 0.95, 0.62], [-1.2, 2.95, 0.3, 1, 0.66], [0.2, 2.7, 1.15, 0.9, 0.55], [0, 2.95, -1.1, 0.9, 0.6]], extra: blossom(46, 0.5) }),
   erable: () => broad({ h: 1.7, r: 0.22, bend: 0.16, m: 21, k: 0.6, balls: [[0, 4, 0, 1.2, 1.1], [0.95, 3.1, 0.3, 0.95, 0.75], [-0.95, 3.2, 0.1, 0.98, 0.78], [0, 2.9, 0.95, 0.86, 0.65]] }),
   peuplier: () => broad({ h: 1.5, r: 0.17, bend: 0.05, m: 23, k: 0.46, roots: 4, balls: [[0, 6.3, 0, 0.42, 0.85], [0.08, 5.1, 0.05, 0.62, 0.95], [-0.05, 3.9, 0, 0.74, 0.95], [0.04, 2.75, 0, 0.76, 0.85]] }),
-  saule: () => broad({ h: 1.9, r: 0.3, bend: 0.4, m: 17, k: 0.58, balls: [[0, 3.75, 0, 1.35, 0.75], [0.95, 3.35, 0.2, 0.85, 0.55], [-0.95, 3.4, 0.1, 0.9, 0.58]], extra: (c) => { for (let j = 0; j < 34; j++) { const a = j * 2.39996, d = 1.05 + 0.85 * ((j * 0.37) % 1), o = V(Math.cos(a), 0, Math.sin(a)), l = rnd(1, 1.5), y = 3.75 - (d - 1) * 0.55, s = V(-o.z, 0, o.x).multiplyScalar(0.55); c.card(V(o.x * d * 1.05, y - l * 0.92, o.z * d * 1.05), s, V(o.x * 0.12, -l, o.z * 0.12), V(o.x * 0.8, 0.55, o.z * 0.8).normalize(), 0.34 + 0.4 * rnd(), 'saule'); } } }),
+  saule: () => broad({ h: 1.9, r: 0.3, bend: 0.4, m: 19, k: 0.5, balls: [[0, 3.8, 0, 1.3, 0.8], ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU + 0.3, d = i % 2 ? 1.35 : 1.15; return [Math.cos(a) * d, i % 2 ? 2.75 : 3.05, Math.sin(a) * d, 0.52, i % 2 ? 1.05 : 0.9]; })] }),
   geant: () => broad({ h: 3.6, r: 0.72, bend: 0.5, m: 19, k: 1.02, roots: 7, balls: [[0, 7.6, 0, 2.4, 1.5], [2.3, 6.2, 0.5, 1.75, 1.15], [-2.25, 6.4, 0.3, 1.8, 1.2], [0.4, 5.8, 2.1, 1.6, 1.05], [-0.3, 6.5, -2.1, 1.7, 1.2]] }),
   sapin: () => needle({ h: 6, r: 0.2, wide: 1.95, tiers: 9, from: 0.95 }),
   pin: () => needle({ h: 5.2, r: 0.19, wide: 1.6, tiers: 7, from: 1.45, droop: 0.26, n: 8 }),
@@ -80,7 +80,7 @@ const MAKE = {
 };
 /** [ombre, milieu, lumière] de chaque essence : des verts frais, tous différents, jamais fluo. */
 const TONES = {
-  chene: ['#173f45', '#3b7a5a', '#a3c67c'], hetre: ['#1c4a49', '#4f9163', '#bcd488'], bouleau: ['#2f6155', '#79ab68', '#dbe09a'], pommier: ['#245349', '#5f9a5a', '#c3d582'], cerisier: ['#5c4a63', '#b07a92', '#f3c9cf'], erable: ['#6a4038', '#c4793f', '#f3c36c'], peuplier: ['#2a5b4e', '#6ea361', '#d3dc8c'], saule: ['#2b5f5a', '#6fa777', '#cfdf9b'], geant: ['#163a44', '#397358', '#9cc07a'], sapin: ['#123743', '#2c6660', '#84b08c'], pin: ['#173f42', '#3d7a5e', '#a5bf83'], buisson: ['#1f4f4b', '#4b8c5f', '#aacb7e'], fleuri: ['#235049', '#54925f', '#b2cc80'],
+  chene: ['#2c6660', '#4f8c6b', '#a4c587'], hetre: ['#317062', '#5f9c6f', '#b6d08f'], bouleau: ['#4b8069', '#83ad75', '#d3d99b'], pommier: ['#3a7462', '#6ba26a', '#bcd38a'], cerisier: ['#8a6684', '#c08fa6', '#f2cfd6'], erable: ['#8c5a48', '#c98a55', '#eec484'], peuplier: ['#427a65', '#7aa86c', '#ccd68f'], saule: ['#3f7d70', '#76aa80', '#c4d79c'], geant: ['#296159', '#4a8668', '#9dc084'], sapin: ['#22565c', '#3b7a72', '#86b093'], pin: ['#2a625a', '#4b876c', '#a0bd88'], buisson: ['#35715f', '#5d986b', '#a9c886'], fleuri: ['#38745f', '#639c6c', '#b0ca89'],
 };
 const PETALS = { cerisier: ['#d88ea6', '#f7c6d2', '#fff1f0'], pommier: ['#c23f3f', '#e2604a', '#ffb27c'], fleuri: ['#8d78c9', '#b9a6ee', '#f0e6ff'], rosier: ['#c9527a', '#f08fa8', '#ffe0e0'], baies: ['#a5333f', '#d9504a', '#ffb08a'] };
 const mats = {}; const leaf = (key, pal, wind) => (mats[key] ||= foliage('feuillage', pal, wind, true));
