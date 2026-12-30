@@ -3,8 +3,8 @@
 // 50 unités de la carte = 1 mètre ici. Aucune règle de jeu dans ce fichier.
 import * as T from '../vendor/three.module.min.js';
 import { clamp, fbm, lerp, noise, rnd, smooth } from './light.js';
-import { toneOf } from './trees.js';
-import { BARK, FLORA, NOISE, SHADE, uShade, uWorld, foliage, leafOf, painted, sprig, uArena, uDay, uHero, uLeaf, leafy, uNz, uOpen, uPace, uTime, uView } from './models.js';
+import { nameOf, toneOf } from './bois.js';
+import { FLORA, NOISE, SHADE, uShade, uWorld, painted, sprig, uArena, uDay, uHero, uLeaf, uNz, uOpen, uPace, uTime, uView } from './models.js';
 import { alive, uCape, uInk } from './people.js';
 import { TONS } from './painter.js';
 import * as Decor from './decor.js';
@@ -81,15 +81,9 @@ const waterMat = (field, pond) => new T.ShaderMaterial({ transparent: true, tone
 
 /* ---------- Forêt : chaque plante de la carte devient un modèle, dessiné seulement quand il est à l'écran ---------- */
 const TREES = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin', 'sapin', 'erable', 'saule', 'peuplier', 'geant']);
-/** Essence → modèles de l'essai validé par Romain, taille, verts (ombre, milieu, lumière). Les modèles sont ceux de Quaternius (CC0). */
-const KIN = {
-  chene: [['CommonTree_1', 'CommonTree_2'], 1, ['#1b4550', '#2f6660', '#6c9670']], hetre: [['CommonTree_5', 'CommonTree_3'], 1, ['#20504f', '#3d755f', '#86a873']], bouleau: [['CommonTree_4'], 0.8, ['#28584f', '#568a62', '#a9b878']],
-  pommier: [['CommonTree_3'], 0.66, ['#28584f', '#568a62', '#a9b878']], cerisier: [['CommonTree_5'], 0.8, ['#6f5570', '#a97b92', '#e2bcc6']], erable: [['CommonTree_2', 'CommonTree_4'], 0.92, ['#5a4a3e', '#94724a', '#d0a868']], peuplier: [['CommonTree_4'], 0.95, ['#20504f', '#3d755f', '#86a873']],
-  saule: [['TwistedTree_3'], 0.36, ['#235050', '#437a60', '#8cab74']], geant: [['TwistedTree_1'], 0.6, ['#1b4550', '#2f6660', '#6c9670']], pin: [['Pine_5', 'Pine_1'], 0.95, ['#1d4a52', '#346a66', '#74a084']], sapin: [['Pine_2', 'Pine_5'], 1, ['#1d4a52', '#346a66', '#74a084']] };
-const VERT = {}, vert = (m, pal) => (VERT[m + pal] ||= leafy(m, pal));
 /** Buissons : [modèle, taille]. */
-const HAIE = ['#235050', '#437a60', '#8cab74'], OMBRE = ['#1b4550', '#2f6660', '#6c9670'], BUSH = { buisson: ['Bush_Common', 0.8, OMBRE], hortensia: ['Bush_Common_Flowers', 0.72, HAIE], rosier: ['Bush_Common_Flowers', 0.72, HAIE], baies: ['Bush_Common_Flowers', 0.62, HAIE], bruyere: ['Bush_Common_Flowers', 0.5, HAIE] };
-const LOW = { fougere: ['Fern_1', 0.13], hortensia: ['Bush_Common_Flowers', 0.6], rosier: ['Bush_Common_Flowers', 0.6], baies: ['Bush_Common', 0.58], buisson: ['Bush_Common', 0.68], spores: ['Mushroom_Laetiporus', 0.5], fleurs: ['Flower_3_Group', 0.34], lys: ['Flower_4_Group', 0.3], bruyere: ['Bush_Common_Flowers', 0.42], clochette: ['Flower_4_Group', 0.28], tournelune: ['Flower_3_Group', 0.4], roseau: ['Plant_1', 0.75], champignon: ['Mushroom_Common', 1.6], rocher: ['Rock_Medium_1', 0.42], tronc: ['Rock_Medium_3', 0.34], souche: ['Rock_Medium_2', 0.36], nenuphars: ['Plant_7_Big', 0.8], morsure: ['Rock_Medium_2', 0.3], soleil: ['Rock_Medium_3', 0.36] };
+const BUSH = { buisson: ['buisson', 0.92], hortensia: ['fleuri', 0.88], rosier: ['fleuri', 0.88], baies: ['fleuri', 0.8], bruyere: ['fleuri', 0.6] };
+const LOW = { fougere: ['Fern_1', 0.13], spores: ['Mushroom_Laetiporus', 0.5], fleurs: ['Flower_3_Group', 0.34], lys: ['Flower_4_Group', 0.3], clochette: ['Flower_4_Group', 0.28], tournelune: ['Flower_3_Group', 0.4], roseau: ['Plant_1', 0.75], champignon: ['Mushroom_Common', 1.6], rocher: ['Rock_Medium_1', 0.42], tronc: ['Rock_Medium_3', 0.34], souche: ['Rock_Medium_2', 0.36], nenuphars: ['Plant_7_Big', 0.8], morsure: ['Rock_Medium_2', 0.3], soleil: ['Rock_Medium_3', 0.36] };
 const CELL = 480, plots = new Map(), at = new T.Object3D();
 /** Range une plante dans son carré de terrain. */
 function plant(kind, x, y, s, turnY, mat, cast, part = null, tilt = 0, dy = 0) {
@@ -123,11 +117,11 @@ function mists() {
     float up = gn(p*.42 - vec2(t*.07, -t*.03) + vec2(-.35, -.35)) - b, bord = smoothstep(1., .55, k); vec3 c = mix(vec3(.61,.65,.80), vec3(.83,.84,.93), smoothstep(.3,.72,n)); c += up*.42*smoothstep(.0,.5,v); c = mix(c, vec3(.93,.93,.98), smoothstep(.5,.8,b)*.45) + bord*.06; c = mix(c*vec3(.23,.29,.47), c, uDay); gl_FragColor = vec4(c, v*.985); }` })); veil.mesh = m; m.renderOrder = 6; m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m);
 }
 function forest() {
-  const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }), Leaves_NormalTree_C: leafOf('Leaves_NormalTree_C', 'buisson', 0.03), Leaves_TwistedTree_C: leafOf('Leaves_TwistedTree_C', 'chene', 0.03) }, low = (m) => st[m], white = painted('Bark_DeadTree', { moss: 0.1, see: true, tint: '#fffaf0', bark: 0 }), feet = [], wood = (m) => !!BARK[m];
+  const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#d8cbb4' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }) }, low = (m) => st[m], feet = [];
   for (const q of World.map().props) {
     const t = TREES.has(q.kind), b = BUSH[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
-    if (t) { const o = openness(q.x, q.y), [l, k, pal] = KIN[q.kind], id = l[(q.x + q.y) % l.length], far = o < -84; if (far && (q.x + q.y * 3) % 4 < (q.kind === 'saule' ? 2 : 1)) continue; const put = (n, part) => plant(n, q.x, q.y, q.s * k, turnY, (m) => (q.kind === 'bouleau' && BARK[m] ? white : BARK[m]) || vert(m, pal), true, part, ((q.x % 7) - 3) * 0.012, l[0][0] === 'T' ? -0.5 * q.s * k : -0.1); if (far) put('f_' + id, null); else put(id, null); if (far && o > -150) put(id, wood); feet.push([q.x, q.y, 105 * q.s]); }
-    else if (b) { plant(b[0], q.x, q.y, b[1] * q.s, turnY, (m) => (m === 'Flowers' ? st.Flowers : vert(m, b[2])), true, null, 0, -0.05); feet.push([q.x, q.y, 52 * q.s]); }
+    if (t) { const o = openness(q.x, q.y), far = o < -84; if (far && (q.x + q.y * 3) % 4 < (q.kind === 'saule' ? 2 : 1)) continue; plant(nameOf(q.kind, (q.x + q.y) % 2, far), q.x, q.y, q.s * (q.kind === 'geant' ? 1 : 1.14), ((q.x * 7 + q.y * 3) % 100 - 50) * 0.008, () => toneOf(q.kind), true, null, 0, -0.06); feet.push([q.x, q.y, 105 * q.s]); }
+    else if (b) { plant(nameOf(b[0], (q.x + q.y) % 2, openness(q.x, q.y) < -84), q.x, q.y, b[1] * q.s, ((q.x * 7 + q.y * 3) % 100 - 50) * 0.012, () => toneOf(q.kind), true, null, 0, -0.04); feet.push([q.x, q.y, 52 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
