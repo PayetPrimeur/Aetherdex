@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-f0c876ce21';
+const CACHE = 'aetherdex-e6b17c2776';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -185,17 +185,12 @@ const FILES = [
  "art/ui/equipe.webp",
  "art/ui/nuage.webp",
  "art/ultimes/liorelle.webp",
- "art3d/feuillage.webp",
+ "art3d/feuilles.webp",
  "art3d/gens.bin",
  "art3d/lame-liorelle.webp",
- "art3d/n_Bark_DeadTree.webp",
- "art3d/n_Bark_NormalTree.webp",
  "art3d/n_Bark_TwistedTree.webp",
  "art3d/n_Flowers.webp",
- "art3d/n_Leaf_Pine_C.webp",
  "art3d/n_Leaves.webp",
- "art3d/n_Leaves_NormalTree_C.webp",
- "art3d/n_Leaves_TwistedTree_C.webp",
  "art3d/n_Mushrooms.webp",
  "art3d/n_PathRocks_Diffuse.webp",
  "art3d/n_Rocks_Diffuse.webp",
@@ -333,6 +328,7 @@ const FILES = [
  "js/ui/villagers.js",
  "js/ui/world-art.js",
  "js/ui/world-view.js",
+ "js/ui3d/bois.js",
  "js/ui3d/costume.js",
  "js/ui3d/decor.js",
  "js/ui3d/light.js",
@@ -343,7 +339,6 @@ const FILES = [
  "js/ui3d/painter.js",
  "js/ui3d/people.js",
  "js/ui3d/spells.js",
- "js/ui3d/trees.js",
  "js/ui3d/wardrobe.js",
  "js/ui3d/world3d.js",
  "js/vendor/three.module.min.js",

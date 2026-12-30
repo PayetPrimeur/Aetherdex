@@ -20,8 +20,9 @@ export function zoneAt(x, y) {
   return best;
 }
 /* ---------- Champ d'ouverture : positif = dégagé, négatif = profondeur dans la forêt ---------- */
-/** Largeur des chemins : de vraies routes, pas des couloirs (demande de Romain). */
-export const WIDE = 1.36, ROAD = 170;                    // ROAD : demi-largeur dégagée de la route principale, avant WIDE
+/** De la place autour des chemins (demande de Romain : se balader sans se sentir enfermé). Demi-largeur de prairie de la route principale et des petits chemins ;
+    ROUTE, SENTE : demi-largeur de terre, au milieu. La forêt ne commence qu'au-delà de la prairie. */
+export const ROAD = 470, LANE = 250, ROUTE = 100, SENTE = 62;
 export const GRID = 40, THICK = -88;                       // au-delà de THICK, la forêt ne se traverse plus
 export const NX = W.WIDTH / GRID + 1, NY = W.HEIGHT / GRID + 1, FLOOR = -400, STEP_V = 2.6;
 

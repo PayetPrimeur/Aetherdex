@@ -7,7 +7,7 @@ from PIL import Image
 from selenium import webdriver
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
-ONLY = 'ombres' in sys.argv; N, PX = (20, 320)
+ONLY = 'ombres' in sys.argv; N, PX = (26, 260)
 o = Options(); o.binary_location = glob.glob('/usr/lib/x86_64-linux-gnu/webkit2gtk-4.*/MiniBrowser')[0]; o.add_argument('--automation')
 d = webdriver.WebKitGTK(options=o, service=Service('/usr/bin/WebKitWebDriver')); d.set_script_timeout(120)
 R = lambda js, *a: d.execute_async_script("const k=arguments[arguments.length-1],A=arguments;(async()=>{" + js + "})().then(k,e=>k('ERR '+e+e.stack))", *a)

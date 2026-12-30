@@ -1,5 +1,5 @@
 // Construit la carte du monde et l'écrit dans js/data/land.js. À relancer si les zones, les lieux, les quêtes « find » ou les plantes changent (MAP_VERSION + 1),
-// puis repeindre la carte et les ombres : tools/carte.py. Usage : node tools/terre.mjs [nombre d'essais]
+// puis repeindre la carte et les ombres : tools/carte.py. Usage : node tools/terre.mjs [nombre d'essais] [première graine]
 // 1. chaque zone reçoit un sentier principal sinueux ; 2. ses lieux se cachent dans des clairières loin de ce sentier ;
 // 3. de petits chemins relient tout, sans jamais se croiser ; 4. la forêt remplit le reste. On essaie plusieurs tracés et on garde le plus net.
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { NPCS, QUESTS } from '../js/data/story-config.js';
 import { GLOWS, KINDS, LEVEL, SITES } from '../js/data/explore-config.js';
 import { seeded, weighted } from '../js/core/rng.js';
 const file = new URL('../js/data/land.js', import.meta.url); if (!fs.existsSync(file)) fs.writeFileSync(file, 'export default {};\n');
-const { FLOOR, GRID, NX, NY, ROAD, STEP_V, THICK, WIDE, groveAt, sample, zoneAt } = await import('../js/systems/terrain.js');
+const { FLOOR, GRID, NX, NY, LANE, ROAD, ROUTE, SENTE, STEP_V, THICK, groveAt, sample, zoneAt } = await import('../js/systems/terrain.js');
 
 const dist = (a, b) => { const x = a.x - b.x, y = a.y - b.y; return Math.sqrt(x * x + y * y); };
 const center = (i) => (i < 0 ? { x: W.CAMP.x, y: W.CAMP.y } : { x: W.ZONES[i].at[0], y: W.ZONES[i].at[1] });
@@ -47,16 +47,16 @@ function tangle(l) {
 export function make(seed, limit = Infinity) {
   const rng = seeded(seed), field = new Float32Array(NX * NY).fill(FLOOR), wet = new Float32Array(NX * NY).fill(FLOOR), trails = [], discs = [], slots = {};
   const splat = (x, y, r, field_ = field) => {
-    const reach = r + 280, x0 = Math.max(0, Math.floor((x - reach) / GRID)), x1 = Math.min(NX - 1, Math.ceil((x + reach) / GRID)), y0 = Math.max(0, Math.floor((y - reach) / GRID)), y1 = Math.min(NY - 1, Math.ceil((y + reach) / GRID));
+    const reach = r + 400, x0 = Math.max(0, Math.floor((x - reach) / GRID)), x1 = Math.min(NX - 1, Math.ceil((x + reach) / GRID)), y0 = Math.max(0, Math.floor((y - reach) / GRID)), y1 = Math.min(NY - 1, Math.ceil((y + reach) / GRID));
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const v = r - Math.hypot(i * GRID - x, j * GRID - y); if (v > field_[j * NX + i]) field_[j * NX + i] = v; }
   };
   const inside = (p, zone, m) => p.x > m && p.y > m && p.x < W.WIDTH - m && p.y < W.HEIGHT - m && zoneAt(p.x, p.y) === zone;
 
   /* Sentiers principaux */
   const main = W.ZONES.map((z, i) => {
-    const from = gate(i - 1, i), to = i + 1 < W.ZONES.length ? gate(i, i + 1) : { x: z.at[0] + 400, y: z.at[1] - 1500 }, c = center(i), way = [from], sway = i % 2 ? 1 : -1;
+    const from = gate(i - 1, i), to = i + 1 < W.ZONES.length ? gate(i, i + 1) : { x: z.at[0] + 400, y: z.at[1] - 2000 }, c = center(i), way = [from], sway = i % 2 ? 1 : -1;
     // Il part d'un côté, repasse de l'autre, et fait le tour du centre : jamais droit au but.
-    const legs = [[0.24, 1350 * sway], [0.5, 0], [0.76, -1350 * sway]], dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
+    const legs = [[0.24, 1800 * sway], [0.5, 0], [0.76, -1800 * sway]], dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy) || 1;
     for (const [t, side] of legs) {
       for (let k = 1; k > 0; k -= 0.1) {
         const bend = Math.sin(t * Math.PI), p = { x: from.x + dx * t + (c.x - (from.x + to.x) / 2) * bend - dy / len * side * k, y: from.y + dy * t + (c.y - (from.y + to.y) / 2) * bend + dx / len * side * k };
@@ -88,12 +88,12 @@ export function make(seed, limit = Infinity) {
     for (const [key, r] of want) {
       let best = null, score = -1;
       for (let t = 0, ok = 0; t < 2600 && ok < 26; t++) {
-        const ease = Math.max(0.35, 1 - t / 2600), p = { x: c.x + (rng() - 0.5) * 8800, y: c.y + (rng() - 0.5) * 8800 };
+        const ease = Math.max(0.35, 1 - t / 2600), p = { x: c.x + (rng() - 0.5) * 11700, y: c.y + (rng() - 0.5) * 11700 };
         if (!inside(p, zone, 280 + r) || [0, 1, 2, 3, 4, 5].some((k) => zoneAt(p.x + Math.cos(k * 1.05) * (r + 60), p.y + Math.sin(k * 1.05) * (r + 60)) !== zone)) continue;
         const road = Math.min(...main[zone].map((q) => dist(q, p))) - r, room = Math.min(...discs.map((d) => dist(d, p) - d.r - r));
-        if (road < 700 * ease || room < 640 * ease) continue;
+        if (road < 980 * ease || room < 860 * ease) continue;
         ok++;
-        const v = Math.min(room, road * 1.2, 1500) - Math.max(0, dist(p, c) - 3300) * 0.4;
+        const v = Math.min(room, road * 1.2, 2000) - Math.max(0, dist(p, c) - 4400) * 0.4;
         if (!best || v > score) { best = p; score = v; }
       }
       if (!best) throw new Error(`aucune place pour ${key}`);
@@ -113,18 +113,18 @@ export function make(seed, limit = Infinity) {
 
   /* Petits chemins : chaque clairière rejoint le réseau, puis quelques boucles */
   /** Un chemin n'en croise jamais un autre et ne le longe pas : il ne le touche qu'à son départ et à son arrivée (demande de Romain). */
-  const clash = (pts, gap = 400) => {
+  const clash = (pts, gap = 700) => {
     const A = pts[0], B = pts.at(-1), xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), x0 = Math.min(...xs) - gap, x1 = Math.max(...xs) + gap, y0 = Math.min(...ys) - gap, y1 = Math.max(...ys) + gap; let bad = 0;
-    for (const t of trails) { const g = t.main ? gap + 130 : gap; for (let i = 0; i < t.pts.length; i++) { const q = t.pts[i], r = t.pts[i - 1]; if (q.x < x0 || q.x > x1 || q.y < y0 || q.y > y1) continue; for (let k = 1; k < pts.length; k++) { const p = pts[k]; if (r && k > 1 && k < pts.length - 1 && cut(pts[k - 1], p, r, q)) bad += 50; if (Math.min(dist(p, A), dist(p, B)) > g * 1.7 && dist(p, q) < g) bad++; } } }
+    for (const t of trails) { const g = t.main ? gap + 200 : gap; for (let i = 0; i < t.pts.length; i++) { const q = t.pts[i], r = t.pts[i - 1]; if (q.x < x0 || q.x > x1 || q.y < y0 || q.y > y1) continue; for (let k = 1; k < pts.length; k++) { const p = pts[k]; if (r && k > 1 && k < pts.length - 1 && cut(pts[k - 1], p, r, q)) bad += 50; if (Math.min(dist(p, A), dist(p, B)) > g * 1.5 && dist(p, q) < g) bad++; } } }
     for (const d of discs) if (d.key !== 'camp') for (const p of pts) if (dist(p, d) < d.r + 90 && dist(A, d) > d.r + 5 && dist(B, d) > d.r + 5) bad += 4;
     return bad;
   };
-  const wiggle = (a, b, calm = 1) => { const n = Math.max(1, Math.round(dist(a, b) / 620)), pts = [a]; for (let i = 1; i < n; i++) { const t = i / n, o = (rng() - 0.5) * 300 * calm, d = dist(a, b); pts.push({ x: a.x + (b.x - a.x) * t - (b.y - a.y) / d * o, y: a.y + (b.y - a.y) * t + (b.x - a.x) / d * o }); } pts.push(b); return curve(pts); };
+  const wiggle = (a, b, calm = 1) => { const n = Math.max(1, Math.round(dist(a, b) / 780)), pts = [a]; for (let i = 1; i < n; i++) { const t = i / n, o = (rng() - 0.5) * 420 * calm, d = dist(a, b); pts.push({ x: a.x + (b.x - a.x) * t - (b.y - a.y) / d * o, y: a.y + (b.y - a.y) * t + (b.x - a.x) / d * o }); } pts.push(b); return curve(pts); };
   // Les raccourcis d'abord : les petits chemins les éviteront
   for (const [a, b] of W.SHORTCUTS) {
     const g = gate(a, b), end = (i) => (i < 0 ? { x: W.CAMP.x, y: W.CAMP.y } : main[i].reduce((m, p) => (dist(p, g) < dist(m, g) ? p : m)));
     const from = a < 0 ? [{ x: W.CAMP.x + W.GLADES.tente[0] + 60, y: W.CAMP.y + W.GLADES.tente[1] }] : main[a].filter((_, i) => i % 6 === 0), to = main[b].filter((_, i) => i % 6 === 0); let best = null;
-    for (let k = 0; k < 900; k++) { const p = from[Math.floor(rng() * from.length)], q = to[Math.floor(rng() * to.length)], pts = curve([p, { x: (p.x + q.x) / 2 + (rng() - 0.5) * 1500, y: (p.y + q.y) / 2 + (rng() - 0.5) * 1500 }, q]); if (pts.some((c) => ![a, b, ...(a < 0 ? [0] : [])].includes(zoneAt(c.x, c.y)) || c.x < 400 || c.y < 400 || c.x > W.WIDTH - 400 || c.y > W.HEIGHT - 400)) continue; const bad = clash(pts) + dist(p, q) / 4000; if (!best || bad < best.bad) best = { bad, pts }; if (bad < 1.2) break; }
+    for (let k = 0; k < 900; k++) { const p = from[Math.floor(rng() * from.length)], q = to[Math.floor(rng() * to.length)], pts = curve([p, { x: (p.x + q.x) / 2 + (rng() - 0.5) * 2000, y: (p.y + q.y) / 2 + (rng() - 0.5) * 2000 }, q]); if (pts.some((c) => ![a, b, ...(a < 0 ? [0] : [])].includes(zoneAt(c.x, c.y)) || c.x < 400 || c.y < 400 || c.x > W.WIDTH - 400 || c.y > W.HEIGHT - 400)) continue; const bad = clash(pts) + dist(p, q) / 4000; if (!best || bad < best.bad) best = { bad, pts }; if (bad < 1.2) break; }
     trails.push({ zone: b, pts: best ? best.pts : [...wiggle(end(a), g), ...wiggle(g, end(b))], w: 60, faint: true, link: [a, b] });
   }
 
@@ -132,14 +132,14 @@ export function make(seed, limit = Infinity) {
     const mine = Object.entries(slots).filter(([k, s]) => k !== 'gardien' && !k.startsWith('npc-') && !k.startsWith('lamp-') && zoneAt(s.x, s.y) === zone).map(([key, s]) => ({ key, ...s }));
     const net = [...main[zone].filter((_, i) => i % 4 === 0), ...trails.filter((t) => t.link?.includes(zone)).flatMap((t) => t.pts.filter((p, i) => i % 6 === 3 && zoneAt(p.x, p.y) === zone))].map((p) => ({ ...p })), left = [...mine], forks = [];
     while (left.length) {
-      const pairs = []; for (const s of left) for (const p of net) pairs.push({ d: dist(s, p) - s.r + (forks.some((f) => dist(f, p) < 760) ? 900 : 0), s, p }); pairs.sort((q, r) => q.d - r.d);
+      const pairs = []; for (const s of left) for (const p of net) pairs.push({ d: dist(s, p) - s.r + (forks.some((f) => dist(f, p) < 1000) ? 1200 : 0), s, p }); pairs.sort((q, r) => q.d - r.d);
       let best = null; for (const { s, p } of pairs.slice(0, 420)) { for (const calm of [1, 0.6, 0.3, 0]) { const pts = wiggle(p, s, calm), bad = clash(pts); if (!best || bad < best.bad) best = { bad, s, p, pts }; if (!bad) break; } if (!best.bad) break; }
       const { s, p, pts } = best;
       forks.push(p); trails.push({ zone, pts, w: s.r > 100 ? 58 : 52, faint: true }); left.splice(left.indexOf(s), 1);
       net.push({ x: s.x, y: s.y }, ...pts.filter((_, i) => i % 5 === 2));
     }
     // Quelques boucles, seulement là où il y a la place
-    let loops = 0; for (const s of mine) { if (loops >= 2) break; for (const o of mine.filter((k) => k !== s && dist(k, s) < 3200 && dist(k, s) > 900).sort((a, b) => dist(a, s) - dist(b, s))) { const pts = wiggle(s, o, 0.6); if (!clash(pts)) { trails.push({ zone, pts, w: 52, faint: true }); loops++; break; } } }
+    let loops = 0; for (const s of mine) { if (loops >= 2) break; for (const o of mine.filter((k) => k !== s && dist(k, s) < 4300 && dist(k, s) > 1200).sort((a, b) => dist(a, s) - dist(b, s))) { const pts = wiggle(s, o, 0.6); if (!clash(pts)) { const was = tangle(trails); trails.push({ zone, pts, w: 52, faint: true }); if (tangle(trails) > was) { trails.pop(); continue; } loops++; break; } } }
   });
   const knots = tangle(trails); if (knots > limit) return { knots };
 
@@ -183,13 +183,15 @@ export function make(seed, limit = Infinity) {
   W.ZONES.forEach((_, zone) => {
     const roads = trails.filter((t) => t.zone === zone);
     for (let k = 0, n = 0; k < 1600 && n < 20; k++) {
-      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], r = 110 + rng() * 110, a = rng() * 6.28, p = { x: q.x + Math.cos(a) * r * 0.8, y: q.y + Math.sin(a) * r * 0.8, r };
+      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], r = 110 + rng() * 110, a = rng() * 6.28, p = { x: q.x + Math.cos(a) * (r + 190), y: q.y + Math.sin(a) * (r + 190), r };
       if (!inside(p, zone, 300) || sample(wet, p.x, p.y) > -r - 40 || discs.some((d) => dist(d, p) < d.r + r + 30) || ponds.some((d) => dist(d, p) < d.r + r + 200)) continue;
       ponds.push(p); n++;
     }
   });
   for (const d of ponds) for (let k = 0; k < 5; k++) splat(d.x + Math.cos(k * 1.3) * d.r * 0.35, d.y + Math.sin(k * 1.3) * d.r * 0.35, d.r * 0.75);
-  for (const t of trails) t.pts.forEach((p, i) => splat(p.x, p.y, t.w * WIDE * (1 + 0.22 * Math.sin(i * 0.7 + p.x / 90))));
+  // La prairie : large, avec des lisières qui avancent et reculent doucement. Elle se resserre au bout des chemins et chez les flammes d'une course.
+  const lawn = (t) => (t.main ? ROAD : t.spur ? 90 : t.w <= 50 ? 95 : LANE), way = new Float32Array(NX * NY).fill(FLOOR);
+  for (const t of trails) t.pts.forEach((p, i) => { splat(p.x, p.y, lawn(t) * (1 + 0.16 * Math.sin(i * 0.31 + p.x / 240) + 0.09 * Math.sin(i * 0.83 + p.y / 130))); splat(p.x, p.y, t.main ? ROUTE : SENTE, way); });
   for (const d of [...discs.filter((q) => q.key !== 'camp'), ...glades]) for (let k = 0; k < 7; k++) { const a = k * 0.9, o = k ? d.r * 0.22 : 0; splat(d.x + Math.cos(a) * o, d.y + Math.sin(a) * o, d.r * (k ? 0.86 : 1)); }
   for (const s of Object.values(slots)) for (const f of s.fires || []) splat(f.x, f.y, 66);
 
@@ -202,9 +204,9 @@ export function make(seed, limit = Infinity) {
     const thin = Math.sin(x / 410 + 2) + Math.sin(y / 370) + Math.sin((x + y) / 620) > 1.5;
     if (river > -14) { if (river < 34 && roll < 0.1 && bridges.every((b) => b.pts.every((q) => dist(q, { x, y }) > 130))) props.push({ kind: 'nenuphars', x: Math.round(x), y: Math.round(y), s, v: Math.floor(rng() * 3) }); continue; }
     if (river > -52 && roll < 0.5) kind = weighted({ roseau: 5, lys: 2, hortensia: 1, fougere: 2, clochette: 1, rocher: 0.4 }, rng);
-    else if (o < -34) { if (roll < (o < THICK ? 0.95 : thin ? 0.34 : 0.72)) { const deep = o < -78; kind = weighted(deep ? v.trees : { ...v.trees, geant: 0 }, rng); s = deep ? 0.95 + rng() * 0.55 + Math.min(0.25, -o / 1200) : 0.75 + rng() * 0.4; } else if (o > THICK - 40) kind = weighted(under, rng); }
+    else if (o < -34) { if (roll < (o < -390 ? 0.2 : o < -170 ? 0.5 : o < THICK ? 0.8 : thin ? 0.3 : 0.6)) { const deep = o < -78; kind = weighted(deep ? v.trees : { ...v.trees, geant: 0 }, rng); s = deep ? 0.95 + rng() * 0.55 + Math.min(0.25, -o / 1200) : 0.75 + rng() * 0.4; } else if (o > THICK - 40) kind = weighted(under, rng); }
     else if (o < 14) { if (roll < 0.66) kind = weighted(under, rng); }
-    else if (roll < 0.24) kind = weighted(v.field, rng);
+    else if (sample(way, x, y) < 10 && roll < 0.1 + 0.26 * Math.max(0, Math.sin(x / 170 + Math.sin(y / 210) * 2) * Math.sin(y / 190 + 1))) kind = weighted(v.field, rng);      // des taches de fleurs, puis de l'herbe nue
     if (!kind) continue;
     // Les lieux restent praticables : rien au milieu, mais une couronne de verdure qui les cache.
     const spot = discs.find((d) => d.key !== 'camp' && dist(d, { x, y }) < d.r + 20) || (glades.some((d) => dist(d, { x, y }) < d.r + 20) ? { ...glades.find((d) => dist(d, { x, y }) < d.r + 20), key: 'camp' } : null);
@@ -212,6 +214,18 @@ export function make(seed, limit = Infinity) {
     if (W.PROP_R[kind] && o > -26) continue;
     if (bridges.some((b) => b.pts.some((q) => dist(q, { x, y }) < b.w + 24))) continue;
     props.push({ kind, x: Math.round(x), y: Math.round(y), s, v: Math.floor(rng() * (W.VARS[kind] || 3)) });
+  }
+
+  /* La prairie n'est pas vide : des arbres seuls ou par deux, avec leur buisson et leur pierre, toujours à l'écart du chemin */
+  const lone = [], hides = (x, y) => { for (let d = 20; d <= 330; d += 30) for (const e of [-110, -40, 40, 110]) if (sample(way, x + e, y - d) > -14) return true; return false; };
+  for (let k = 0; k < 90000; k++) {
+    const p = { x: rng() * W.WIDTH, y: rng() * W.HEIGHT }, o = at(p.x, p.y), far = -sample(way, p.x, p.y);
+    if (o < 40 || far < 95 || sample(wet, p.x, p.y) > -110 || !inside(p, Math.max(0, zoneAt(p.x, p.y)), 200) || zoneAt(p.x, p.y) < 0 || lone.some((q) => Math.abs(q.x - p.x) < 330 && dist(q, p) < 330) || discs.some((d) => dist(d, p) < d.r + 90) || bridges.some((b) => b.pts.some((q) => dist(q, p) < 260))) continue;
+    lone.push(p); const v = W.GROVES[groveAt(p.x, p.y)], add = (kind, dx, dy, s) => { const x = Math.round(p.x + dx), y = Math.round(p.y + dy); if (sample(way, x, y) < -60 && !(kind !== 'buisson' && kind !== 'rocher' && hides(x, y)) && discs.every((d) => dist(d, { x, y }) > d.r + 40)) props.push({ kind, x, y, s, v: 0 }); }, roll = rng(), a = rng() * 6.28;
+    if (roll < 0.74) add(weighted({ ...v.trees, geant: 0 }, rng), 0, 0, 0.85 + rng() * 0.35); else add('rocher', 0, 0, 1.6 + rng() * 1.2);
+    if (roll < 0.26) add(weighted({ ...v.trees, geant: 0 }, rng), Math.cos(a) * 150, Math.sin(a) * 120, 0.7 + rng() * 0.3);
+    if (rng() < 0.65) add('buisson', Math.cos(a + 2) * 95, Math.sin(a + 2) * 80, 0.8 + rng() * 0.5);
+    if (rng() < 0.4) add('rocher', Math.cos(a + 4) * 105, Math.sin(a + 4) * 90, 0.7 + rng() * 0.7);
   }
 
   // Une merveille par zone, dans la trouée la plus éloignée du sentier principal
@@ -226,7 +240,7 @@ export function make(seed, limit = Infinity) {
   // Une mare au fond d'une trouée, jamais en travers d'un chemin.
   for (const d of ponds) for (let t = 0; t < 40; t++) {
     const p = { x: d.x + (rng() - 0.5) * d.r * 2, y: d.y + (rng() - 0.5) * d.r * 2 }, s = 0.62 + rng() * 0.3;
-    if (at(p.x, p.y) < 8 || trails.some((r) => r.pts.some((q) => dist(q, p) < 150 * s + (r.main ? 62 : 44))) || discs.some((k) => dist(k, p) < k.r + 160 * s)) continue;
+    if (at(p.x, p.y) < 8 || trails.some((r) => r.pts.some((q) => dist(q, p) < 150 * s + (r.main ? 170 : 120))) || discs.some((k) => dist(k, p) < k.r + 160 * s)) continue;
     for (let i = props.length - 1; i >= 0; i--) if (Math.hypot(props[i].x - p.x, (props[i].y - p.y) * 1.7) < 158 * s) props.splice(i, 1);
     props.push({ kind: 'mare', x: Math.round(p.x), y: Math.round(p.y), s, v: 0 }); break;
   }
@@ -236,7 +250,7 @@ export function make(seed, limit = Infinity) {
   const edge = (zone, lo, hi, r) => {
     const roads = trails.filter((t) => t.zone === zone);
     for (let k = 0; k < 6000; k++) {
-      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], a = rng() * 6.28, d = 20 + rng() * (t.main ? 330 : 130), p = { x: Math.round(q.x + Math.cos(a) * d), y: Math.round(q.y + Math.sin(a) * d) }, o = at(p.x, p.y);
+      const t = roads[Math.floor(rng() * roads.length)], q = t.pts[Math.floor(rng() * t.pts.length)], a = rng() * 6.28, d = 20 + rng() * (t.main ? 520 : 300), p = { x: Math.round(q.x + Math.cos(a) * d), y: Math.round(q.y + Math.sin(a) * d) }, o = at(p.x, p.y);
       if (o < lo || o > hi || zoneAt(p.x, p.y) !== zone || !inside(p, zone, 200) || !calm(p, r)) continue;
       taken.push(p); return p;
     }
@@ -249,11 +263,11 @@ export function make(seed, limit = Infinity) {
   /* ---------- La vue d'abord (demande de Romain) ----------
      Toutes les plantes restent. Seuls les arbres qui passeraient au-dessus du personnage rapetissent, juste assez pour laisser voir le chemin :
      la caméra regarde depuis le sud, un arbre cache donc ce qui est au nord de lui, sur une longueur proportionnelle à sa taille. */
-  const TALL = new Set(Object.values(W.GROVES).flatMap((v) => Object.keys(v.trees))), path = (x, y) => at(x, y) > -6;
+  const TALL = new Set(Object.values(W.GROVES).flatMap((v) => Object.keys(v.trees))), path = (x, y) => sample(way, x, y) > -14;
   for (const p of props) {
     if (!TALL.has(p.kind)) continue;
     let up = 999, near = 999;
-    for (let d = 20; d <= 380 && up > 900; d += 20) for (const e of [-50, 0, 50]) if (path(p.x + e, p.y - d)) up = d;
+    for (let d = 20; d <= 380 && up > 900; d += 20) for (const e of [-100, -50, 0, 50, 100]) if (path(p.x + e, p.y - d)) up = d;
     for (let r = 20; r <= 180 && near > 900; r += 20) for (let a = 0; a < 6.2; a += 0.785) if (path(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r)) near = r;
     p.s = Math.max(0.34, Math.min(p.s, up / 290, near / 135));
   }
@@ -265,7 +279,7 @@ function push(h, v) { let i = h.push(v) - 1; while (i) { const p = (i - 1) >> 1;
 function pop(h) { const top = h[0], v = h.pop(); if (h.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= h.length) break; if (c + 1 < h.length && h[c + 1][0] < h[c][0]) c++; if (h[c][0] >= v[0]) break; h[i] = h[c]; i = c; } h[i] = v; } return top; }
 
 /* ---------- Écriture ---------- */
-const tries = Number(process.argv[2]) || 40, first = 90210; let best = null;
+const tries = Number(process.argv[2]) || 40, first = Number(process.argv[3]) || 90210; let best = null;
 for (let i = 0; i < tries; i++) { try { const m = make(first + i, 0); if (!best || m.knots < best.knots) { best = { knots: m.knots, seed: first + i }; console.log('essai', i, 'graine', first + i, ':', m.knots); } if (!m.knots) break; } catch (e) { if (!/aucun/.test(e.message)) throw e; } }
 const m = make(best.seed), b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64'), grid = (f) => b64(Uint8Array.from(f, (v) => Math.max(0, Math.min(255, Math.round((v - FLOOR) / STEP_V))))), flat = (l) => l.flatMap((p) => [Math.round(p.x), Math.round(p.y)]), line = (t) => ({ ...t, deep: undefined, pts: flat(t.pts) });
 const kinds = [...new Set(m.props.map((p) => p.kind))], raw = new Uint16Array(m.props.length * 5); m.props.forEach((p, i) => raw.set([kinds.indexOf(p.kind), p.x, p.y, Math.round(p.s * 1000), p.v || 0], i * 5));
