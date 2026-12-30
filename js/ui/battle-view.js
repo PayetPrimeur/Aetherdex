@@ -11,10 +11,11 @@ import { byId } from '../data/characters.js';
 import * as K from '../systems/combat.js';
 import * as P from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, esc, img, bust, elIco, tokens } from './dom.js';
+import { resIco, $, action, esc, img, bust, elIco, tokens } from './dom.js';
 import { artUrl } from './stage-art.js';
 import * as Duel from './duel.js';
 import { draggable } from './drag.js';
+import { step } from '../systems/idle.js';
 import { lootHtml, spoils } from './arena-view.js';
 import { classChip, heroLine } from './hero-view.js';
 import { CHAPTERS } from '../data/story-config.js';
@@ -174,10 +175,12 @@ on('battleEnd', (r) => {
 });
 /** Déferlante : le gain s'affiche en passant, et le combat suivant arrive tout seul. */
 function onward(r) {
-  const gain = Object.fromEntries(['gold', 'dust', 'eclats', 'frags'].map((k) => [k, Math.floor(r.loot[k] || 0)]).filter(([, v]) => v));
+  const gain = Object.fromEntries(['gold', 'exp', 'dust', 'eclats', 'frags'].map((k) => [k, Math.floor(r.loot[k] || 0)]).filter(([, v]) => v));
   el.end.innerHTML = `<div class="rush-gain">${tokens(gain)}</div>`; sfx.ok();
   endT = setTimeout(() => { if (!el || result !== r) return; const why = K.blocker('vague', r.floor + 1); K.leaveBattle(); if (why || !K.startBattle('vague', r.floor + 1)) close(); }, 1500);
 }
+/** Le coffre s'enrichit à chaque palier gagné : avant et après, par heure. */
+const richer = (floor) => floor < 2 ? '' : `<div class="richer" aria-label="Coffre, par heure"><img src="${artUrl('rendus/ncoffre')}" alt="">${step(floor).map(([k, a, b]) => `<span>${resIco(k, a)}<b>${fmt(b)}</b><small>/h</small></span>`).join('')}</div>`;
 function verdict(r) {
   const next = r.win && r.key === 'tour' && !K.blocker(r.key, r.floor + 1);
   sfx.reveal(r.win ? 3 : 0); haptic(r.win ? 'heavy' : 'medium');
@@ -186,7 +189,7 @@ function verdict(r) {
   el.end.innerHTML = `<div class="bt-end ${r.win ? 'win' : 'lost'}">${r.win ? '<span class="rays"></span>' : ''}<div class="bt-card">
     <h1>${head}</h1><small>${title(r)}${r.key === 'raid' ? ` · ${fmt(r.score)}` : ''}</small>
     <div class="best">${r.mvp.map((u, i) => `<div class="b${i}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="${esc(u.sp.name)}, ${fmt(u.dealt)} dégâts, ${fmt(u.healed)} soins">${img(u.sp, u.shiny)}<span class="tower"><i style="transform:scaleY(${Math.max(0.04, (u.dealt + u.healed) / peak).toFixed(3)})"></i></span><b class="num">${fmt(u.dealt + u.healed)}</b></div>`).join('')}</div>
-    ${r.win ? `<div class="haul">${lootHtml(r.loot)}</div>${heroLine()}` : ''}
+    ${r.win ? `<div class="haul">${lootHtml(r.loot)}</div>${r.key === 'campaign' ? richer(r.floor) : ''}${heroLine()}` : ''}
     <div class="row"><button class="btn ${r.win && !next && r.key !== 'vague' ? 'main' : 'line'} grow" data-act="leave">${r.key === 'exped' && !r.done || (r.win && !next && r.key !== 'vague') ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${r.key === 'vague' && r.win ? '<button class="btn main grow" data-act="onward">Continuer</button>' : next ? '<button class="btn main grow" data-act="nextFight">Étage suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Réessayer</button>`}</div></div></div>`;
 }
 

@@ -116,7 +116,7 @@ await test('doublons : exemplaires en réserve, brisés à la demande, le person
 });
 await test('fusion : niveau, doublons, essences et larme exigés ; fragments en remplacement ; cinq rangs', () => {
   const id = Number(Object.keys(S.mons)[0]), m = S.mons[id], type = Cat.byId(id).types[0]; Object.assign(m, { rank: 1, lvl: 1, copies: 0 });
-  S.res.gold = 1e12; S.res.frags = 0; S.res.essence[type] = 1e5; const d0 = P.monPower(m);
+  S.res.gold = S.res.exp = 1e12; S.res.frags = 0; S.res.essence[type] = 1e5; const d0 = P.monPower(m);
   assert(!P.fuse(id)); P.levelUp(id, 99); assert.equal(m.lvl, 20); assert(!P.fuse(id)); m.copies = 1; assert(P.fuse(id)); assert.equal(m.copies, 0); assert.equal(m.rank, 2);
   P.levelUp(id, 99); assert.equal(m.lvl, 20, 'après 20, il faut des fragments'); S.res.frags = 1e6; P.levelUp(id, 99); assert.equal(m.lvl, 30);
   const f = S.res.frags, price = P.fuseCheck(m).frags; assert(price > 0); assert(P.fuse(id)); assert.equal(S.res.frags, f - price);
@@ -141,7 +141,7 @@ await test('équipement : modèles valides, jets toujours entre le minimum et le
   for (let i = 0; i < 200; i++) E.createGear({ rarity: { rare: 1 } }); assert(E.gearFull()); assert.equal(E.createGear(), null); S.gear = {};
 });
 await test('équipement : port, transmission du niveau sans perte d\'éclats, meilleur choix, panoplie, fusion, bris', () => {
-  const ids = Object.keys(S.mons).map(Number), id = ids[0], m = S.mons[id]; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.gear = {}; S.res.gold = 1e12; S.res.eclats = 1e6;
+  const ids = Object.keys(S.mons).map(Number), id = ids[0], m = S.mons[id]; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.gear = {}; S.res.gold = S.res.exp = 1e12; S.res.eclats = 1e6;
   const p0 = P.monPower(m), a = E.createGear({ tpl: 'rodeur_casque' }), b = E.createGear({ tpl: 'eclipse_casque' }); E.equipGear(a.uid, id); assert.equal(a.on, id); assert(P.monPower(m) > p0);
   assert.equal(E.levelGear(a.uid, 99), 19); const total = () => S.res.eclats + Object.values(S.gear).reduce((n, i) => n + i.spent, 0), before = total(); assert.equal(a.spent, Gc.eclatsTo(20));
   E.equipGear(b.uid, id); assert.equal(b.lvl, 20); assert.equal(a.lvl, 1); assert.equal(a.on, null); assert.equal(total(), before); E.equipGear(b.uid, ids[1]); assert.equal(m.gear[1], null); assert.equal(S.mons[ids[1]].gear[1], b.uid);
@@ -152,7 +152,7 @@ await test('équipement : port, transmission du niveau sans perte d\'éclats, me
   const t = E.autoTeamGear(); assert(t >= 0); for (const x of Object.values(S.mons)) x.gear.forEach((u, i) => { if (u) { assert.equal(S.gear[u].on, x.id); assert.equal(Gc.tplOf(S.gear[u]).slot, i); } });
 });
 await test('forge : trois issues, minimum garanti, réserve, plafond, une seule ligne étrangère, probabilités exactes', () => {
-  S.gear = {}; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.res.gold = 1e12; const it = E.createGear({ tpl: 'a8' }), n = { net: 0, echange: 0, rate: 0 };
+  S.gear = {}; for (const x of Object.values(S.mons)) x.gear = Gc.SLOTS.map(() => null); S.res.gold = S.res.exp = 1e12; const it = E.createGear({ tpl: 'a8' }), n = { net: 0, echange: 0, rate: 0 };
   S.res.poincons = {}; assert.equal(E.forge(it.uid, 'atk'), null); S.res.eclats = 80; assert(E.press('atk')); assert.equal(S.res.eclats, 0); assert(!E.press('atk')); assert.equal(S.res.poincons.atk, 1);
   for (let i = 0; i < 6000; i++) { it.rolls = [0.4, 0.5, 0.5, 0.5]; it.bank = 0; S.res.poincons.atk = 1; n[E.forge(it.uid, 'atk').kind]++; } const o = Gc.forgeOdds({ ...it, rolls: [0.4, 0.5, 0.5, 0.5] }, 'atk'); assert(Math.abs(o.net + o.echange + o.rate - 1) < 1e-9); for (const k of Object.keys(n)) assert(Math.abs(n[k] / 6000 - o[k]) < 0.03, `${k} ${n[k] / 6000} ${o[k]}`);
   for (let i = 0; i < 4000; i++) { const k = Gc.tplOf(it).stats[i % 4][0]; S.res.poincons[k] = 1; E.forge(it.uid, k); assert(it.rolls.every((r) => r >= 0 && r <= Gc.FORGE.over) && it.bank >= 0); }
@@ -238,6 +238,13 @@ await test('coffre : proportionnel au temps, plafonné, vide après ouverture, h
   assert(Math.abs(I.chest(now).gold / one - 2) < 0.01);
   S.idle.at = now - 90 * 3600e3; assert(I.chest(now).full); const l = I.openChest(now); assert.equal(l.sec, 12 * 3600); assert(l.gold > 0);
   assert.equal(I.openChest(now), null); S.idle.at = now + 1e7; assert.equal(I.chest(now).sec, 0);
+});
+await test('coffre et combats : un palier gagné augmente le débit, l\'expérience monte l\'équipe sans jamais dépenser trop', () => {
+  const keep = S.campaign.best; S.campaign.best = 20; const a = I.rates(); S.campaign.best = 21; const b = I.rates(); assert(b.gold > a.gold && b.exp > a.exp);
+  const [, x, y] = I.step(20).find((s) => s[0] === 'exp'); assert(Math.abs(x - a.exp) < 1e-6 && Math.abs(y - b.exp) < 1e-6); S.campaign.best = keep;
+  S.res.gold = S.res.exp = 5000; S.res.frags = 50; const plan = P.teamPlan(), sum = () => S.team.reduce((t, id) => t + (S.mons[id]?.lvl || 0), 0), before = sum();
+  if (plan.n) assert.equal(P.levelTeam(), plan.n); assert.equal(sum(), before + plan.n); assert(S.res.exp >= 0 && S.res.gold >= 0 && S.res.frags >= 0); assert.equal(P.teamPlan().n, 0);
+  const old = JSON.parse(JSON.stringify(S)); delete old.res.exp; old.res.gold = 900; const h = hydrate(old); assert.equal(h.res.exp, 450); assert.equal(h.res.gold, 900);
 });
 await test('veille accélérée : première gratuite, puis payante, limitée par jour', () => {
   S.idle.day = ''; S.res.crystals = 1000; assert(I.useQuick()); assert.equal(S.idle.quick, 1); const c = S.res.crystals;

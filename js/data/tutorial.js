@@ -19,7 +19,7 @@ export const TIPS = [
   { id: 'elements', when: (c) => c.sees('.prep-foot') && c.S.campaign.best >= 2, at: '#bench', text: '▲ son élément domine l\'ennemi. ▼ il est dominé.' },
   { id: 'defaite', when: (c) => c.sees('.bt-end.lost'), at: '.bt-end.lost .row', text: 'Perdu ? Monte tes héros de niveau, équipe-les, puis reviens.' },
   { id: 'auto', when: (c) => c.S.campaign.best >= 3 && c.sees('#bt-auto') && c.sees('#ults') && !c.sees('.bt-end'), at: '#bt-auto', text: 'Ici, tu choisis : ultimes automatiques, ou lancés par toi.' },
-  { id: 'coffre', when: (c) => c.view === 'arene' && !c.dialog, at: '#chest', text: 'Ton équipe remplit ce coffre, même quand tu ne joues pas.' },
+  { id: 'coffre', when: (c) => c.view === 'arene' && !c.dialog, at: '#chest', text: 'Ton équipe se bat même sans toi. Chaque palier gagné remplit ce coffre plus vite.' },
   { id: 'forge', when: (c) => c.view === 'equipement' && !c.dialog && c.sees('.bagbar'), at: '.bagbar .orb-lab', text: 'Équiper habille toute ton équipe avec le meilleur.' },
   { id: 'poincons', when: (c) => c.dialog && c.sees('.jets.pickable'), at: '.jets.pickable', text: 'Choisis une ligne, puis frappe pour l\'améliorer. Ça peut rater.' },
   { id: 'runes', when: (c) => c.view === 'runes' && !c.dialog && c.sees('.cells'), at: '.cells', text: 'Touche une rune pour l\'améliorer ou la donner à un héros.' },

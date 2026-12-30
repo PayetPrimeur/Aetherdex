@@ -173,7 +173,7 @@ export const setFocus = (uid) => C.battle && B.setFocus(C.battle, uid);
 /** Abandon : rien n'est perdu, sauf un essai de raid déjà entamé. */
 export function leaveBattle() { C.battle = null; C.ctx = null; C.hold = false; }
 
-const emptyLoot = () => ({ gold: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [] });
+const emptyLoot = () => ({ gold: 0, exp: 0, crystals: 0, cles: 0, armes: 0, aube: 0, larmes: 0, frags: 0, dust: 0, eclats: 0, essence: {}, runes: [], gear: [] });
 /** Ajoute des pièces d'armure au butin. */
 function dropGear(loot, n, rarity) { for (let i = 0; i < n; i++) { const it = createGear({ rarity }); if (it) loot.gear.push(it); } }
 function finish() {
@@ -186,7 +186,7 @@ function finish() {
     if (out.reward) take(loot, out.reward);
     if (out.rune) { const rune = createRune(out.rune); if (rune) loot.runes.push(rune); }
     if (out.gear) dropGear(loot, 2, out.gear);
-    if (win) playerXp((x.boss ? 12 : 4) * eventMult('xp'));
+    if (win) { take(loot, fightExp(x.boss ? 4 : 2)); playerXp((x.boss ? 12 : 4) * eventMult('xp')); }
   }
   if (win) {
     track('battle');
@@ -207,16 +207,19 @@ function take(loot, reward) {
     else loot[k] += v;
   }
 }
+/** Expérience d'un combat hors histoire, à la hauteur du dernier palier gagné. */
+const fightExp = (k) => ({ exp: Math.round(F.winExp(Math.max(1, S.campaign.best - 1)) * k * eventMult('xp')) });
 function winDetour(id, loot) {
   S.zones.cleared.push(id);
   take(loot, Zones.detour(id).reward);
+  take(loot, fightExp(4));
   playerXp(10 * eventMult('xp'));
   changed('zone');
 }
 /** Déferlante : un peu de tout à chaque combat, une arme rare au bout de la série. */
 function winRush(n, loot) {
   S.vague.n = n; const chief = n % 10 === 0;
-  take(loot, { ...D.rushReward(n), gold: Math.round(F.winGold(D.rushLevel(n, S.campaign.best)) * (chief ? 1.5 : 0.5) * eventMult('gold')), essence: chief ? { [pick(TYPE_KEYS)]: 20 } : {} });
+  take(loot, { ...D.rushReward(n), gold: Math.round(F.winGold(D.rushLevel(n, S.campaign.best)) * (chief ? 1.5 : 0.5) * eventMult('gold')), exp: Math.round(F.winExp(D.rushLevel(n, S.campaign.best)) * (chief ? 1.5 : 0.5) * eventMult('xp')), essence: chief ? { [pick(TYPE_KEYS)]: 20 } : {} });
   if (n % D.RUSH === 0) { const it = createGear({ slot: 0, rarity: D.RUSH_WEAPON }); if (it) loot.gear.push(it); take(loot, { crystals: 50 }); }
   playerXp(2 * eventMult('xp'));
 }
@@ -230,7 +233,7 @@ function winGuardian(chapter, loot) {
 function winCampaign(stage, loot) {
   const t = teamStats(), boss = F.isBossStage(stage);
   take(loot, {
-    gold: F.winGold(stage) * (boss ? 3 : 1) * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'),
+    gold: F.winGold(stage) * (boss ? 3 : 1) * (1 + S.upgrades.gold * 0.05) * (1 + t.gold) * (1 + t.loot) * eventMult('gold'), exp: Math.round(F.winExp(stage) * (boss ? 3 : 1) * eventMult('xp')),
     crystals: F.firstClearCrystals(stage), cles: MINIBOSS[stage] ? 3 : boss ? 1 : 0, armes: MINIBOSS[stage] ? 3 : boss ? 1 : 0, aube: MINIBOSS[stage] ? 1 : 0, dust: boss ? 20 + stage : 4, eclats: boss ? 15 + stage : 3,
   });
   if (boss) {

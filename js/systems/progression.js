@@ -79,6 +79,25 @@ export function levelUp(id, times = 1) {
   return done;
 }
 
+/** Monter l'équipe : le plus bas niveau d'abord, tant qu'on peut payer. Renvoie le plan sans rien dépenser. */
+export function teamPlan() {
+  const list = S.team.map((id) => S.mons[id]).filter(Boolean).map((m) => ({ id: m.id, lvl: m.lvl, n: 0, cap: F.levelCap(m.rank), rarity: byId(m.id).rarity })), cost = {};
+  for (let n = 0; n < 400; n++) {
+    const next = list.filter((m) => m.lvl < m.cap).sort((a, b) => a.lvl - b.lvl).find((m) => canPay(added(cost, F.levelCost(m.lvl, m.rarity))));
+    if (!next) break;
+    Object.assign(cost, added(cost, F.levelCost(next.lvl, next.rarity))); next.lvl++; next.n++;
+  }
+  return { list, cost, n: list.reduce((s, m) => s + m.n, 0), full: list.length > 0 && list.every((m) => m.lvl >= m.cap && !m.n) };
+}
+const added = (a, b) => { const o = { ...a }; for (const [k, n] of Object.entries(b)) o[k] = (o[k] || 0) + n; return o; };
+export function levelTeam() {
+  const p = teamPlan();
+  if (!p.n || !pay(p.cost)) return 0;
+  for (const m of p.list) S.mons[m.id].lvl = m.lvl;
+  track('levelUp', p.n); changed('mons');
+  return p.n;
+}
+
 /* ---------- Fusion et doublons ---------- */
 /** État de la prochaine fusion. missing = exemplaires manquants, frags = leur prix en fragments. */
 export function fuseCheck(m) {

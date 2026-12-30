@@ -12,8 +12,9 @@ export const SHINY_MULT = 2;                                   // +100 %
 export const levelCap = (rank) => 10 + rank * 10;              // 20, 30, 40, 50, 60
 export const levelMult = (lvl) => 1.05 ** (lvl - 1);
 export const FRAG_FROM = 20;                                   // à partir de ce niveau, il faut aussi des fragments
+/** Niveau : de l'or et de l'expérience. L'expérience ne sert qu'à ça, et vient des combats de l'histoire et du coffre de veille. */
 export const levelCost = (lvl, rarity) => ({
-  gold: Math.round(30 * 1.2 ** (lvl - 1) * RARITY[rarity].cost),
+  gold: Math.round(15 * 1.2 ** (lvl - 1) * RARITY[rarity].cost), exp: Math.round(15 * 1.2 ** (lvl - 1) * RARITY[rarity].cost),
   ...(lvl >= FRAG_FROM ? { frags: Math.ceil((lvl - FRAG_FROM + 2) / 2) } : {}),
 });
 /** Fusion vers le rang suivant : exemplaires identiques, essences de son élément, et une larme d'aube pour le dernier. */
@@ -138,9 +139,10 @@ export const bossMult = (stage) => { const k = ramp(stage, 5, 25); return { hp: 
 export const firstClearCrystals = (stage) => (isBossStage(stage) ? 40 : 8);
 
 /* ---------- Coffre de veille ---------- */
-// Rendement horaire selon le dernier palier franchi.
+// Le cœur du jeu : l'équipe se bat sans nous, et le dernier palier gagné fixe seul ce qu'elle rapporte par heure.
 export const idleRates = (stage) => ({
   gold: 450 * 1.065 ** (stage - 1),
+  exp: 300 * 1.065 ** (stage - 1),
   dust: 5 + stage * 0.6,
   crystals: 1.2 + stage * 0.008,
   essence: 1.5 + stage * 0.12,
@@ -154,6 +156,7 @@ export const QUICK_HOURS = 2;
 export const QUICK_COST = [0, 40, 80, 120, 200];               // veilles accélérées du jour
 /** Une victoire vaut environ 5 minutes de coffre. */
 export const winGold = (stage) => idleRates(stage).gold / 12;
+export const winExp = (stage) => idleRates(stage).exp / 12;
 
 /* ---------- Compte ---------- */
 export const playerXpNeed = (lvl) => Math.round(60 * 1.25 ** (lvl - 1));
