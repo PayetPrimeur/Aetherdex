@@ -8,7 +8,7 @@ import * as Daily from '../systems/daily.js';
 import { action, esc, openDialog, refreshDialog, refreshNeeds, resIco, tokens } from './dom.js';
 import { menuArt } from './menu-art.js';
 import { backdrop } from './stage-art.js';
-import { spoils } from './arena-view.js';
+import { redraw, spoils } from './arena-view.js';
 
 let root = null;
 export function render(view) {
@@ -21,7 +21,9 @@ action('buy', ({ id }) => { const g = Daily.buy(id); if (g) sfx.ok(); else sfx.n
 
 const week = () => { const l = Daily.login(); return `<h1>Connexion</h1><div class="week">${LOGIN.map((r, i) => `<div class="day ${i < l.i || (i === l.i && !l.ready) ? 'past' : i === l.i ? 'now' : ''} ${i === 6 ? 'big' : ''}"><small>${i + 1}</small><span class="toks">${tokens(r)}</span></div>`).join('')}</div><button class="btn main full" data-act="loginTake" ${l.ready ? '' : 'disabled'}>${l.ready ? 'Prendre' : 'À demain'}</button>`; };
 action('login', () => openDialog(week, backdrop('mur')));
-action('loginTake', () => { const r = Daily.claimLogin(); if (!r) return; sfx.reveal(2); refreshDialog(); spoils('Cadeau du jour', { ...r }, '', backdrop('mur')); });
+action('loginTake', () => { const r = Daily.claimLogin(); if (!r) return; sfx.reveal(2); refreshDialog(); redraw(); spoils('Cadeau du jour', { ...r }); });
 
-const fete = () => `<h1>Événements</h1>${activeEvents().map((e) => `<div class="fete"><span class="obj-f">${menuArt('evenement')}</span><h2>${esc(e.label)}</h2><p>${esc(e.desc)}</p><b class="num">${e.daysLeft} jour${e.daysLeft > 1 ? 's' : ''}</b></div>`).join('')}`;
+/** Où mène chaque événement. */
+const WHERE = { chroma: ['go', 'spheres', 'Invoquer'], runes: ['go', 'caves', 'Donjons'], essence: ['go', 'caves', 'Donjons'], gold: ['go', 'arene', 'Récompenses'], xp: ['go', 'donjons', 'Combats'] };
+const fete = () => `<h1>Événements</h1>${activeEvents().length ? '' : '<div class="empty">Aucun événement en ce moment.</div>'}${activeEvents().map((e) => `<div class="fete"><span class="obj-f">${menuArt('evenement')}</span><h2>${esc(e.label)}</h2><p>${esc(e.desc)}</p><b class="num">${e.daysLeft} jour${e.daysLeft > 1 ? 's' : ''}</b><button class="btn" data-act="${WHERE[e.id]?.[0] || 'go'}" data-to="${WHERE[e.id]?.[1] || 'donjons'}">${WHERE[e.id]?.[2] || 'Combats'}</button></div>`).join('')}`;
 action('events', () => openDialog(fete, backdrop('forge')));

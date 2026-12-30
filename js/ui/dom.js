@@ -8,6 +8,7 @@ import { sfx } from '../core/audio.js';
 import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
 import { levelOf } from '../systems/progression.js';
 
+addEventListener('keydown', () => document.body.classList.add('clavier'), true); addEventListener('pointerdown', () => document.body.classList.remove('clavier'), true);
 export const $ = (sel, root = document) => root.querySelector(sel);
 const MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** Tout texte venant du catalogue ou d'une sauvegarde passe par ici avant d'entrer dans du HTML. */
@@ -30,7 +31,7 @@ export function bindActions(root = document) {
 }
 
 /* ---------- Icônes ---------- */
-const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ${extra || 'stroke-width="2"'} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const icon = {
   gold: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f6c04a"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#a86f12" stroke-width="2"/></svg>',
   exp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C13 6 19 9 19 15a7 7 0 0 1-14 0C5 11 8 10 8.500 6 10 7 11.500 5 12 1Z" fill="#63b8e8"/><path d="M12 10C12.500 13 15 14 15 17a3 3 0 0 1-6 0C9 15 11.500 14 12 10Z" fill="#e6f8ff"/></svg>',
@@ -46,6 +47,7 @@ export const icon = {
   donjons: I('<path d="M4 21V10a8 8 0 0 1 16 0V21M9 21v-8h6v8M4 21h16"/>'),
   quetes: I('<path d="M8 6h12M8 12h12M8 18h12M3.500 6l1 1 1.500-2M3.500 12l1 1 1.500-2M3.500 18l1 1 1.500-2"/>'),
   gear: I('<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+  back: I('<path d="M15 4 7 12l8 8"/>', 'stroke-width="2.6"'),
   close: I('<path d="M6 6 18 18M18 6 6 18"/>'),
   lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
 };
@@ -121,26 +123,41 @@ export function unveil(box, inside) {
   inside.classList.add('fresh'); setTimeout(() => inside.classList.remove('fresh'), 1100);
   box.querySelector(':scope > .curtain')?.remove(); const c = document.createElement('div'); c.className = 'curtain'; box.append(c); setTimeout(() => c.remove(), 640);
 }
-export function openDialog(fn, scene = null) { const next = render !== fn || !$('#dialog').open; render = fn; const d = $('#dialog'), here = document.body.classList.contains('panel') ? $('#panel').style.backgroundImage : ''; d.className = 'stage'; d.style.backgroundImage = scene ? `url("${scene}")` : here; d.classList.toggle('veil', !scene && !here); refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; if (next) unveil(d, d.querySelector('.dlg')); }
+/** Les fenêtres se superposent : en ouvrir une garde la précédente dessous, « Retour » la retrouve telle quelle. brief(fn) : une fenêtre qu'on ne retrouve jamais (confirmation, butin). */
+const under = [], same = (a, b) => a === b || String(a) === String(b);
+export const brief = (fn) => Object.assign(fn, { brief: true });
+export function openDialog(fn, scene = null) {
+  const d = $('#dialog');
+  if (!render || !d.open) under.length = 0;
+  else { const at = under.findIndex((u) => same(u.fn, fn)); if (at >= 0) under.length = at; else if (!same(render, fn) && !render.brief) under.push({ fn: render, scene: shot, top: d.scrollTop }); }
+  put(fn, scene);
+}
+let shot = null;
+function put(fn, scene) { shot = scene; const next = render !== fn || !$('#dialog').open; render = fn; const d = $('#dialog'), here = document.body.classList.contains('panel') ? $('#panel').style.backgroundImage : ''; d.className = 'stage'; d.style.backgroundImage = scene ? `url("${scene}")` : here; d.classList.toggle('veil', !scene && !here); refreshDialog(); if (!d.open) d.showModal(); d.scrollTop = 0; if (next) unveil(d, d.querySelector('.dlg')); }
 export function refreshDialog() {
   if (!render) return;
   const d = $('#dialog'), top = d.scrollTop, focus = document.activeElement?.id;
   const typed = [...d.querySelectorAll('textarea')].map((t) => [t.id, t.value]);
   const body = render(), whole = /^\s*<div class="(scene|hero-s)\b/.test(body);
-  if (!d.querySelector(':scope > .dlg')) d.innerHTML = `${motes()}<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Fermer">${icon.close}</button></div><div class="dlg"></div>`;
+  if (!d.querySelector(':scope > .dlg')) d.innerHTML = `${motes()}<div class="dlg-top"><button class="icon-btn dlg-x" data-act="close" aria-label="Retour">${icon.back}</button></div><div class="dlg"></div>`;
   const box = d.querySelector(':scope > .dlg'); box.className = `dlg ${whole ? '' : 'flow'}${box.classList.contains('fresh') ? ' fresh' : ''}`; box.innerHTML = body;
   for (const [id, v] of typed) { const t = document.getElementById(id); if (t) t.value = v; }   // ne jamais perdre une saisie
   d.scrollTop = top;
   if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   refreshNeeds();
 }
-export function closeDialog() { render = null; $('#dialog').close(); }
+/** Referme la fenêtre du dessus : on retrouve celle d'avant, s'il y en a une. */
+export function closeDialog() { const u = under.pop(); if (!u) return closeDialogs(); put(u.fn, u.scene); $('#dialog').scrollTop = u.top; }
+export function closeDialogs() { render = null; under.length = 0; const d = $('#dialog'); if (d.open) d.close(); }
+/** Range les fenêtres ouvertes quand un écran s'ouvre par-dessus, pour les retrouver au retour. */
+export function takeDialogs() { const d = $('#dialog'), l = d.open && render ? [...under, ...(render.brief ? [] : [{ fn: render, scene: shot, top: d.scrollTop }])] : []; closeDialogs(); return l; }
+export function restoreDialogs(l) { const top = l.at(-1); under.length = 0; under.push(...l.slice(0, -1)); put(top.fn, top.scene); $('#dialog').scrollTop = top.top; }
 export const dialogOpen = () => $('#dialog').open;
 
 /** Confirmation intégrée (confirm() est bloqué dans certains cadres). */
 export function ask(text, label, onYes) {
-  openDialog(() => `<h2 class="ask">${esc(text)}</h2><div class="row"><button class="btn line grow" data-act="close">Annuler</button><button class="btn danger grow" data-act="yes">${esc(label)}</button></div>`);
-  action('yes', () => { closeDialog(); onYes(); });
+  openDialog(brief(() => `<h2 class="ask">${esc(text)}</h2><div class="row"><button class="btn line grow" data-act="close">Annuler</button><button class="btn danger grow" data-act="yes">${esc(label)}</button></div>`));
+  let sure = false; action('yes', () => { if (sure) return; sure = true; closeDialog(); onYes(); });          // deux appuis rapides ne valident qu'une fois
 }
 
 /** Hauteur réelle de l'écran. Ajoutée à l'écran d'accueil d'un iPhone, l'app reçoit une hauteur amputée de la barre d'état : on reprend celle du téléphone. */

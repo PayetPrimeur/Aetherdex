@@ -9,7 +9,7 @@ import { effectText } from '../data/hero-config.js';
 import * as Exp from '../systems/expedition.js';
 import * as K from '../systems/combat.js';
 import { haptic } from '../platform/platform.js';
-import { action, ask, bust, closeDialog, elIco, esc, img, openDialog, rewardTxt, tok, tokens } from './dom.js';
+import { action, ask, bust, closeDialogs, elIco, esc, img, openDialog, rewardTxt, tok, tokens } from './dom.js';
 import { backdrop, drawing, runeImg } from './stage-art.js';
 import { namedBoss } from '../data/foes.js';
 import { prepare } from './battle-view.js';
@@ -65,7 +65,7 @@ action('exDoor', ({ i }) => {
   const d = Exp.choose(Number(i));
   if (!d) return;
   if (Exp.isFight(d)) {
-    closeDialog();
+    closeDialogs();
     if (!prepare('exped', Number(i), Exp.token(Number(i)))) { toast('Place au moins un personnage debout.'); redraw(); }
     return;
   }

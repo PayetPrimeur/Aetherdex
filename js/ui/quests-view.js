@@ -24,7 +24,7 @@ function story() {
     <div class="road" role="img" aria-label="Étape ${at < 0 ? QUESTS.length : at + 1} sur ${QUESTS.length}">${QUESTS.map((k) => `<i class="${S.story.done.includes(k.id) ? 'past' : k === q ? 'now' : ''}"></i>`).join('')}</div>
     ${q ? `<div class="step-s">${bust(npcLook(q.npc), false)}<div><b>${esc(q.title)}</b><small>${st === 'cours' ? `${esc(q.todo)} · ${p.n}/${p.goal}` : esc(who.name)}</small></div><div class="toks">${tokens(q.reward)}</div></div>` : '<b class="num">Chapitre terminé</b>'}</div>`;
 }
-const TABS = { histoire: 'Histoire', jour: 'Jour', semaine: 'Semaine', succes: 'Succès' };
+const TABS = { histoire: 'Histoire', jour: 'Du jour', semaine: 'Semaine', succes: 'Succès' };
 export function render(view) {
   root = view;
   const ready = Q.readyCount(), done = Q.dailyDone(), b = Q.DAILY_BONUS;
@@ -36,6 +36,7 @@ export function render(view) {
   view.innerHTML = `<div class="mural"><div class="tabs3">${Object.entries(TABS).map(([k, t]) => `<button data-act="qTab" data-k="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
     <div class="pin">${body()}</div><div class="foot"><small>${note}</small>${ready ? `<button class="btn main" data-act="claimAll">Tout prendre (${ready})</button>` : ''}</div></div>`;
 }
+action('journal', () => { tab = 'histoire'; if (root) render(root); action.run('go', { to: 'quetes' }); });
 action('dayQuests', () => { tab = 'jour'; if (root) render(root); action.run('go', { to: 'quetes' }); });
 action('qTab', ({ k }) => { tab = k; render(root); });
 export const leave = () => { root = null; };

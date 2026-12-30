@@ -14,11 +14,12 @@ import { autoEquip } from '../systems/runes.js';
 import { autoGear, autoTeamGear } from '../systems/gear.js';
 import { ROLES, STATUS, kitOf, roleOf } from '../data/skills.js';
 import { action, ask, bar, bust, chips, costTxt, elIco, esc, icon, img, monCard, more, openDialog, rankTxt, refreshDialog, resIco, tok, typeTag, $ } from './dom.js';
+import { march } from './arena-view.js';
 import { draggable } from './drag.js';
 import { backdrop, ghost, itemImg, runeImg } from './stage-art.js';
 import { toast } from './toasts.js';
 
-let root = null, shown = 60, openId = null;
+let root = null, bag = null, shown = 60, openId = null;                  // root : l'écran Équipe. bag : l'écran Échos
 const f = { sort: 'power', type: '', rarity: '', form: '', scope: 'owned' };
 
 /* ---------- Bloc équipe (aussi utilisé par le panneau de droite) ---------- */
@@ -39,14 +40,14 @@ export const presetBlock = () => `<div class="stack" style="gap:6px">${S.presets
 /* ---------- L'équipe sur scène : un appui ouvre la fiche, un glisser échange deux places ---------- */
 const troupe = () => `<div class="troupe"><span class="power">${F.fmt(P.teamStats().power)}</span>${S.team.map((id, i) => { const m = S.mons[id], sp = m && byId(id);
   return `<button class="t${i} " style="--d:${-i * 0.6}s" data-act="place" data-i="${i}" aria-label="${sp ? esc(sp.name) : 'Place libre'}, ${F.isFront(i) ? 'avant' : 'arrière'}">${sp ? `${img(sp, m.shiny)}<small>${P.levelOf(m)}</small>` : '<span class="void">+</span>'}</button>`; }).join('')}</div>`;
-action('place', ({ i }) => { if (S.team[Number(i)]) openMon(S.team[Number(i)]); });
+action('place', ({ i }) => { if (S.team[Number(i)]) return openMon(S.team[Number(i)]); const b = $('#banc', root); if (!b) return action.run('go', { to: 'spheres' }); b.scrollTo({ left: 0, behavior: 'smooth' }); b.classList.remove('appel'); void b.offsetWidth; b.classList.add('appel'); });
 /** On déplace un personnage en le faisant glisser vers une autre place. */
-function troupeDrag(view) { const t = view.querySelector('.troupe'); if (!t) return; draggable(t, { from: (e) => { const b = e.closest('[data-i]'), id = b && S.team[Number(b.dataset.i)]; return id ? { id: Number(b.dataset.i), html: bust(byId(id), S.mons[id].shiny), el: b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (a, b) => { if (b != null && a !== b) { P.swapSlots(a, b); render(root); } } }); }
+function troupeDrag(view) { const t = view.querySelector('.troupe'); if (!t) return; draggable(view.querySelector('.tent'), { scroll: '#banc', from: (e) => { const b = e.closest('.troupe [data-i]'), k = e.closest('#banc [data-id]'), id = k ? Number(k.dataset.id) : b && S.team[Number(b.dataset.i)]; return id ? { id, html: bust(byId(id), S.mons[id].shiny), el: k || b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (id, b) => { if (b != null && S.team[b] !== id) { P.setSlot(b, id); sfx.skill(); render(root); } } }); }
 
 /* ---------- Liste ---------- */
 function filtered() {
   const okSp = (s) => (!f.type || s.types.includes(f.type)) && (!f.rarity || s.rarity === f.rarity) && (!f.form || roleOf(s) === f.form);
-  if (f.scope === 'all') return all().filter(okSp).map((s) => S.mons[s.id] || { id: s.id, locked: true });
+  if (f.scope === 'missing') return all().filter((s) => okSp(s) && !S.mons[s.id]).sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank).map((s) => ({ id: s.id, locked: true }));
   const list = P.ownedList().filter((m) => okSp(byId(m.id)));
   const pow = new Map(f.sort === 'power' ? list.map((m) => [m.id, P.monPower(m)]) : []);
   const by = {
@@ -76,22 +77,34 @@ const ICO = {
 export const orb = (ico, label, act, attrs = '', on = false) => `<button class="orb-lab ${on ? 'on' : ''}" data-act="${act}" ${attrs}><i>${ICO[ico]}</i>${label}</button>`;
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="tent">${troupe()}
-    <div class="bagbar">${orb('auto', 'Meilleure', 'autoTeam')}${orb('syn', 'Synergies', 'teamInfo')}${orb('sort', 'Trier', 'listTools')}${orb('hammer', 'Doublons', 'breakAll', P.breakSurplus().n ? '' : 'disabled')}</div>
-    <div class="bag"><div id="list"></div></div></div>`;
-  drawList(); troupeDrag(view);
+  const left = $('#banc', view)?.scrollLeft || 0, rest = P.ownedList().sort((a, b) => S.team.includes(a.id) - S.team.includes(b.id) || P.monPower(b) - P.monPower(a));
+  view.innerHTML = `<div class="tent lineup">${troupe()}${rest.length ? march() : ''}
+    <div class="bagbar">${orb('auto', 'Meilleure', 'autoTeam')}${orb('syn', 'Éléments', 'teamInfo')}${orb('book', 'Équipes', 'teamSets')}</div>
+    ${rest.length ? `<div class="bench" id="banc" aria-label="Échos obtenus">${rest.map((m) => { const sp = byId(m.id); return `<button class="${S.team.includes(m.id) ? 'in' : ''}" data-act="mon" data-id="${m.id}" data-rar="${sp.rarity}" aria-label="${esc(sp.name)}, niveau ${P.levelOf(m)}${S.team.includes(m.id) ? ', dans l\'équipe' : ''}">${bust(sp, m.shiny)}<small class="num">${P.levelOf(m)}</small></button>`; }).join('')}</div>` : '<div class="empty">Personne pour l\'instant.<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>'}</div>`;
+  const b = $('#banc', view); if (b) b.scrollLeft = left; troupeDrag(view);
 }
+/** Les Échos : toute la collection, obtenus d'un côté, à trouver de l'autre. */
+export const Echos = {
+  render(view) {
+    bag = view; const n = P.ownedList().length;
+    view.innerHTML = `<div class="folio-v"><div class="seg" role="group">${[['owned', 'Obtenus', n], ['missing', 'À trouver', all().length - n]].map(([k, t, c]) => `<button data-act="scope" data-v="${k}" aria-pressed="${f.scope === k}">${t} <small>${c}</small></button>`).join('')}</div>
+      <div class="bag"><div id="list"></div></div><div class="bagbar">${orb('sort', 'Trier', 'listTools')}${orb('hammer', 'Doublons', 'breakAll', P.breakSurplus().n ? '' : 'disabled')}</div></div>`;
+    drawList();
+  },
+  leave() { bag = null; },
+};
 /** Qui bat qui, en un coup d'œil. */
 const wheel = () => `<div class="wheel6" role="img" aria-label="Feu bat Air, Air bat Terre, Terre bat Eau, Eau bat Feu. Ombre et Lumière se craignent.">${['feu', 'air', 'terre', 'eau', 'feu'].map((t) => `<span>${elIco(t)}<small>${TYPES[t].label}</small></span>`).join('<i>▸</i>')}</div><div class="wheel6">${`<span>${elIco('ombre')}<small>Ombre</small></span><i>◂▸</i><span>${elIco('lumiere')}<small>Lumière</small></span>`}</div>`;
-action('teamInfo', () => openDialog(() => `<h1>Éléments</h1>${wheel()}<h2>Synergies</h2>${synBlock()}${P.resonanceLevel() > 1 ? `<div class="row between"><b>Résonance</b><span class="num">${P.resonanceLevel()}</span></div>` : ''}<h2>Équipes enregistrées</h2>${presetBlock()}${more('reso', '<p>Tes cinq plus hauts niveaux élèvent tous les autres, dans la limite de leur rang : c\'est la résonance.</p>')}`));
-action('listTools', () => openDialog(() => `<h1>Trier</h1><div class="seg"><button data-act="scope" data-v="owned" aria-pressed="${f.scope === 'owned'}">Les miens</button><button data-act="scope" data-v="all" aria-pressed="${f.scope === 'all'}">Tous</button></div><div class="tools">
+action('teamInfo', () => openDialog(() => `<h1>Éléments</h1>${wheel()}<h2>Synergies</h2>${synBlock()}${P.resonanceLevel() > 1 ? `<div class="row between"><b>Résonance</b><span class="num">${P.resonanceLevel()}</span></div>` : ''}${more('reso', '<p>Tes cinq plus hauts niveaux élèvent tous les autres, dans la limite de leur rang : c\'est la résonance.</p>')}`));
+action('teamSets', () => openDialog(() => `<h1>Équipes</h1>${presetBlock()}`));
+action('listTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">
       ${sel('sort', 'Ordre', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['rank', 'Rang'], ['copies', 'Doublons'], ['id', 'Élément']])}
       ${sel('type', 'Élément', [['', 'Tous'], ...TYPE_KEYS.map((k) => [k, TYPES[k].label])])}
       ${sel('rarity', 'Rareté', [['', 'Toutes'], ...RARITIES.map((k) => [k, RARITY[k].label])])}
       ${sel('form', 'Rôle', [['', 'Tous'], ...Object.entries(ROLES).map(([k, x]) => [k, x.label])])}</div><button class="btn main full" data-act="close">Voir</button>`));
 function drawList() {
   const list = filtered();
-  $('#list', root).innerHTML = list.length
+  $('#list', bag).innerHTML = list.length
     ? `<div class="grid">${list.slice(0, shown).map((m) => m.locked ? lockedCard(byId(m.id)) : monCard(m, { tag: S.team.includes(m.id) ? 'Équipe' : m.fav ? 'Favori' : '' })).join('')}</div>${list.length > shown ? `<button class="btn full" style="margin-top:12px" data-act="more">Afficher la suite (${list.length - shown})</button>` : ''}`
     : `<div class="empty">${P.ownedList().length ? 'Rien ici.' : 'Personne pour l\'instant.'}<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>`;
 }
@@ -156,9 +169,11 @@ export function openMon(id) { openId = Number(id); if (S.mons[openId]) openDialo
 const done = (ok) => { if (ok) sfx.ok(); else sfx.no(); };
 action('mon', ({ id }) => openMon(id));
 /** Pas encore rencontré, mais son histoire est connue : elle se lit ici. */
-action('unknown', ({ id }) => Story.memoryOf(byId(id).key)?.open ? action.run('memory', { id }) : artOf(byId(id)) ? action.run('folio', { id }) : toast(`${byId(id).name} : à trouver en invocation`, byId(id).rarity));
-action('scope', ({ v }) => { f.scope = v; shown = 60; drawList(); action.run('listTools'); });
-action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (root) drawList(); refreshDialog(); });
+action('unknown', ({ id }) => Story.memoryOf(byId(id).key)?.open ? action.run('memory', { id }) : openDialog(stranger(byId(id)), fondOf(byId(id)) || backdrop('tente')));
+/** Un Écho pas encore appelé : ce que le jeu permet d'en voir, sans rien pouvoir lui équiper. */
+const stranger = (sp) => () => { const role = ROLES[roleOf(sp)], cls = CLASSES[classOf(sp)], kit = kitOf(sp); return `<div class="scene arts"><div class="plate"><h1>${esc(sp.name)}</h1><em>${esc(sp.title)}</em><p>${sp.types.map(typeTag).join(' ')} <small>${cls ? cls.label : role.label}</small></p></div><div class="idol far" data-rar="${sp.rarity}">${img(sp)}</div><div class="art"><i class="big">${elIco(sp.types[0])}</i><b>${esc(kit.ult)}</b><small>${RARITY[sp.rarity].label}</small></div>${memory(sp)}<div class="row">${artOf(sp) ? `<button class="btn grow" data-act="folio" data-id="${sp.id}">Illustration</button>` : ''}<button class="btn main grow" data-act="go" data-to="spheres">Invoquer</button></div></div>`; };
+action('scope', ({ v }) => { f.scope = v; shown = 60; if (bag) Echos.render(bag); });
+action('filter', ({ k, value }) => { f[k] = value; shown = 60; if (bag) drawList(); refreshDialog(); });
 action('more', () => { shown += 90; drawList(); });
 action('autoTeam', () => { P.autoTeam(); autoTeamGear(); for (const id of S.team) if (id) autoEquip(id); sfx.ok(); });
 action('toggleTeam', ({ id }) => { const r = P.toggleTeam(Number(id)); if (r === 'full') toast('Équipe complète : retire d\'abord quelqu\'un.'); if (r === 'last') toast('Garde au moins un personnage dans l\'équipe.'); });

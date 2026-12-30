@@ -190,10 +190,12 @@ function verdict(r) {
     <h1>${head}</h1><small>${title(r)}${r.key === 'raid' ? ` · ${fmt(r.score)}` : ''}</small>
     <div class="best">${r.mvp.map((u, i) => `<div class="b${i}" style="--t:${TYPES[u.sp.types[0]].color}" aria-label="${esc(u.sp.name)}, ${fmt(u.dealt)} dégâts, ${fmt(u.healed)} soins">${img(u.sp, u.shiny)}<span class="tower"><i style="transform:scaleY(${Math.max(0.04, (u.dealt + u.healed) / peak).toFixed(3)})"></i></span><b class="num">${fmt(u.dealt + u.healed)}</b></div>`).join('')}</div>
     ${r.win ? `<div class="haul">${lootHtml(r.loot)}</div>${r.key === 'campaign' ? richer(r.floor) : ''}${heroLine()}` : ''}
-    <div class="row"><button class="btn ${r.win && !next && r.key !== 'vague' ? 'main' : 'line'} grow" data-act="leave">${r.key === 'exped' && !r.done || (r.win && !next && r.key !== 'vague') ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${r.key === 'vague' && r.win ? '<button class="btn main grow" data-act="onward">Continuer</button>' : next ? '<button class="btn main grow" data-act="nextFight">Étage suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn main grow" data-act="retry">Réessayer</button>`}</div></div></div>`;
+    <div class="row"><button class="btn ${r.win && !next && r.key !== 'vague' ? 'main' : 'line'} grow" data-act="leave">${r.key === 'exped' && !r.done || (r.win && !next && r.key !== 'vague') ? 'Continuer' : r.win ? 'Fermer' : 'Retour'}</button>${r.key === 'vague' && r.win ? '<button class="btn main grow" data-act="onward">Continuer</button>' : next ? '<button class="btn main grow" data-act="nextFight">Étage suivant</button>' : r.win || r.key === 'exped' ? '' : `<button class="btn line grow" data-act="fixTeam">Équipe</button><button class="btn main grow" data-act="retry">Réessayer</button>`}</div></div></div>`;
 }
 
 action('leave', close);
+/** Après une défaite : revoir l'équipe, puis retrouver le même défi au retour. Rien ne se lance tout seul. */
+action('fixTeam', () => { const { key, floor, type } = result; close(); action.run('go', { to: 'collection', then: () => prepare(key, floor, type) }); });
 /** On repasse par la préparation. */
 function again() {
   if (!result) return;
