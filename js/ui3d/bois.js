@@ -65,6 +65,8 @@ class Plant {
     }
     return this;
   }
+  /** Un rocher à facettes : chaque face garde un seul ton, la mousse n'y monte pas. */
+  boulder(x, y, z, r, h) { const { v, ix } = BALL[0], k0 = rnd(0, 9), P = v.map((q) => { const w = 1 + 0.26 * (hash(q.x * 3.1 + k0, q.z * 2.3 + q.y * 5.7) - 0.45); return V(x + q.x * r * w, Math.max(-0.12, y + q.y * h * w), z + q.z * r * 0.86 * w); }); for (let i = 0; i < ix.length; i += 3) { const [a, b, c] = [P[ix[i]], P[ix[i + 1]], P[ix[i + 2]]], n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); if (!(n.lengthSq() > 0.5)) continue; const l = 0.02 + 0.8 * ramp(-0.55, 1, n.dot(SUN)) + rnd(-0.05, 0.05); this.i.push(this.dot(a, 0.76, 0.75, l, 0, 0), this.dot(b, 0.76, 0.75, l, 0, 0), this.dot(c, 0.76, 0.75, l, 0, 0)); } return this; }
   done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('li', new T.Uint8BufferAttribute(this.li.map((v) => v * 255), 1, true)); g.setAttribute('so', new T.Uint8BufferAttribute(this.so, 1)); g.setAttribute('sw', new T.Uint8BufferAttribute(this.sw.map((v) => v * 255), 1, true)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
 /** Un feuillu : un tronc souple, quelques branches qui entrent dans les bouquets, la couronne. */
@@ -88,14 +90,15 @@ const DRAW = {
   geant: () => broad({ h: 3.4, r: 0.62, bend: 0.5, arms: 4, flare: 1.1, leaf: 0.5, balls: [[0, 7.5, -0.4, 2.2, 1.7], [2.1, 6, 0.2, 1.7, 1.25], [-2.1, 6.2, 0.2, 1.75, 1.3], [0.2, 5.2, 1.6, 1.55, 1.1], [1.1, 7.1, 0.8, 1.35, 1.05], [-1.2, 7.1, 0.8, 1.3, 1.05]] }),
   sapin: () => new Plant().skirts({ h: 6.4, from: 0.75, wide: 1.95, tiers: 6 }).tube([V(0, -0.2, 0), V(0.03, 0.8, 0), V(0, 2.4, 0)], 0.2, 0.12, { flare: 0.6, shade: 1.5 }).done(),
   pin: () => new Plant().skirts({ h: 6.2, from: 1.7, wide: 1.5, tiers: 5, points: 9 }).tube([V(0, -0.2, 0), V(0.1, 1.2, 0), V(0, 3, 0)], 0.19, 0.12, { flare: 0.6, shade: 2.3 }).done(),
+  roc: () => new Plant().boulder(0, 0.62, 0, 1.15, 0.95).boulder(rnd(0.9, 1.1), 0.26, 0.35, 0.62, 0.5).boulder(rnd(-1.1, -0.95), 0.2, 0.4, 0.45, 0.38).done(),
   buisson: () => new Plant().crown([[0, 0.5, -0.08, 0.6, 0.56], [0.5, 0.32, 0.12, 0.44, 0.4], [-0.48, 0.34, 0.1, 0.46, 0.42], [0.06, 0.26, 0.4, 0.42, 0.34]], { leaf: 0.2 }).done(),
   fleuri: () => new Plant().crown([[0, 0.48, -0.06, 0.58, 0.54], [0.46, 0.3, 0.12, 0.44, 0.38], [-0.44, 0.32, 0.14, 0.44, 0.4]], { leaf: 0.2, flowers: 26 }).done(),
 };
-/** [ombre, ton, lumière] des feuilles, puis des fleurs : ceux de l'essai, verts bleutés un peu sourds. */
-const BOIS = ['#33272d', '#5a4238', '#8a6c56'], TONES = {
-  chene: ['#1f4d52', '#3c7763', '#86ae78'], hetre: ['#245650', '#4b8763', '#a1c07e'], bouleau: ['#36685a', '#6b9c67', '#bccb84'], pommier: ['#2c5f54', '#5a9463', '#aec97e', '#a8323a', '#d9503f', '#ffa070'], cerisier: ['#7d5273', '#c088a4', '#f1c9d2', '#d58aa5', '#f6c4d0', '#fff0ef'],
-  erable: ['#7a4a40', '#bd7f4e', '#e8b878'], peuplier: ['#2d6156', '#5c9566', '#b2cc82'], saule: ['#2c625e', '#5a9474', '#abc98c'], geant: ['#1c484f', '#386f60', '#7da674'], sapin: ['#1a444c', '#33706a', '#74a48c'], pin: ['#214f4c', '#417b66', '#8cb283'],
-  buisson: ['#26584f', '#4b8562', '#98bb78'], hortensia: ['#26584f', '#4b8562', '#98bb78', '#6f64b8', '#a295e2', '#e6deff'], rosier: ['#26584f', '#4b8562', '#98bb78', '#b8456c', '#ea819d', '#ffdadc'], baies: ['#2c5a4c', '#55895c', '#a5be76', '#9c2f3a', '#d44a48', '#ffa585'], bruyere: ['#2f5a56', '#557f6c', '#97b087', '#8a5aa0', '#bd8ccb', '#efd6f2'] };
+/** [ombre, ton, lumière] des feuilles, puis des fleurs. Chaleur de l'image de Romain : ombres bleu canard, vert franc, lumière jaune-vert ; roche lavande. */
+const BOIS = ['#3a2a38', '#6a4a45', '#a87d60'], TONES = {
+  chene: ['#1b4a50', '#3a7756', '#97b355'], hetre: ['#1f5150', '#498757', '#b5c55d'], bouleau: ['#35695a', '#74a258', '#d0d472'], pommier: ['#29604f', '#5b9850', '#c0cc5c', '#a8323a', '#d9503f', '#ffa070'], cerisier: ['#84527a', '#cd8aa6', '#fbd0cf', '#d58aa5', '#f6c4d0', '#fff0ef'],
+  erable: ['#7d4339', '#cf7a3e', '#f6bd66'], peuplier: ['#286150', '#5c9a50', '#bccb5e'], saule: ['#275f58', '#5a9a63', '#b5cb70'], geant: ['#1a464e', '#377056', '#8fae55'], sapin: ['#17434e', '#2f7063', '#7aa968'], pin: ['#1e4f4c', '#417d5a', '#99b85e'], roc: ['#474c78', '#7274a2', '#a9a4c6'],
+  buisson: ['#235a4c', '#4d8a50', '#b0c156'], hortensia: ['#235a4c', '#4d8a50', '#b0c156', '#6f64b8', '#a295e2', '#e6deff'], rosier: ['#235a4c', '#4d8a50', '#b0c156', '#b8456c', '#ea819d', '#ffdadc'], baies: ['#2a5c4a', '#588d4d', '#b8c058', '#9c2f3a', '#d44a48', '#ffa585'], bruyere: ['#2f5a56', '#55805f', '#a3b472', '#8a5aa0', '#bd8ccb', '#efd6f2'] };
 const mats = {};
 export const toneOf = (kind) => { const l = TONES[kind] || TONES.buisson; return (mats[TONES[kind] ? kind : 'buisson'] ||= inked('feuilles', [...l.slice(0, 3), ...(kind === 'bouleau' ? ['#5d5964', '#b9b3ae', '#f4efe2'] : BOIS), ...(l.length > 3 ? l.slice(3) : l.slice(0, 3))])); };
 /** Noms : d_essence_0 et _1 (deux tirages), puis l_… en version légère pour le fond des bois. */

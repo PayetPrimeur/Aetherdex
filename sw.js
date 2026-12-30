@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-e6b17c2776';
+const CACHE = 'aetherdex-e8d931b43e';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -183,6 +183,20 @@ const FILES = [
  "art/ui/coffre-ouverture.webp",
  "art/ui/coffre-scene.webp",
  "art/ui/equipe.webp",
+ "art/ui/hud-boussole.webp",
+ "art/ui/hud-carnet.webp",
+ "art/ui/hud-epee.webp",
+ "art/ui/hud-equipe.webp",
+ "art/ui/hud-feuille.webp",
+ "art/ui/hud-grande.webp",
+ "art/ui/hud-jeton.webp",
+ "art/ui/hud-lanterne.webp",
+ "art/ui/hud-livre.webp",
+ "art/ui/hud-petite.webp",
+ "art/ui/hud-portrait.webp",
+ "art/ui/hud-quete.webp",
+ "art/ui/hud-ruban.webp",
+ "art/ui/hud-sphere.webp",
  "art/ui/nuage.webp",
  "art/ultimes/liorelle.webp",
  "art3d/feuilles.webp",
@@ -230,11 +244,14 @@ const FILES = [
  "css/game.css",
  "css/intro.css",
  "css/layout.css",
+ "css/livre.css",
  "css/tokens.css",
  "css/type.css",
  "css/world.css",
  "fonts/cinzel-decorative-700.woff2",
  "fonts/cinzel-decorative.woff2",
+ "fonts/crimson-600.woff2",
+ "fonts/crimson-700.woff2",
  "fonts/forum.woff2",
  "icons/icon-180.png",
  "icons/icon-192.png",

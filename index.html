@@ -5,7 +5,7 @@
 <title>AetherDex</title>
 <meta name="claude:search" content="Jeu de rôle dans un monde à explorer : on marche entre un campement et des contrées que la brume libère, on ramasse des ressources, on place cinq personnages originales en formation, on livre des combats automatiques où l'on déclenche les ultimes, un coffre se remplit en l'absence du joueur, puis on équipe des runes et on balaie des donjons. Interface sombre bleu pétrole, paysages illustrés, 493 personnages dessinées par le code.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f2229">
+<meta name="theme-color" content="#1f4a4f">
 <meta name="description" content="Jeu de rôle : forme une équipe de cinq personnages, combats, et récolte même en ton absence.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -24,13 +24,14 @@
 <link rel="stylesheet" href="css/animations.css">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/atelier.css">
+<link rel="stylesheet" href="css/livre.css">
 </head>
 <body>
 <div id="boot"><img src="art/lieux/chargement.webp" alt=""><h1>AetherDex</h1><div class="bar"><i id="boot-bar" style="transform:scaleX(.05)"></i></div><p class="small" id="boot-text">La Lanterne s'allume</p></div>
 
 <canvas id="world3d" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Le monde : glisse le doigt ou utilise les flèches pour te déplacer"></canvas>
-<button class="round" id="fold" data-act="classes" aria-label="Mon héros"><span class="face"><img src="art/rendus/pnj-heros-buste.webp" alt=""></span><svg class="ring-f" viewBox="0 0 70 70" aria-hidden="true"><defs><linearGradient id="rf" x2=".5" y2="1"><stop stop-color="#fffbe6"/><stop offset=".45" stop-color="#f6cf7c"/><stop offset="1" stop-color="#b9743a"/></linearGradient></defs><circle cx="35" cy="35" r="31.500" fill="none" stroke="url(#rf)" stroke-width="3.500"/><path d="M35 0c1.500 3.500 3 4.500 6 5-3 1.500-4.500 3-6 6-1.500-3-3-4.500-6-6 3-.5 4.500-1.500 6-5Z" fill="#fff6d0"/><circle cx="35" cy="67" r="3" fill="#b79bff" stroke="#fff6d0" stroke-width="1"/></svg><span class="pip" hidden></span></button>
+<button id="fold" data-act="classes" aria-label="Mon héros"><img src="art/ui/hud-portrait.webp" alt=""></button>
 <div class="hud">
   <div class="res" id="res" aria-label="Ressources"></div>
   <button class="round" id="map-btn" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
@@ -38,7 +39,7 @@
 </div>
 <div id="compass"><i></i><span></span></div>
 <div id="hunt" role="status" hidden></div>
-<button id="mini" data-act="map" aria-label="Carte"><canvas width="1" height="1"></canvas><svg class="ring-f" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33" fill="none" stroke="url(#rf)" stroke-width="2.500"/></svg></button>
+<button id="mini" data-act="map" aria-label="Carte"><canvas width="1" height="1"></canvas><img src="art/ui/hud-boussole.webp" alt=""></button>
 <nav id="today" aria-label="Aujourd'hui"></nav>
 <nav id="dock" aria-label="Activités"></nav>
 <nav id="quick-nav" aria-label="Accès rapide"></nav>
