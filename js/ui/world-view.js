@@ -11,6 +11,7 @@ import * as Story from '../systems/story.js';
 import { NPCS } from '../data/story-config.js';
 import * as K from '../systems/combat.js';
 import { teamStats } from '../systems/progression.js';
+import { alerts as hamletNews } from './hameau-view.js';
 import { readyCount, readyToday } from '../systems/quests.js';
 import { chest } from '../systems/idle.js';
 import { haptic } from '../platform/platform.js';
@@ -25,7 +26,7 @@ import { skyAt } from './sky.js';
 import * as Alive from './alive.js';
 import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
-import { $, action, fullHeight, icon, more, resName, openDialog, closeDialog, esc } from './dom.js';
+import { $, action, fullHeight, icon, more, resName, openDialog, closeDialogs, esc } from './dom.js';
 import { prepare } from './battle-view.js';
 import { artUrl, backdrop, drawing } from './stage-art.js';
 import * as Zones from '../systems/zones.js';
@@ -45,14 +46,14 @@ let walking = false, steps = [], bits = [], lastZone = null, saveT = 0;
 const fogs = W.ZONES.map(() => null);                    // épaisseur de la brume sur chaque zone, qui se dissipe à l'ouverture
 const keys = new Set();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const blocked = () => document.body.classList.contains('panel') || document.body.classList.contains('open-menu') || !!document.querySelector('dialog[open]') || !!speech();
+const blocked = () => document.body.classList.contains('panel') || !!document.querySelector('dialog[open]') || !!speech();
 
 /* ---------- Ce avec quoi on peut interagir ---------- */
 let round = 0, listAt = -1, listed = [];
 /** Ce qui est à portée sur la carte. Calculé une fois par image, même demandé plusieurs fois. */
 function things() { if (listAt !== round) { listAt = round; listed = gather(); } return listed; }
 function gather() {
-  const s = S.campaign.best, list = W.PLACES.map((p) => ({ ...p, ...(isAvailable(p.view, s) ? {} : { quiet: true, shut: `Palier ${ACCESS[p.view]}` }), sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { if (isAvailable(p.view, S.campaign.best)) location.hash = p.view; } }));
+  const s = S.campaign.best, list = W.PLACES.map((p) => ({ ...p, ...(isAvailable(p.view, s) ? {} : { quiet: true, shut: `Palier ${ACCESS[p.view]}` }), sx: p.x + (p.spot?.[0] || 0), sy: p.y + (p.spot?.[1] || 0), verb: p.name, tag: p.name, reach: W.REACH + p.r * 0.4, run: () => { if (isAvailable(p.view, S.campaign.best)) action.run('go', { to: p.view }); } }));
   const at = World.stagePos(s), enc = K.encounter('campaign', s);
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
@@ -60,7 +61,7 @@ function gather() {
     run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
   });
   const q = Story.current(), st = Story.stateOf(q);
-  for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, tag: c.name, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: 'Parler', sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
+  for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, tag: c.name, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: `Parler à ${c.name}`, sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
   for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
   for (const k of Story.tales()) if (Math.hypot(k.x - S.world.x, k.y - S.world.y) < 300) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => tale(k.tale.who) });
   const gd = Story.guardian();
@@ -80,7 +81,7 @@ function gather() {
   return list;
 }
 
-action('lampLight', ({ z }) => { if (Zones.light(z)) { closeDialog(); sfx.reveal(3); haptic('heavy'); } });
+action('lampLight', ({ z }) => { if (Zones.light(z)) { closeDialogs(); sfx.reveal(3); haptic('heavy'); } });
 function lamp(z) {
   const lit = Zones.isLit(z), list = Zones.pieces(z), ready = !lit && list.every((k) => k.got);
   openDialog(() => `<div class="scene lampe ${lit ? 'lit' : ''}"><div class="plate"><h1>${lit ? 'Lanterne allumée' : 'Lanterne éteinte'}</h1></div><span class="flame"></span>
@@ -115,6 +116,8 @@ function up(e) {
   }
   const { x, y } = C.ground(e.clientX, e.clientY);
   if (hit && hit.id === near?.id) return hit.run();
+  // À portée elle aussi : on la choisit, un second appui agit
+  if (hit && Math.hypot((hit.sx ?? hit.x) - S.world.x, (hit.sy ?? hit.y) - S.world.y) < hit.reach) { picked = hit.id; goal = goalAct = null; return; }
   goal = hit ? { x: hit.x, y: hit.y + 30 } : { x, y }; goalAct = hit?.id || null; stuck = 0;
 }
 const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };   // positions physiques : ZQSD sur clavier français
@@ -157,7 +160,7 @@ function update(dt) {
   Alive.tick(dt, p, me.moving, banner);
   Explore.tick(p, dt, { x: dx, y: dy });
   const prev = near?.id;
-  near = things().map((t) => [t, Math.hypot((t.sx ?? t.x) - p.x, (t.sy ?? t.y) - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+  near = choose(p);
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.x, p.y);
@@ -187,6 +190,14 @@ function placeBubble() {
   const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 120, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
+/** Une seule cible à la fois : celle qu'on a touchée, sinon l'objectif suivi, sinon la plus proche. Elle ne change pas pour quelques pas d'écart. */
+let picked = null;
+function choose(p) {
+  const l = things().map((t) => [t, Math.hypot((t.sx ?? t.x) - p.x, (t.sy ?? t.y) - p.y)]).filter(([t, d]) => d < t.reach).sort((a, b) => a[1] - b[1]); if (!l.length) { picked = null; return null; }
+  const mine = l.find(([t]) => t.id === picked); if (mine) return mine[0]; picked = null;
+  if (l.length > 1) { const o = huntGoal() || Story.objective(), goalOne = l.find(([t]) => Math.hypot(t.x - o.x, t.y - o.y) < 40), was = l.find(([t]) => t.id === near?.id); if (goalOne) return goalOne[0]; if (was && was[1] < l[0][1] + 16) return was[0]; }
+  return l[0][0];
+}
 /** Ce qui est à portée de main, pour le guide. */
 export const nearId = () => near?.id || null;
 let shownVerb = null;
@@ -214,25 +225,22 @@ function compass() {
 
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
-/** Le menu : une colonne de petits nuages qui flottent devant le monde (décision de Romain). D'abord les héros, puis les combats, puis les gains, puis les outils. */
-const ISLES = [['equipement', 'go', 'Équipement'], ['runes', 'go', 'Runes', 'equipement'], ['quetes', 'go', 'Quêtes'], ['carte', 'map', 'Carte'], ['boutique', 'go', 'Boutique'], ['connexion', 'login', 'Cadeau'], ['evenement', 'events', 'Événements'], ['heros', 'classes', 'Héros'], ['reglages', 'settings', 'Réglages']];
 /** Le livre ouvert, en bas (image de Romain, découpée par tools/interface.py). [écran, action, nom, objet, sa place sur l'image : gauche, haut, largeur, hauteur, milieu du nom] */
-const DOCK = [['collection', 'go', 'Équipe', 'equipe', 0, 25, 245, 225, 140], ['donjons', 'go', 'Combats', 'epee', 235, 45, 180, 200, 327], ['arene', 'go', '', 'lanterne', 415, -5, 115, 285, 472], ['spheres', 'go', 'Invoquer', 'sphere', 530, 80, 182, 165, 627], ['menu', 'fold', 'Menu', 'carnet', 722, 55, 219, 200, 815]];
+const DOCK = [['collection', 'go', 'Équipe', 'equipe', 0, 25, 245, 225, 140], ['donjons', 'go', 'Combats', 'epee', 235, 45, 180, 200, 327], ['', '', '', 'lanterne', 415, -5, 115, 285, 472], ['spheres', 'go', 'Invoquer', 'sphere', 530, 80, 182, 165, 627], ['hameau', 'go', 'Menu', 'carnet', 722, 55, 219, 200, 815]];
 /** Les feuilles volantes : elles n'arrivent que s'il y a quelque chose à prendre. */
 const TODAY = [['jour', 'dayQuests', 'Quêtes du jour', 'grande'], ['connexion', 'login', 'Cadeau du jour', 'petite']];
 let shown = 0;
-function quickNav() {
+function openBook() {
   const best = shown = S.campaign.best;
-  $('#quick-nav').innerHTML = `<div class="page">${ISLES.filter(([v, , , like]) => isAvailable(like || v, best)).map(([v, act, label], i) => `<button class="isle" data-act="${act}" data-to="${v}" style="--i:${i}"><span class="obj">${menuArt(v)}</span><small>${label}</small><span class="pip" hidden></span></button>`).join('')}</div>`;
-  $('#dock').innerHTML = `<img class="book" src="${artUrl('ui/hud-livre')}" alt="">${DOCK.map(([v, act, label, art, x, y, l, h, mid]) => `<button class="thing" data-act="${act}" data-to="${v}" aria-label="${label || 'Lanterne'}" style="--x:${x};--y:${y};--l:${l};--h:${h}"><img src="${artUrl(`ui/hud-${art}`)}" alt="">${label ? `<b style="--m:${mid - x}">${label}</b>` : ''}<span class="pip" hidden></span></button>`).join('')}`;
+  $('#dock').innerHTML = `<img class="book" src="${artUrl('ui/hud-livre')}" alt="">${DOCK.map(([v, act, label, art, x, y, l, h, mid]) => !v ? `<span class="thing deco" aria-hidden="true" style="--x:${x};--y:${y};--l:${l};--h:${h}"><img src="${artUrl(`ui/hud-${art}`)}" alt=""><i class="flamme"></i></span>` : `<button class="thing" data-act="${act}" data-to="${v}" aria-label="${label}" style="--x:${x};--y:${y};--l:${l};--h:${h}"><img src="${artUrl(`ui/hud-${art}`)}" alt="">${label ? `<b style="--m:${mid - x}">${label}</b>` : ''}<span class="pip" hidden></span></button>`).join('')}`;
   $('#today').innerHTML = TODAY.filter(([v]) => isAvailable(v, best)).map(([v, act, label, art]) => `<button class="leaf ${art}" data-act="${act}" data-to="${v}" aria-label="${label}" hidden><img src="${artUrl(`ui/hud-${art}`)}" alt=""></button>`).join('');
   pips();
 }
 /** Une activité s'ouvre : elle arrive en grand, une par une, puis rejoint sa place. */
-const NAMES = { arene: 'Lanterne', connexion: 'Cadeau du jour', equipement: 'Forge', donjons: 'Donjons', boutique: 'Boutique', jour: 'Quêtes du jour', vague: 'Déferlante', evenement: 'Événements' };
+const NAMES = { arene: 'Récompenses', connexion: 'Cadeau du jour', equipement: 'Forge', donjons: 'Donjons', boutique: 'Boutique', jour: 'Quêtes du jour', vague: 'Déferlante', evenement: 'Événements' };
 on('battleClosed', () => {
-  const l = newOnes(shown, S.campaign.best); if (shown === S.campaign.best) return; quickNav();
-  const next = () => { const k = l.shift(); if (!k) return; const n = document.createElement('button'); n.className = 'arrival'; n.style.setProperty('--c', menuColor(k)); n.innerHTML = `<span class="rays"></span><span class="obj">${menuArt(k)}</span><small>${NAMES[k]}</small>`; document.body.append(n); sfx.reveal(2); const born = performance.now(); n.onclick = () => { if (performance.now() - born < 500) return; n.classList.add('off'); setTimeout(() => { n.remove(); next(); }, 320); }; };
+  const l = newOnes(shown, S.campaign.best); if (shown === S.campaign.best) return; openBook();
+  const next = () => { if (blocked()) return void setTimeout(next, 700); const k = l.shift(); if (!k) return; const n = document.createElement('button'); n.className = 'arrival'; n.style.setProperty('--c', menuColor(k)); n.innerHTML = `<span class="rays"></span><span class="obj">${menuArt(k)}</span><small>${NAMES[k]}</small>`; document.body.append(n); sfx.reveal(2); const born = performance.now(); n.onclick = () => { if (performance.now() - born < 500) return; n.classList.add('off'); setTimeout(() => { n.remove(); next(); }, 320); }; };
   setTimeout(next, 500);
 });
 /** Mini-carte : le monde autour du héros, sous la même brume que la grande. La toucher ouvre la carte. */
@@ -254,10 +262,10 @@ function miniMap(now) {
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
-  const day = readyToday(), all = readyCount(), map = Explore.mapPip(), set = (q, on) => { const n = $(`${q} .pip`); if (n) n.hidden = !on; };
-const gift = Daily.gift(), login = Daily.login().ready;
-  set('#quick-nav [data-to="quetes"]', all); set('#quick-nav [data-to="carte"]', map); set('#quick-nav [data-to="boutique"]', gift); set('#quick-nav [data-to="connexion"]', login); set('#dock [data-to="menu"]', all > day || map || gift);
-  for (const [k, on] of [['jour', day], ['connexion', login]]) { const n = $(`#today [data-to="${k}"]`); if (n) n.hidden = !on; }
+  const day = readyToday(), all = readyCount(), news = hamletNews(), best = S.campaign.best, set = (q, on) => { const n = $(q); if (n) n.hidden = !on; };
+  // Une alerte par rubrique : ce que les feuilles volantes montrent déjà n'est pas répété
+  set('#compass .pip', all > (isAvailable('jour', best) ? day : 0)); set('#mini .pip', Explore.mapPip()); set('#dock [data-to="hameau"] .pip', news.boutique || (news.recompenses && !Daily.login().ready));
+  set('#today [data-to="jour"]', day); set('#today [data-to="connexion"]', Daily.login().ready);
 }
 
 /* ---------- Rendu ---------- */
@@ -508,12 +516,10 @@ function hud(p, tags) {
   g.textAlign = 'center';
   if (!speech()) for (const t of tags) { g.globalAlpha = t.show; label(t); } g.globalAlpha = 1;
   // Butin ramassé
-  const at = S.hero.name && C.project(p.x, p.y);
-  if (at) { const y = at.y + 21; g.font = "400 12.5px Forum, serif"; g.lineWidth = 2.6; g.lineJoin = 'round'; g.strokeStyle = '#0d1a20'; g.strokeText(S.hero.name, at.x, y); g.fillStyle = '#f3efe0'; g.fillText(S.hero.name, at.x, y); }
   for (const b of bits) {
     const o = C.project(b.x, b.y, b.h); if (!o) continue;
     g.globalAlpha = Math.min(1, b.t * 2);
-    if (b.text) { g.font = "400 16px Forum, serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
+    if (b.text) { g.font = "400 16px 'Crimson Text', serif"; g.lineWidth = 4; g.strokeStyle = '#0d1a20'; g.strokeText(b.text, o.x, o.y); g.fillStyle = '#ffe7ac'; g.fillText(b.text, o.x, o.y); } else { g.fillStyle = '#ffe09a'; g.beginPath(); g.arc(o.x, o.y, 3, 0, 7); g.fill(); }
   }
   g.globalAlpha = 1;
   // Joystick : un simple rond, sous le doigt pendant le déplacement
@@ -523,7 +529,7 @@ function hud(p, tags) {
 const TOP = { lanterne: 82, cercle: 92, tente: 150, forge: 142, arche: 150, tableau: 118 };
 function label(t) {
   const h = t.view ? TOP[t.id] : t.gate ? 142 : t.lamp ? 172 : t.npc ? 118 : (t.foe?.units.some((u) => u.boss) ? 205 : 128), o = C.project(t.sx ?? t.x, t.sy ?? t.y, h); if (!o) return;
-  const big = t.view || t.gate, px = big ? 16 : 13.5; g.font = `400 ${px}px Forum, serif`;
+  const big = t.view || t.gate, px = big ? 16 : 13.5; g.font = `400 ${px}px 'Crimson Text', serif`;
   const w = g.measureText(t.tag).width;
   if (big && o.x > -70 && o.x < VW + 70) o.x = Math.min(VW - w / 2 - 12, Math.max(w / 2 + 12, o.x));   // un lieu à moitié visible garde son nom entier
   // Écrit sur la scène, comme le nom du héros : ni plaque ni cadre
@@ -602,7 +608,7 @@ function mapHtml() {
 
 export function init() {
   cv = $('#world'); g = cv.getContext('2d'); dark = document.createElement('canvas'); dg = dark.getContext('2d');
-  World.place(); size(); wake3d(); quickNav(); fold(false); $('#quick-nav').addEventListener('click', () => fold(false));   // un lieu choisi, ou un toucher à côté : le menu se referme
+  World.place(); size(); wake3d(); openBook();    // un lieu choisi, ou un toucher à côté : le menu se referme
  
   setInterval(() => { if (document.hidden) return; pips(); }, 2000);
   cam.x = S.world.x; cam.y = S.world.y;
@@ -627,13 +633,10 @@ export function init() {
   });
 }
 action('interact', () => near?.run());
-/** Le menu de gauche se déroule ou se range ; le choix est retenu sur cet appareil. */
-function fold(open) { document.body.classList.toggle('open-menu', open); if (open) sfx.tap(); }
-action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
 /** Du coffre au combat : la boussole montre le palier à gagner ; s'il est à deux pas, la préparation s'ouvre. */
 let hunt = false;
 on('battleClosed', () => { hunt = false; });
 const huntGoal = () => { const at = World.stagePos(S.campaign.best); return hunt && World.isOpen(World.zoneAt(at.x, at.y)) ? { ...at, text: `Palier ${S.campaign.best}` } : null; };
 action('hunt', () => { hunt = true; action.run('leavePanel'); const g = huntGoal(); if (g && Math.hypot(g.x - S.world.x, g.y - S.world.y) < 200) prepare(); });
-action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });
+action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; picked = null; closeDialogs(); action.run('leavePanel'); sfx.skill(); } });

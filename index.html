@@ -31,22 +31,16 @@
 
 <canvas id="world3d" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Le monde : glisse le doigt ou utilise les flèches pour te déplacer"></canvas>
-<button id="fold" data-act="classes" aria-label="Mon héros"><img src="art/ui/hud-portrait.webp" alt=""></button>
-<div class="hud">
-  <div class="res" id="res" aria-label="Ressources"></div>
-  <button class="round" id="map-btn" data-act="map" aria-label="Carte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/></svg></button>
-  <button class="round" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
-</div>
-<div id="compass"><i></i><span></span></div>
+<button id="fold" data-act="classes" aria-label="Héros"><img src="art/ui/hud-portrait.webp" alt=""></button>
+<button id="compass" data-act="journal" aria-label="Journal"><i></i><span>Journal</span><em class="pip" hidden></em></button>
 <div id="hunt" role="status" hidden></div>
-<button id="mini" data-act="map" aria-label="Carte"><canvas width="1" height="1"></canvas><img src="art/ui/hud-boussole.webp" alt=""></button>
+<button id="mini" data-act="map" aria-label="Carte du monde"><canvas width="1" height="1"></canvas><img src="art/ui/hud-boussole.webp" alt=""><em class="pip" hidden></em></button>
 <nav id="today" aria-label="Aujourd'hui"></nav>
 <nav id="dock" aria-label="Activités"></nav>
-<nav id="quick-nav" aria-label="Accès rapide"></nav>
 <div id="banner" aria-live="polite"></div>
 <button id="prompt" data-act="interact" hidden></button>
 <div id="speech" hidden></div>
-<section id="panel" aria-label="Lieu"><div class="panel-top"><button class="icon-btn" data-act="leavePanel" aria-label="Revenir au monde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button><b id="panel-name"></b><span id="panel-res"></span></div><main class="view" id="view"></main></section>
+<section id="panel" aria-label="Lieu"><div class="panel-top"><button class="icon-btn" data-act="back" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button><b id="panel-name"></b><span id="panel-res"></span></div><main class="view" id="view"></main></section>
 
 <dialog id="dialog"></dialog>
 <dialog id="intro" aria-label="Arrivée dans le monde"></dialog>

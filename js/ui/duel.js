@@ -303,7 +303,7 @@ export function over() {
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   if (A.live && A.won == null) for (const n of A.units.values()) if (!n.dead && !n.gone && !placing) gauge(n);
   g.textAlign = 'center'; g.lineJoin = 'round';
-  for (const t of A.text) { const p = C.project(t.x, t.y, t.h); if (!p) continue; const k = t.t / t.d, z = t.t < 0.1 ? 0.5 + t.t * 9 : t.t < 0.2 ? 1.4 - (t.t - 0.1) * 4 : 1, px = Math.round(t.px * z * Math.max(0.85, Math.min(1.25, cam.zoom))); g.globalAlpha = Math.min(1, (1 - k) * 3); g.font = `${/^[+\d]/.test(t.text) ? `400 ${px}px Forum, serif` : `700 ${px}px Forum, serif`}`; g.lineWidth = t.big ? 7 : 4.5; g.strokeStyle = t.big ? '#5a1f08' : '#0b0f1d'; g.strokeText(t.text, p.x, p.y); g.fillStyle = t.color; g.fillText(t.text, p.x, p.y); }
+  for (const t of A.text) { const p = C.project(t.x, t.y, t.h); if (!p) continue; const k = t.t / t.d, z = t.t < 0.1 ? 0.5 + t.t * 9 : t.t < 0.2 ? 1.4 - (t.t - 0.1) * 4 : 1, px = Math.round(t.px * z * Math.max(0.85, Math.min(1.25, cam.zoom))); g.globalAlpha = Math.min(1, (1 - k) * 3); g.font = `${/^[+\d]/.test(t.text) ? `400 ${px}px 'Crimson Text', serif` : `700 ${px}px 'Crimson Text', serif`}`; g.lineWidth = t.big ? 7 : 4.5; g.strokeStyle = t.big ? '#5a1f08' : '#0b0f1d'; g.strokeText(t.text, p.x, p.y); g.fillStyle = t.color; g.fillText(t.text, p.x, p.y); }
   g.globalAlpha = 1;
 }
 function gauge(n) {

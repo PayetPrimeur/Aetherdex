@@ -5,7 +5,7 @@ import { CLASSES } from '../data/classes.js';
 import { HEROES, TALENT_AT, bonusText, effectText, released, unlocked } from '../data/hero-config.js';
 import { freshClass, heroLevel, setClass, setTalent, talentsLeft } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { action, bar, bust, closeDialog, img, openDialog, refreshDialog } from './dom.js';
+import { action, bar, bust, closeDialog, esc, img, openDialog, refreshDialog } from './dom.js';
 import { backdrop, drawing } from './stage-art.js';
 import { heroLook } from './world-art.js';
 
@@ -20,7 +20,7 @@ function talents() {
 }
 /** Le héros au centre dans sa tenue ; ses classes en médaillons, ses talents en branches. */
 const sheet = () => { const k = S.hero.cls, h = HEROES[k], l = heroLevel(k);
-  return `<div class="scene klass"><div class="plate"><h1>${h.job}</h1><em>${CLASSES[k].label}</em></div>
+  return `<div class="scene klass"><div class="plate"><h1>${esc(S.hero.name)}</h1><em>${h.job}</em><button class="pen" data-act="heroEdit" aria-label="Changer de nom">${drawing('plume')}</button></div>
     <div class="idol">${img(heroLook(k), false)}</div>
     <div class="grow-l"><b class="num">${l.lvl}</b>${bar(l.ratio)}</div><p class="boon-l">${bonusText(k, l.lvl)}</p>
     ${h.talents ? talents() : ''}<div class="medals" role="radiogroup" aria-label="Classe">${released().map(card).join('')}</div></div>`; };

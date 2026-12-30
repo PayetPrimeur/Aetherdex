@@ -3,10 +3,9 @@ import { S, markDirty, exportSave, importSave, resetSave } from '../core/state.j
 import { all } from '../data/characters.js';
 import * as Cloud from '../firebase/cloud-save.js';
 import { on } from '../core/events.js';
-import { $, action, ask, closeDialog, openDialog, refreshDialog, esc, more } from './dom.js';
+import { $, action, ask, closeDialogs, openDialog, refreshDialog, esc, more } from './dom.js';
 import { health } from './world-view.js';
 import { faults } from '../core/loop.js';
-import { HEROES } from '../data/hero-config.js';
 import { openIntro } from './intro-view.js';
 import * as Pf from '../platform/platform.js';
 import { toast } from './toasts.js';
@@ -17,7 +16,7 @@ let open = false;
 
 function cloudBlock() {
   const c = Cloud.status();
-  if (!c.configured) return '<p class="small">Non configurée. Renseigne <b>js/firebase/firebase-config.js</b> pour activer la sauvegarde en ligne. La partie est enregistrée sur cet appareil.</p>';
+  if (!c.configured) return '<p class="small">Pas encore disponible. Ta partie est gardée sur cet appareil.</p>';
   if (!c.user) return `<p class="small">Connecte-toi pour retrouver ta partie sur un autre appareil.</p><button class="btn main" data-act="cloudLogin">Se connecter avec Google</button>${c.error ? `<p class="small">${esc(c.error)}</p>` : ''}`;
   return `<p class="small">Connecté : ${esc(c.user)}. ${c.last ? `Dernière synchro à ${new Date(c.last).toLocaleTimeString('fr-FR')}.` : 'Pas encore synchronisé.'} ${esc(c.error || '')}</p>
     ${c.conflict ? '<div class="note">Une partie différente existe en ligne. Choisis laquelle garder.<div class="row" style="margin-top:8px"><button class="btn grow" data-act="cloudKeep" data-v="local">Celle de cet appareil</button><button class="btn grow" data-act="cloudKeep" data-v="cloud">Celle en ligne</button></div></div>' : ''}
@@ -32,7 +31,6 @@ function installBlock() {
 }
 action('install', async () => { if (await Pf.install()) toast('AetherDex est installé.'); refreshDialog(); });
 const sheet = () => `<h1>Réglages</h1>
-  <div class="row between"><div><b>${esc(S.hero.name)}</b><br><small>${HEROES[S.hero.cls]?.job || ''}</small></div><button class="btn" data-act="heroEdit">Changer de nom</button></div>
   <div>${opt('sound', 'Sons')}${opt('shake', 'Secousses d\'écran')}${opt('floats', 'Nombres de dégâts')}${opt('tips', 'Conseils du guide')}</div>
   <div class="row"><button class="btn grow" data-act="prologueAgain">Revoir le prologue</button><button class="btn grow" data-act="tipsAgain">Revoir le tutoriel</button></div>
   ${installBlock()}
@@ -49,7 +47,7 @@ const sheet = () => `<h1>Réglages</h1>
 export function openSettings() { open = true; openDialog(sheet); }
 
 action('settings', openSettings);
-action('heroEdit', () => { closeDialog(); openIntro({ first: false }); });
+action('heroEdit', () => { closeDialogs(); openIntro({ first: false }); });
 action('setting', ({ k, value }) => { S.settings[k] = value; markDirty(); });
 action('exportCopy', async () => {
   const text = exportSave();

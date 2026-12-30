@@ -9,11 +9,12 @@ import { initQuests, rollQuests } from './systems/quests.js';
 import { chest } from './systems/idle.js';
 import { initPwa, restore } from './platform/platform.js';
 import { initCloud } from './firebase/cloud-save.js';
-import { motes, unveil, resLabel, $, action, bindActions, closeDialog, dialogOpen, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
+import { motes, unveil, resLabel, $, action, bindActions, brief, closeDialog, closeDialogs, icon, openDialog, refreshDialog, refreshNeeds } from './ui/dom.js';
 import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
-import { PLACES } from './data/world-config.js';
+import * as Nav from './ui/nav.js';
+import * as Hameau from './ui/hameau-view.js';
 import * as Arena from './ui/arena-view.js';
 import * as Battle from './ui/battle-view.js';
 import * as Duel from './ui/duel.js';
@@ -24,6 +25,7 @@ import * as Collection from './ui/collection-view.js';
 import * as Runes from './ui/runes-view.js';
 import * as Gear from './ui/gear-view.js';
 import { outfit } from './systems/gear.js';
+import * as Camp from './ui/camp-view.js';
 import * as Dungeons from './ui/dungeons-view.js';
 import * as Intro from './ui/intro-view.js';
 import { announce } from './ui/hero-view.js';
@@ -34,47 +36,48 @@ import './ui/settings-view.js';
 
 // Chaque vue expose render(conteneur) et leave(). « on » = sujets d'état qui la redessinent.
 const VIEWS = {
-  arene:      { label: 'Camp',       mod: Arena,      on: ['stage', 'team', 'mons', 'upgrades'] },
-  spheres:    { label: 'Sphères',    mod: Gacha,      on: [] },
+  hameau:     { label: 'Le Hameau',  mod: Hameau,     on: ['stage', 'quests'] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
-  runes:      { label: 'Forge',      mod: Runes,      on: ['runes'] },
+  echos:      { label: 'Échos',      mod: Collection.Echos, on: ['mons', 'team'] },
+  spheres:    { label: 'Invoquer',   mod: Gacha,      on: [] },
+  arene:      { label: 'Récompenses', mod: Arena,     on: ['stage', 'team', 'mons', 'upgrades'] },
+  camp:       { label: 'Camp',       mod: Camp,       on: ['stage', 'upgrades'] },
+  runes:      { label: 'Runes',      mod: Runes,      on: ['runes'] },
   equipement: { label: 'Équipement', mod: Gear,       on: ['gear'] },
-  donjons:    { label: 'Donjons',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades'] },
+  donjons:    { label: 'Combats',    mod: Dungeons,   on: ['dungeons', 'team', 'upgrades', 'exped', 'zone'] },
+  caves:      { label: 'Donjons',    mod: Dungeons.Caves, on: ['dungeons', 'team', 'upgrades'] },
   boutique:   { label: 'Boutique',   mod: Shop,       on: ['stage'] },
-  quetes:     { label: 'Quêtes',     mod: Quests,     on: ['quests', 'story'] },
+  quetes:     { label: 'Journal',    mod: Quests,     on: ['quests', 'story'] },
 };
-const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur', boutique: 'tente' };
-const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene', 'boutique']);          // écrans qui tiennent sans défiler
-const PURSE = { arene: ['gold', 'exp'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'exp', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'], boutique: ['gold', 'crystals'] };
+const SCENE = { hameau: 'foret', echos: 'tente', camp: 'lanterne', caves: 'arche', arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur', boutique: 'tente' };
+const FIX = new Set(['hameau', 'echos', 'camp', 'caves', 'spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene', 'boutique']);          // écrans qui tiennent sans défiler
+const PURSE = { hameau: [], echos: ['frags'], camp: ['gold'], caves: ['crystals'], arene: ['gold', 'exp'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'exp'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'], boutique: ['gold', 'crystals'] };
 let current = null;
 const dirtyViews = new Set();
 
-/** Ouvre l'écran d'un lieu par-dessus le monde, ou revient au monde si le nom est vide. */
-function show(name) {
+/** Ouvre l'écran d'un lieu par-dessus le monde, ou revient au monde si le nom est vide. Le chemin des retours est tenu par ui/nav.js. */
+function show(name, returning = false) {
   if (!VIEWS[name]) name = null;
   if (current === name && name) return;
   if (current) VIEWS[current].mod.leave();
-  current = name;
-  document.body.classList.toggle('panel', !!name);
-  const v = $('#view');
-  if (!name) { v.innerHTML = ''; return; }
+  const was = current; current = name;
+  const v = $('#view'), p = $('#panel');
+  // Le Hameau se referme en un bref fondu ; pendant ce temps il garde les appuis pour lui
+  if (!name) { const end = () => { if (current) return; p.classList.remove('part'); document.body.classList.remove('panel'); v.innerHTML = ''; }; if (was === 'hameau' && returning) { p.classList.add('part'); setTimeout(end, 180); } else end(); return; }
+  p.classList.remove('part'); document.body.classList.add('panel');
   $('#panel').style.backgroundImage = `url("${backdrop(SCENE[name])}")`;
   v.classList.toggle('fix', FIX.has(name));
-  $('#panel-name').textContent = PLACES.find((p) => p.view === name)?.name || VIEWS[name].label;
+  $('#panel-name').textContent = VIEWS[name].label; $('#panel').dataset.view = name;
   v.dataset.view = name;
   VIEWS[name].mod.render(v);
   v.scrollTop = 0;
   drawTop(); refreshNeeds();
-  unveil($('#panel'), v);
+  if (name === 'hameau') Hameau.lift(returning); else unveil($('#panel'), v);
 }
-const route = () => show(location.hash.slice(1));
-const leavePanel = () => { history.replaceState(null, '', location.pathname + location.search); show(null); };
+const leavePanel = () => { if (current) Nav.leaveAll(); };
 
 function drawTop() {
   const r = S.res;
-  const html = [['gold', fmt(r.gold)], ['crystals', fmt(r.crystals)], ['cles', fmt(r.cles)], ['frags', fmt(r.frags)]]
-    .map(([k, v]) => `<span title="${{ gold: 'Or', crystals: 'Cristaux', cles: 'Clés pâles', frags: 'Fragments' }[k]}">${icon[k]}${v}</span>`).join('');
-  if ($('#res').innerHTML !== html) $('#res').innerHTML = html;
   const mine = current ? PURSE[current].map((k) => `<span role="img" aria-label="${resLabel(k, 2)} : ${fmt(r[k])}">${icon[k]}${fmt(r[k])}</span>`).join('') : '';
   if ($('#panel-res').innerHTML !== mine) $('#panel-res').innerHTML = mine;
 }
@@ -82,7 +85,7 @@ function drawTop() {
 function greet() {
   const c = chest();
   if (c.sec < 1800 || document.querySelector('dialog[open]')) return;
-  openDialog(() => `<h1>Bon retour</h1><p>Ton équipe a veillé ${duration(c.sec)}${c.full ? ', le coffre est plein' : ''}. Environ ${fmt(c.gold)} or t'attendent.</p><button class="btn main full" data-act="chest">Ouvrir le coffre</button>`);
+  openDialog(brief(() => `<h1>Bon retour</h1><p>Ton équipe a veillé ${duration(c.sec)}${c.full ? ', le coffre est plein' : ''}. Environ ${fmt(c.gold)} or t'attendent.</p><button class="btn main full" data-act="chest">Ouvrir le coffre</button>`));
 }
 
 /** Ancienne partie (version clicker) : la campagne est recalée sur un palier à la portée de l'équipe. */
@@ -120,12 +123,16 @@ async function start() {
   Gacha.init();
   Battle.init();
   Intro.init();
-  action('go', ({ to }) => { if (dialogOpen()) closeDialog(); if (location.hash.slice(1) === to) show(to); else location.hash = to; });
+  Nav.initNav(show);
+  action('go', ({ to, then }) => { if (VIEWS[to]) Nav.go(to, then); });
+  action('back', Nav.back);
   action('close', closeDialog);
   action('leavePanel', leavePanel);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('dialog[open]')) leavePanel(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('dialog[open]')) Nav.back(); });
   const dlg = $('#dialog');
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDialog(); });
+  new MutationObserver(() => { if (dlg.open) Nav.arm(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   // Redessin groupé : une vue n'est reconstruite qu'une fois par rafale de changements.
@@ -134,8 +141,7 @@ async function start() {
   World.init();
   $('#panel').insertAdjacentHTML('afterbegin', motes());
   on('battleStart', () => { if (current) leavePanel(); });
-  addEventListener('hashchange', route);
-  route();
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   drawTop();
   // L'écran de chargement attend le monde en 3D (au plus 25 s), puis s'efface en fondu
   let bootK = 0.25; const bootT = setInterval(() => { bootK += (0.94 - bootK) * 0.06; $('#boot-bar').style.transform = `scaleX(${bootK})`; }, 120);
@@ -143,7 +149,7 @@ async function start() {
   { const b = $('#boot'); b.classList.add('off'); setTimeout(() => b.remove(), 900); }
   if (S.hero.cls) greet();
   else Prologue.play(() => Intro.openIntro({ onDone: () => (existing ? World.banner(S.hero.name, 'La Lanterne te reconnaît') : arrive()) }));
-  action('prologueAgain', () => { closeDialog(); Prologue.play(); });
+  action('prologueAgain', () => { closeDialogs(); Prologue.play(); });
 
   startLoop({
     tick: (dt) => K.tick(dt * Duel.pace()),

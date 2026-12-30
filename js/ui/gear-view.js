@@ -28,12 +28,9 @@ const list = () => E.gearList().filter((i) => { const t = G.tplOf(i); return (!f
 const sel = (k, label, opts) => chips('gearFilter', k, label, opts, f[k]);
 const punches = () => Object.entries(S.res.poincons).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 
-/** La Forge n'est qu'un lieu : pièces et runes y sont deux onglets. */
-export const forgeTabs = (on) => `<div class="tabs3">${[['equipement', 'Équipement'], ['runes', 'Runes']].map(([v, t]) => `<button data-act="go" data-to="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
-
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith tabbed">${forgeTabs('equipement')}<div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
+  view.innerHTML = `<div class="smith"><div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
     <div class="bag"><div id="glist"></div></div>
     <div class="bagbar">${orb('auto', 'Équiper', 'teamGear')}${orb('sort', 'Trier', 'gearTools')}${orb('stats', `Poinçons ${punches().reduce((n, [, v]) => n + v, 0)}`, 'punches')}${orb('hammer', 'Briser', 'gearMass')}</div></div>`;
   draw();

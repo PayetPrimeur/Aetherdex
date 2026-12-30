@@ -28,7 +28,7 @@ export function things() {
   const out = [];
   for (const s of E.open()) {
     if (dist(s, S.world) > 900) continue;
-    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 84, chest: true, name: 'Coffre', verb: 'Ouvrir', run: () => openChest(s) }); continue; }
+    if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 84, chest: true, name: 'Coffre', verb: 'Ouvrir le coffre', run: () => openChest(s) }); continue; }
     if (s.kind === 'echo' || s.kind === 'course') out.push({ id: 'xs-' + s.id, x: s.x, y: s.y, reach: 72, name: s.name, verb: live?.s.id === s.id && s.kind === 'echo' ? 'Réécouter' : X.KINDS[s.kind].verb, run: () => begin(s) });
     if (!near(s)) continue;
     if (s.kind === 'miroirs') board(s).statues.forEach((m, i) => { const p = mirAt(s, m); out.push({ id: `xm-${s.id}-${i}`, ...p, reach: 58, name: s.name, verb: 'Tourner', run: () => rotate(s, i) }); });
