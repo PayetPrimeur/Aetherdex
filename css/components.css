@@ -11,8 +11,8 @@
 .btn.danger { background: none; color: var(--bad); box-shadow: inset 0 0 0 1.5px currentColor; }
 .btn.full { width: 100%; }
 .btn svg { width: 17px; height: 17px; flex: none; }
-select, input[type='text'], input[type='email'], textarea { background: var(--bg); border: 1.5px solid var(--line); border-radius: var(--r-m); min-height: 44px; padding: 8px 10px; font-size: 16px; width: 100%; }
-textarea { font-size: 16px; min-height: 120px; overflow-wrap: anywhere; }
+select, input[type='text'], input[type='email'], textarea { background: var(--bg); border: 1.5px solid var(--line); border-radius: var(--r-m); min-height: 44px; padding: 8px 10px; font-size: 14.4px; width: 100%; }
+textarea { font-size: 14.4px; min-height: 120px; overflow-wrap: anywhere; }
 label.field { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); flex: 1 1 130px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .check input { width: 22px; height: 22px; accent-color: var(--paper); flex: none; }
@@ -57,7 +57,7 @@ label.field { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); fle
 
 .team { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .team .card b { display: none; }
-.team .slot { border: 2px dashed var(--line); background: none; border-radius: var(--r-m); min-height: 74px; color: var(--ink-2); font-size: 24px; }
+.team .slot { border: 2px dashed var(--line); background: none; border-radius: var(--r-m); min-height: 74px; color: var(--ink-2); font-size: 20.2px; }
 .team .card { padding: 3px 2px 5px; }
 .team .card .awk { display: none; }
 .side .team { grid-template-columns: repeat(3, 1fr); }
@@ -65,7 +65,7 @@ label.field { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); fle
 .syn li { display: flex; justify-content: space-between; gap: 10px; }
 .syn b { font-weight: 600; }
 .syn span { color: var(--ink-2); text-align: right; }
-.figure { font-size: 36px; line-height: 1; }
+.figure { font-size: 28.1px; line-height: 1; }
 
 /* ---------- Fenêtre ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg-2); width: min(560px, 100vw); max-width: 100vw; max-height: 92dvh; border-radius: var(--r-l) var(--r-l) 0 0; margin: auto auto 0; overflow: auto; overscroll-behavior: contain; }
@@ -83,7 +83,7 @@ dialog::backdrop { background: #071115cc; }
 .act { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .act .btn { min-width: 118px; }
 
-.lore { font: 500 16px/1.5 var(--font); color: var(--ink-2); }
+.lore { font: 500 14.4px/1.5 var(--font); color: var(--ink-2); }
 .cost { font-size: 14px; color: var(--ink-2); }
 .cost .no { color: var(--bad); }
 .wheel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
@@ -94,8 +94,8 @@ dialog::backdrop { background: #071115cc; }
 .runes { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .rune { text-align: left; border: 0; width: 100%; background: var(--bg-2); border-radius: var(--r-m); padding: 10px 12px 10px 10px; display: grid; grid-template-columns: 44px 1fr auto; gap: 0 11px; align-items: center; }
 .rune:hover { background: var(--surface); }
-.gem { width: 44px; height: 44px; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: var(--rar); color: #14191d; display: grid; place-content: center; font-weight: 750; font-size: 18px; }
-.rune .lvl { font-weight: 700; font-size: 18px; }
+.gem { width: 44px; height: 44px; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: var(--rar); color: #14191d; display: grid; place-content: center; font-weight: 750; font-size: 16.2px; }
+.rune .lvl { font-weight: 700; font-size: 16.2px; }
 .rune .meta { font-size: 13.5px; color: var(--ink-2); }
 .rune .meta em { font-style: normal; color: var(--good); font-weight: 600; }
 .subs { display: grid; gap: 3px; }
@@ -112,7 +112,7 @@ dialog::backdrop { background: #071115cc; }
 .poster .cast img:nth-child(2) { width: 50%; max-width: 236px; z-index: 1; }
 .poster .cap { position: relative; padding: 34px 16px 14px; background: linear-gradient(#0d1a2000, #0d1a20e6 42%); }
 .pulls { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
-.pulls .btn { min-height: 58px; flex-direction: column; gap: 0; font-size: 17px; }
+.pulls .btn { min-height: 58px; flex-direction: column; gap: 0; font-size: 15.3px; }
 .pulls .btn span { display: flex; align-items: center; gap: 5px; font-size: 14.5px; }
 .pity { display: grid; gap: 5px; }
 .pity .bar { height: 12px; position: relative; overflow: visible; }
@@ -164,7 +164,7 @@ dialog::backdrop { background: #071115cc; }
 .rank .on { fill: #ffb347; stroke: #ffdf94; }
 .rank-line { display: flex; gap: 9px; align-items: center; justify-content: center; }
 .rank-line .rank svg { width: 15px; height: 20px; }
-.rank-line b { font: 600 17px/1 var(--display); }
+.rank-line b { font: 600 15.3px/1 var(--display); }
 .card .rank { justify-content: center; display: flex; }
 .dup { position: absolute; right: 6px; top: 5px; padding: 1px 6px; border-radius: 9px; background: #0c1820d9; color: #ffc7b3; font: 400 13px/1.35 var(--mono); }
 .purse { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
@@ -214,7 +214,7 @@ dialog::backdrop { background: #071115cc; }
 @keyframes jet-bad { 0% { background: #d8685f55; } }
 .odds { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; text-align: center; }
 .odds span { display: grid; background: var(--bg-2); border-radius: var(--r-m); padding: 8px 4px; }
-.odds b { font-size: 19px; }
+.odds b { font-size: 17.1px; }
 .set-off { color: var(--ink-2); } .set-on { color: var(--good); }
 .punches { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
 .punches button { border: 0; background: var(--bg-2); border-radius: var(--r-m); min-height: 58px; display: grid; justify-items: center; align-content: center; padding: 5px 4px; }
@@ -246,8 +246,8 @@ dialog::backdrop { background: #071115cc; }
 .slotbar button { border: 0; border-radius: var(--r-s); background: var(--bg-2); min-height: 44px; min-width: 0; padding: 0; display: grid; place-items: center; color: var(--ink-2); font-weight: 600; font-size: 14px; }
 .slotbar svg { width: 21px; height: 21px; }
 .slotbar [aria-pressed='true'] { background: var(--paper); color: var(--paper-ink); }
-.said { font: 600 18px/1.2 var(--display); text-align: center; min-height: 1.2em; }
-.vs { font-size: 19px; }
+.said { font: 600 16.2px/1.2 var(--display); text-align: center; min-height: 1.2em; }
+.vs { font-size: 17.1px; }
 .film { position: relative; height: var(--H, 100dvh); background: #000; }
 .film video { width: 100%; height: 100%; object-fit: cover; }
 .film .btn { position: absolute; right: 16px; bottom: calc(16px + var(--safe-b)); background: #0c1820b8; }

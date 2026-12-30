@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, lerp, rnd } from './light.js';
 import { box } from './load.js';
+import { TONS } from './painter.js';
 
 export const uTime = { value: 0 }, uHero = { value: new T.Vector3(0, -99, 0) }, uPace = { value: 0 };
 /** Les plantes basses s'écartent devant le héros et frémissent tant qu'il bouge. */
@@ -14,6 +15,9 @@ const SEE = `
     vec2 a = vViewPosition.xy / dep + uView.xy / uView.z; a.y = -a.y; a.x = -a.x; float ring = smoothstep(uOpen * 0.62, uOpen, length(a * vec2(1., .8)));
     float keep = min(mix(1., ring, front), smoothstep(uView.z * 0.16, uView.z * 0.28, dep));
     seeA = keep > .995 ? 1. : keep; if (seeA < .02) discard; }`;
+/** Lumière reçue par tous les feuillages : ils regardent le ciel, elle est donc la même partout. Calculée une fois par image au lieu d'une fois par point et par lampe. */
+export const uDay = { value: 1 };
+export const uLeaf = { value: new T.Vector3(1.15, 1.09, 0.94) };
 export const uOpen = { value: 0.3 };
 /** Lieu du combat (x, z, rayon) : les plantes qui s'y trouvent ne sont pas dessinées. */
 export const uArena = { value: new T.Vector3(0, 0, 0) };
@@ -39,20 +43,37 @@ export const uNz = { value: (() => { const N = 256, a = new Uint8Array(N * N * 4
 export const uShade = { value: tex.ombres }, uWorld = { value: new T.Vector2(1, 1) };
 export const SHADE = 'uniform sampler2D uShade; uniform vec2 uWorld; uniform vec3 uClear; float ombre(vec3 p) { float o = mix(1., texture2D(uShade, p.xz/uWorld).r, smoothstep(2., .5, p.y)); return uClear.z > 0. ? mix(1., o, smoothstep(uClear.z*1.2, uClear.z*2.1, length(p.xz - uClear.xy))) : o; }\n';
 export const NOISE = 'uniform sampler2D uNz; float gh(vec2 p){return texture2D(uNz, (floor(p) + .5)/256.).r;} float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNz, (i + f + .5)/256.).r;}\n';
+/** Touches de feuillage (trees.js). La forêt couvre l'écran sur plusieurs épaisseurs : lumière, teinte et tons sont donc calculés aux quatre coins de chaque touche,
+    pour ses creux (cA) et ses bords clairs (cB). Il ne reste par point que la lecture de l'image et un mélange. */
+function touches(map, pal, wind) {
+  const m = new T.MeshBasicMaterial({ map: tex[map], alphaTest: 0.35, side: T.DoubleSide, toneMapped: false }), u = pal.map((c) => ({ value: new T.Color(c) }));
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { t: uTime, hero: uHero, pace: uPace, uNz, uLeaf, uDay, p0: u[0], p1: u[1], p2: u[2] });
+    s.vertexShader = `uniform float t, uDay; uniform vec3 p0, p1, p2, uLeaf; attribute float ao; varying vec3 cA, cB, vViewPosition;\n${NOISE}${TONS}${PUSH}
+      vec3 teinte(float a) { vec3 c = mix(mix(p0, p1, smoothstep(-.75, .22, a)), p2, smoothstep(.12, 1.1, a)*.8); c = mix(vec3(dot(c, vec3(.3,.59,.11))), c, 1.14)*vec3(.74,.81,.79)*uLeaf; c += c*vec3(.75,.95,.9)*.22; return nuit(tons(c), c, uDay); }\n` + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position; mat4 q0 = modelMatrix;
+      #ifdef USE_INSTANCING
+        q0 = modelMatrix*instanceMatrix;
+      #endif
+      vec4 w0 = q0*vec4(position, 1.); vec3 nn = normalize(mat3(q0)*normal + vec3(0., .003, 0.)); float hh = smoothstep(0., 5., position.y); transformed.x += (sin(t*1.3 + w0.x*.6 + w0.z*.4)*${wind.toFixed(3)} + sin(t*3.1 + w0.y*2.3 + w0.x*1.7)*.018)*(.3 + hh); transformed.z += sin(t*1.7 + w0.z*.7)*${(wind * 0.6).toFixed(3)}*hh;
+      float a0 = (nn.y*.62 - nn.x*.3 - nn.z*.05 + (gn(w0.xz*.9 + w0.y*.7) - .5)*.42)*.74 + (ao - .5)*.9; cA = teinte(a0 - .256); cB = teinte(a0 + .144);`).replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(pushed((q0*vec4(transformed, 1.)).xyz), 1.); gl_Position = projectionMatrix*mvPosition; vViewPosition = -mvPosition.xyz;');
+    s.fragmentShader = 'varying vec3 cA, cB, vViewPosition;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 lu = texture2D(map, vMapUv); if (lu.a < .34) discard; diffuseColor = vec4(mix(cA, cB, clamp(sqrt(lu.r)*2. - 1., 0., 1.)), lu.a);');
+  };
+  clearable(m); m.customProgramCacheKey = () => 'touches' + wind; m.userData.depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex[map], alphaTest: 0.35, side: T.DoubleSide }); m.userData.depth.onBeforeCompile = (s) => plow(s); m.userData.depth.customProgramCacheKey = () => 'ombre-touches'; return m;
+}
 /** Feuillage : trois verts posés selon la lumière, comme trois passages de pinceau. Le vent le fait respirer. */
-export function foliage(map, pal, wind = 0.05, fin = false) {       // fin : touches peintes de trees.js, avec leur clarté propre (ao)
-  const m = new T.MeshStandardMaterial({ map: tex[map], alphaTest: 0.35, side: T.DoubleSide, roughness: 1 }), u = pal.map((c) => ({ value: new T.Color(c) }));
-  const sway = (s) => { s.uniforms.t = uTime; s.uniforms.hero = uHero; s.uniforms.pace = uPace; s.vertexShader = 'uniform float t; varying vec3 vP; varying vec3 vN;\n' + (fin ? 'attribute float ao; varying float vAO;\n' : '') + PUSH + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(pushed((q0*vec4(transformed, 1.)).xyz), 1.); gl_Position = projectionMatrix*mvPosition;').replace('#include <begin_vertex>', `vec3 transformed = position; ${fin ? 'vAO = ao;' : ''} mat4 q0 = modelMatrix;
+export function foliage(map, pal, wind = 0.05, fin = false) { if (fin) return touches(map, pal, wind);       // fin : touches peintes de trees.js, avec leur clarté propre (ao)
+  const m = new T[fin ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ map: tex[map], alphaTest: 0.35, side: T.DoubleSide }), u = pal.map((c) => ({ value: new T.Color(c) }));
+  const sway = (s) => { s.uniforms.t = uTime; s.uniforms.hero = uHero; s.uniforms.pace = uPace; s.vertexShader = 'uniform float t; varying vec3 vP; varying vec3 vN;\n' + (fin ? 'attribute float ao; varying float vAO; varying vec3 vViewPosition;\n' : '') + PUSH + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(pushed((q0*vec4(transformed, 1.)).xyz), 1.); gl_Position = projectionMatrix*mvPosition;' + (fin ? ' vViewPosition = -mvPosition.xyz;' : '')).replace('#include <begin_vertex>', `vec3 transformed = position; ${fin ? 'vAO = ao;' : ''} mat4 q0 = modelMatrix;
     #ifdef USE_INSTANCING
       q0 = modelMatrix*instanceMatrix;
     #endif
     vec4 w0 = q0*vec4(position,1.); vP = w0.xyz; vN = normalize(mat3(q0)*normal + vec3(0.,.001,0.)); float hh = smoothstep(0., 5., position.y); transformed.x += (sin(t*1.3+w0.x*.6+w0.z*.4)*${wind.toFixed(3)} + sin(t*3.1+w0.y*2.3+w0.x*1.7)*.018)*(.3+hh); transformed.z += sin(t*1.7+w0.z*.7)*${(wind * 0.6).toFixed(3)}*hh;`); };
-  m.onBeforeCompile = (s) => { sway(s); s.uniforms.uNz = uNz; s.uniforms.p0 = u[0]; s.uniforms.p1 = u[1]; s.uniforms.p2 = u[2]; s.fragmentShader = 'uniform vec3 p0, p1, p2; varying vec3 vP; varying vec3 vN;\n' + (fin ? 'varying float vAO;\n' : '') + NOISE + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    { vec3 vN = normalize(vN + vec3(0.,.002,0.)); float a = vN.y*.62 - vN.x*.3 - vN.z*.05 + (gn(vP.xz*.9+vP.y*.7)-.5)*.42; ${fin ? 'float tx = sampledDiffuseColor.r; a = a*.74 + (vAO - .5)*.9 + (sqrt(tx) - .82)*.8; vec3 c = mix(p0, p1, smoothstep(-.75,.22,a)); diffuseColor.rgb = mix(c, p2, smoothstep(.12,1.1,a)*.8); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, 1.14)*vec3(.74,.81,.79);' : 'vec3 c = mix(p0, p1, smoothstep(-.5,.45,a)); diffuseColor.rgb = mix(c, p2, smoothstep(.3,1.05,a)*.8);'} }`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = ' + (fin ? 'normalize((viewMatrix*vec4(-.35, 1., .25, 0.)).xyz);' : 'normalize(vNormal + vec3(0.,.002,0.));')).replace('#include <opaque_fragment>', 'if (!(dot(outgoingLight, vec3(1.)) < 6.) || !(dot(outgoingLight, vec3(1.)) >= 0.)) outgoingLight = diffuseColor.rgb*.8; outgoingLight += diffuseColor.rgb*vec3(.75,.95,.9)*.22;\n#include <opaque_fragment>'); }; clearable(m); m.customProgramCacheKey = () => 'feuille' + wind + fin;
+  m.onBeforeCompile = (s) => { sway(s); s.uniforms.uNz = uNz; s.uniforms.p0 = u[0]; s.uniforms.p1 = u[1]; s.uniforms.p2 = u[2]; s.uniforms.uLeaf = uLeaf; s.fragmentShader = 'uniform vec3 uLeaf; uniform vec3 p0, p1, p2; varying vec3 vP; varying vec3 vN;\n' + (fin ? 'varying float vAO; varying vec3 vViewPosition;\n' : '') + NOISE + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { vec3 vN = normalize(vN + vec3(0.,.002,0.)); float a = vN.y*.62 - vN.x*.3 - vN.z*.05 + (gn(vP.xz*.9+vP.y*.7)-.5)*.42; ${fin ? 'float tx = sampledDiffuseColor.r; a = a*.74 + (vAO - .5)*.9 + (sqrt(tx) - .82)*.8; vec3 c = mix(p0, p1, smoothstep(-.75,.22,a)); diffuseColor.rgb = mix(c, p2, smoothstep(.12,1.1,a)*.8); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, 1.14)*vec3(.74,.81,.79)*uLeaf;' : 'vec3 c = mix(p0, p1, smoothstep(-.5,.45,a)); diffuseColor.rgb = mix(c, p2, smoothstep(.3,1.05,a)*.8);'} }`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = ' + (fin ? 'normalize((viewMatrix*vec4(-.35, 1., .25, 0.)).xyz);' : 'normalize(vNormal + vec3(0.,.002,0.));')).replace('#include <opaque_fragment>', 'if (!(dot(outgoingLight, vec3(1.)) < 6.) || !(dot(outgoingLight, vec3(1.)) >= 0.)) outgoingLight = diffuseColor.rgb*.8; outgoingLight += diffuseColor.rgb*vec3(.75,.95,.9)*.22;\n#include <opaque_fragment>'); }; clearable(m); m.customProgramCacheKey = () => 'feuille' + wind + fin;
   m.userData.depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex[map], alphaTest: 0.35, side: T.DoubleSide }); m.userData.depth.onBeforeCompile = (s) => { sway(s); plow(s); }; m.userData.depth.customProgramCacheKey = () => 'ombre' + wind + fin; return m; }
 /** Écorce, pierre et plantes peintes : la mousse gagne tout ce qui regarde le ciel. */
 /** bark : écorce creusée de sillons ; brush : grandes touches de peinture et teintes adoucies, pour ce qui est construit. */
-export function painted(map, { moss = 0, alpha = 0, sol = false, see = false, tint = '#ffffff', bark = 0, brush = 0 } = {}) { const m = new T.MeshStandardMaterial({ map: tex[map], color: tint, vertexColors: true, roughness: 1, side: alpha ? T.DoubleSide : T.FrontSide, alphaTest: alpha, alphaToCoverage: !!alpha }); const rock = /Rock/.test(map); m.onBeforeCompile = (s) => { s.uniforms.uNz = uNz; if (sol) Object.assign(s.uniforms, { uShade, uWorld, uClear: uArena }); if (bark || rock) s.uniforms.uPic = { value: tex[bark ? 'ecorce_peinte' : 'roche_peinte'] }; s.vertexShader = 'varying vec3 vP; varying vec3 vN;\n' + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position; { mat4 q = modelMatrix;
+export function painted(map, { moss = 0, alpha = 0, sol = false, see = false, tint = '#ffffff', bark = 0, brush = 0 } = {}) { const m = new T.MeshLambertMaterial({ map: tex[map], color: tint, vertexColors: true, side: alpha ? T.DoubleSide : T.FrontSide, alphaTest: alpha, alphaToCoverage: !!alpha }); const rock = /Rock/.test(map); m.onBeforeCompile = (s) => { s.uniforms.uNz = uNz; if (sol) Object.assign(s.uniforms, { uShade, uWorld, uClear: uArena }); if (bark || rock) s.uniforms.uPic = { value: tex[bark ? 'ecorce_peinte' : 'roche_peinte'] }; s.vertexShader = 'varying vec3 vP; varying vec3 vN;\n' + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position; { mat4 q = modelMatrix;
       #ifdef USE_INSTANCING
         q = modelMatrix*instanceMatrix;
       #endif

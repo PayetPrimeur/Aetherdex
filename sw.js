@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-5a4b029b0e';
+const CACHE = 'aetherdex-f0c876ce21';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -179,6 +179,9 @@ const FILES = [
  "art/rendus/vesperine.webp",
  "art/rendus/zephora-buste.webp",
  "art/rendus/zephora.webp",
+ "art/ui/coffre-eclats.webp",
+ "art/ui/coffre-ouverture.webp",
+ "art/ui/coffre-scene.webp",
  "art/ui/equipe.webp",
  "art/ui/nuage.webp",
  "art/ultimes/liorelle.webp",
@@ -261,6 +264,7 @@ const FILES = [
  "js/data/foes.js",
  "js/data/gear-config.js",
  "js/data/hero-config.js",
+ "js/data/land.js",
  "js/data/legacy.js",
  "js/data/lessons.js",
  "js/data/prologue.js",
@@ -320,6 +324,7 @@ const FILES = [
  "js/ui/quests-view.js",
  "js/ui/runes-view.js",
  "js/ui/settings-view.js",
+ "js/ui/sky.js",
  "js/ui/sprites.js",
  "js/ui/stage-art.js",
  "js/ui/talk-view.js",

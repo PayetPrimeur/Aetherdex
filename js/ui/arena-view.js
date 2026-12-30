@@ -69,9 +69,11 @@ export function lootHtml(l) {
   return `<div class="toks">${tokens(main)}${ess}</div>
     ${gems.length ? `<div class="gems">${gems.slice(0, 12).map(([id, act, rar, glyph, name, still]) => `<button class="gem-btn" data-rar="${rar}" data-act="${act}" data-id="${esc(id)}" ${still ? '' : 'disabled'} aria-label="${esc(name)}, ${RARITY[rar].label}"><span class="cell" style="display:block"><span class="in">${glyph}</span></span></button>`).join('')}${gems.length > 12 ? `<small>+${gems.length - 12}</small>` : ''}</div>` : ''}`;
 }
-/** Écran de butin : un coffre qui s'ouvre dans la lumière. */
-export function spoils(title, l, extra = '', scene = null) {
-  openDialog(() => `<div class="scene spoils"><span class="rays"></span><div class="plate"><h1>${esc(title)}</h1></div><div class="open">${artUrl('rendus/tresor') ? `<img class="trove" src="${artUrl('rendus/tresor')}" alt="">` : drawing('ouvert')}</div><div class="haul">${lootHtml(l)}${extra}</div><button class="btn main big" data-act="close">Prendre</button></div>`, scene);
+/** Écran de butin (peinture de Romain) : le coffre s'ouvre une fois, la lumière sort, pièces et gemmes jaillissent, puis le butin se pose. */
+let burst = 0;
+export function spoils(title, l, extra = '') {
+  const id = ++burst, born = performance.now();
+  openDialog(() => { const done = performance.now() - born > 1800; return `<div class="scene cof ${done ? 'done' : ''}" data-n="${id}"><div class="plate"><h1>${esc(title)}</h1></div><div class="trunk"><div class="cof-s"><span class="lid"></span><span class="slit"></span>${done ? '' : [0, 3, 1, 4, 2, 5, 3, 4].map((k, i) => `<i class="bit" style="--k:${k};--x:${[-150, -105, -60, -20, 40, 85, 125, 165][i]}px;--y:${[-70, -150, -110, -190, -170, -125, -160, -60][i]}px;--d:${0.86 + i * 0.045}s;--r:${(i % 2 ? 1 : -1) * (140 + i * 40)}deg"></i>`).join('')}</div></div><div class="haul">${lootHtml(l)}${extra}</div><button class="btn main big" data-act="close">Prendre</button></div>`; });
 }
 export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}"><span class="sw"></span><span>${text}</span></li>`); log.length = Math.min(log.length, 30); drawLog(); }
 function drawLog() { if ($('#log')) $('#log').innerHTML = log.join('') || '<li><small>Rien encore.</small></li>'; }

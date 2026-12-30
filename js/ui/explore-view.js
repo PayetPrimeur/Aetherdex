@@ -10,6 +10,7 @@ import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
 import { spoils } from './arena-view.js';
+import { openLid } from './world-view.js';
 import { backdrop, drawing } from './stage-art.js';
 import { toast } from './toasts.js';
 
@@ -56,7 +57,8 @@ function openChest(s) {
   if (!l) return;
   sfx.reveal(3); haptic('medium');
   const p = E.progress(s.zone), n = Object.values(l.poincons).reduce((a, b) => a + b, 0);
-  spoils(s.name, { ...l, punches: n }, `<div class="done-z"><b>${esc(W.ZONES[s.zone].name)}</b><span class="num">${pct(p.ratio)}</span>${bar(p.ratio)}</div>`, backdrop('foret'));
+  const at = E.chestPos(s); openLid(at.x, at.y, 1.15);
+  setTimeout(() => spoils(s.name, { ...l, punches: n }, `<div class="done-z"><b>${esc(W.ZONES[s.zone].name)}</b><span class="num">${pct(p.ratio)}</span>${bar(p.ratio)}</div>`), 700);
 }
 /* ---------- Miroirs, autel, statues ---------- */
 function rotate(s, i) {

@@ -11,10 +11,11 @@ let seed = 7;
 export const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r = seed / 2147483647; return b === undefined ? r * a : a + r * (b - a); };
 
 /* ---------- Lumière de peintre : trois tons posés au pinceau, bords irréguliers, aucun reflet ---------- */
-{ const k = 'lights_physical_pars_fragment', src = T.ShaderChunk[k], a = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'; if (!src.includes(a)) throw new Error('lumière'); T.ShaderChunk[k] = `
+// Deux matières : la complète pour les personnages, la légère (Lambert) pour le décor, qui couvre tout l'écran d'un téléphone
+for (const k of ['lights_physical_pars_fragment', 'lights_lambert_pars_fragment']) { const src = T.ShaderChunk[k], a = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );'; if (!src.includes(a)) throw new Error('lumière'); T.ShaderChunk[k] = `
   /* Touches de pinceau : deux ondes brisées, calculées une fois par point et partagées par toutes les lumières */
   float brush = 9.;
-  float touche(vec3 p) { if (brush > 8.) brush = .3*sin(p.x*7.1 + p.y*3.3 + 2.1*sin(p.z*5.3 + p.y*2.9)) + .2*sin(p.z*17. - p.y*8.7 + 1.7*sin(p.x*13.1)); return brush; }
+  float touche(vec3 p) { if (brush > 8.) brush = ${/lambert/.test(k) ? '.4*sin(p.x*7.1 + p.y*3.3 + 2.1*sin(p.z*5.3 + p.y*2.9))' : '.3*sin(p.x*7.1 + p.y*3.3 + 2.1*sin(p.z*5.3 + p.y*2.9)) + .2*sin(p.z*17. - p.y*8.7 + 1.7*sin(p.x*13.1))'}; return brush; }
 ` + src.replace(a, `float raw = dot( geometryNormal, directLight.direction ); vec3 pw = (geometryPosition - viewMatrix[3].xyz) * mat3(viewMatrix); float br = touche(pw); 
 #ifdef NET
 	float dotNL = .6*smoothstep(-.02,.2,raw + br*.1) + .3*smoothstep(.45,.75,raw + br*.16);
