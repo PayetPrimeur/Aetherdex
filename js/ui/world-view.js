@@ -215,21 +215,21 @@ function compass() {
 
 /* ---------- Accès rapide : visible seulement hors du campement ---------- */
 /** Le menu : une colonne de petits nuages qui flottent devant le monde (décision de Romain). D'abord les héros, puis les combats, puis les gains, puis les outils. */
-const ISLES = ['collection', 'equipement', 'donjons', 'quetes', 'arene', 'carte', 'reglages'];
-/** Sous le pouce : ce que l'on fait à chaque partie. En haut : ce qui change chaque jour. [dessin, action, nom, écran] */
-const DOCK = [['spheres', 'go', 'Invoquer'], ['vague', 'rush', 'Déferlante'], ['boutique', 'go', 'Boutique'], ['menu', 'fold', 'Menu']];
-const TODAY = [['evenement', 'events', 'Événements'], ['connexion', 'login', 'Connexion quotidienne'], ['jour', 'dayQuests', 'Quêtes du jour']];
+const ISLES = [['equipement', 'go', 'Équipement'], ['runes', 'go', 'Runes', 'equipement'], ['quetes', 'go', 'Quêtes'], ['carte', 'map', 'Carte'], ['boutique', 'go', 'Boutique'], ['connexion', 'login', 'Cadeau'], ['evenement', 'events', 'Événements'], ['heros', 'classes', 'Héros'], ['reglages', 'settings', 'Réglages']];
+/** Le livre ouvert, en bas (image de Romain, découpée par tools/interface.py). [écran, action, nom, objet, sa place sur l'image : gauche, haut, largeur, hauteur, milieu du nom] */
+const DOCK = [['collection', 'go', 'Équipe', 'equipe', 0, 25, 245, 225, 140], ['donjons', 'go', 'Combats', 'epee', 235, 45, 180, 200, 327], ['arene', 'go', '', 'lanterne', 415, -5, 115, 285, 472], ['spheres', 'go', 'Invoquer', 'sphere', 530, 80, 182, 165, 627], ['menu', 'fold', 'Menu', 'carnet', 722, 55, 219, 200, 815]];
+/** Les feuilles volantes : elles n'arrivent que s'il y a quelque chose à prendre. */
+const TODAY = [['jour', 'dayQuests', 'Quêtes du jour', 'grande'], ['connexion', 'login', 'Cadeau du jour', 'petite']];
 let shown = 0;
 function quickNav() {
   const best = shown = S.campaign.best;
-  const name = Object.fromEntries(W.PLACES.map((p) => [p.view, p.name]));
-  $('#quick-nav').innerHTML = ISLES.filter((v) => isAvailable(v, best)).map((v, i) => { const tool = { carte: ['map', 'Carte'], reglages: ['settings', 'Réglages'] }[v]; return `<button class="isle" data-act="${tool ? tool[0] : 'go'}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}"><span class="obj">${menuArt(v)}</span><small>${esc(tool ? tool[1] : name[v])}</small><span class="pip" hidden></span></button>`; }).join('');
-  const thing = ([v, act, label], i, bare) => `<button class="thing" data-act="${act}" data-to="${v}" style="--c:${menuColor(v)};--i:${i}" aria-label="${label}"><span class="obj">${menuArt(v)}</span>${bare ? '' : `<small>${label}</small>`}<span class="pip" hidden></span></button>`;
-  $('#dock').innerHTML = DOCK.filter(([v]) => isAvailable(v, best)).map((d, i) => thing(d, i)).join(''); $('#today').innerHTML = TODAY.filter(([v]) => isAvailable(v, best)).map((d, i) => thing(d, i, true)).join('');
+  $('#quick-nav').innerHTML = `<div class="page">${ISLES.filter(([v, , , like]) => isAvailable(like || v, best)).map(([v, act, label], i) => `<button class="isle" data-act="${act}" data-to="${v}" style="--i:${i}"><span class="obj">${menuArt(v)}</span><small>${label}</small><span class="pip" hidden></span></button>`).join('')}</div>`;
+  $('#dock').innerHTML = `<img class="book" src="${artUrl('ui/hud-livre')}" alt="">${DOCK.map(([v, act, label, art, x, y, l, h, mid]) => `<button class="thing" data-act="${act}" data-to="${v}" aria-label="${label || 'Lanterne'}" style="--x:${x};--y:${y};--l:${l};--h:${h}"><img src="${artUrl(`ui/hud-${art}`)}" alt="">${label ? `<b style="--m:${mid - x}">${label}</b>` : ''}<span class="pip" hidden></span></button>`).join('')}`;
+  $('#today').innerHTML = TODAY.filter(([v]) => isAvailable(v, best)).map(([v, act, label, art]) => `<button class="leaf ${art}" data-act="${act}" data-to="${v}" aria-label="${label}" hidden><img src="${artUrl(`ui/hud-${art}`)}" alt=""></button>`).join('');
   pips();
 }
 /** Une activité s'ouvre : elle arrive en grand, une par une, puis rejoint sa place. */
-const NAMES = { arene: 'Coffre', connexion: 'Cadeau du jour', equipement: 'Forge', donjons: 'Donjons', boutique: 'Boutique', jour: 'Quêtes du jour', vague: 'Déferlante', evenement: 'Événements' };
+const NAMES = { arene: 'Lanterne', connexion: 'Cadeau du jour', equipement: 'Forge', donjons: 'Donjons', boutique: 'Boutique', jour: 'Quêtes du jour', vague: 'Déferlante', evenement: 'Événements' };
 on('battleClosed', () => {
   const l = newOnes(shown, S.campaign.best); if (shown === S.campaign.best) return; quickNav();
   const next = () => { const k = l.shift(); if (!k) return; const n = document.createElement('button'); n.className = 'arrival'; n.style.setProperty('--c', menuColor(k)); n.innerHTML = `<span class="rays"></span><span class="obj">${menuArt(k)}</span><small>${NAMES[k]}</small>`; document.body.append(n); sfx.reveal(2); const born = performance.now(); n.onclick = () => { if (performance.now() - born < 500) return; n.classList.add('off'); setTimeout(() => { n.remove(); next(); }, 320); }; };
@@ -246,15 +246,18 @@ function miniMap(now) {
   q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#c9cbee'; q.fillRect(0, 0, R * 2, R * 2);
   for (const m of [mini.map, mini.veil]) if (m && (m.getContext || (m.complete && m.naturalWidth))) q.drawImage(m, X({ x: 0 }), Y({ y: 0 }), W.WIDTH / wide * R * 2, W.HEIGHT / wide * R * 2);
   const dot = (o, color, r, edge = 0) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 20; if (d > far) { if (!edge) return; x *= far / d; y *= far / d; } q.beginPath(); q.arc(R + x, R + y, r, 0, 7); q.fillStyle = color; q.fill(); q.lineWidth = 4; q.strokeStyle = '#fff'; q.stroke(); };
+  /** L'objectif : le losange orange de l'image, ramené au bord s'il est loin. */
+  const star = (o) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 30; if (d > far) { x *= far / d; y *= far / d; } q.save(); q.translate(R + x, R + y); q.rotate(Math.PI / 4); q.shadowColor = '#ff8a2a'; q.shadowBlur = 14; q.fillStyle = '#e8701c'; q.fillRect(-13, -13, 26, 26); q.shadowBlur = 0; q.lineWidth = 3; q.strokeStyle = '#ffd38a'; q.strokeRect(-9, -9, 18, 18); q.fillStyle = '#fff6da'; q.fillRect(-4, -4, 8, 8); q.restore(); };
   for (const t of things()) if (World.seen(Math.floor(t.x / W.WIDTH * World.FOG_N), Math.floor(t.y / W.HEIGHT * World.FOG_N))) { if (t.foe) dot(t, '#e8566f', 8); else if (t.view) dot(t, '#7a6bea', 7); else if (t.npc) dot(t, '#4bb58a', 7); }
-  dot(Explore.target(p) || Story.objective(), '#ffc53d', 11, 1);
-  q.translate(R, R); q.rotate(Math.atan2(Math.sin(me.face ?? 0), -Math.cos(me.face ?? 0))); q.beginPath(); q.moveTo(0, -20); q.lineTo(14, 15); q.lineTo(0, 7); q.lineTo(-14, 15); q.closePath(); q.fillStyle = '#3c5bd8'; q.fill(); q.lineWidth = 5; q.lineJoin = 'round'; q.strokeStyle = '#fff'; q.stroke();
+  star(Explore.target(p) || Story.objective());
+  q.translate(R, R); q.rotate(Math.atan2(Math.sin(me.face ?? 0), -Math.cos(me.face ?? 0))); q.beginPath(); q.moveTo(0, -20); q.lineTo(14, 15); q.lineTo(0, 7); q.lineTo(-14, 15); q.closePath(); q.fillStyle = '#fff3d6'; q.fill(); q.lineWidth = 4; q.lineJoin = 'round'; q.strokeStyle = '#6b4a2c'; q.stroke();
 }
 /** Pastille sur les quêtes prêtes. */
 function pips() {
   const day = readyToday(), all = readyCount(), map = Explore.mapPip(), set = (q, on) => { const n = $(`${q} .pip`); if (n) n.hidden = !on; };
-  set('#quick-nav [data-to="quetes"]', all > day); set('#quick-nav [data-to="carte"]', map); set('#dock [data-to="menu"]', all > day || map);
-  set('#today [data-to="jour"]', day); set('#today [data-to="connexion"]', Daily.login().ready); set('#dock [data-to="boutique"]', Daily.gift());
+const gift = Daily.gift(), login = Daily.login().ready;
+  set('#quick-nav [data-to="quetes"]', all); set('#quick-nav [data-to="carte"]', map); set('#quick-nav [data-to="boutique"]', gift); set('#quick-nav [data-to="connexion"]', login); set('#dock [data-to="menu"]', all > day || map || gift);
+  for (const [k, on] of [['jour', day], ['connexion', login]]) { const n = $(`#today [data-to="${k}"]`); if (n) n.hidden = !on; }
 }
 
 /* ---------- Rendu ---------- */
