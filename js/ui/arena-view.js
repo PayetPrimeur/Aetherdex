@@ -7,9 +7,10 @@ import { TYPES, RARITY } from '../data/types.js';
 import { FX } from '../data/runes-config.js';
 import { tplOf } from '../data/gear-config.js';
 import * as I from '../systems/idle.js';
-import { UPGRADES, upgradeQuote, buyUpgrade } from '../systems/progression.js';
+import { UPGRADES, levelTeam, teamPlan, upgradeQuote, buyUpgrade } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
-import { $, action, elIco, esc, icon, openDialog, refreshNeeds, resIco, tok, tokens } from './dom.js';
+import { byId } from '../data/characters.js';
+import { $, action, bust, costTxt, elIco, esc, icon, openDialog, refreshNeeds, resIco, tok, tokens } from './dom.js';
 import { artUrl, drawing, itemImg, runeImg } from './stage-art.js';
 import { HEROES } from '../data/hero-config.js';
 import { orb } from './collection-view.js';
@@ -27,12 +28,26 @@ const chestSvg = `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60"
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="camp-s"><button class="chest" id="chest" data-act="chest">${artUrl('rendus/ncoffre') ? `<img src="${artUrl('rendus/ncoffre')}" alt="">` : chestSvg}</button>
+  view.innerHTML = `<div class="camp-s">${flow()}<button class="chest" id="chest" data-act="chest">${artUrl('rendus/ncoffre') ? `<img src="${artUrl('rendus/ncoffre')}" alt="">` : chestSvg}</button>
       <div class="glean"><b id="chest-gold"></b><span class="chest-fill"><i id="chest-bar"></i></span><small id="chest-time"></small></div>
       <div class="row"><button class="btn line grow" data-act="quick" id="quick"></button><button class="btn main grow" data-act="chest">Ouvrir</button></div>
+      ${march()}
       <div class="boosts" id="ups"></div>
       <div class="row between"><div class="seg" id="buyseg"></div><div class="orbs">${orb('heart', HEROES[S.hero.cls]?.job || 'Classe', 'classes')}${orb('book', 'Journal', 'journal')}</div></div></div>`;
   drawUps(); drawChest();
+}
+/** Ce qui remplit le coffre : le dernier palier gagné. À côté, le prochain et ce qu'il ajoute. */
+function flow() {
+  const best = S.campaign.best, now = I.rates(), up = I.step(best), plus = (k) => { const [, a, b] = up.find((u) => u[0] === k); return best < 2 ? '' : `<em>+${F.fmt(b - a)}</em>`; };
+  return `<div class="flow"><div><b>Palier ${I.lastWon()}</b><p>${resIco('gold', now.gold)}${resIco('exp', now.exp)}<small>/h</small></p></div>
+    <button class="btn main" data-act="hunt"><span>${F.isBossStage(best) ? 'Gardien' : 'Palier'} ${best}</span>${best < 2 ? '' : `<small>${plus('gold')}${icon.gold}${plus('exp')}${icon.exp}</small>`}</button></div>`;
+}
+/** À quoi sert l'expérience : l'équipe et ses niveaux, montés d'un seul geste. */
+function march() {
+  const p = teamPlan();
+  if (!p.list.length) return '<div class="march"><button class="btn main grow" data-act="go" data-to="collection">Former l\'équipe</button></div>';
+  return `<div class="march"><div class="squad">${p.list.map((m) => `<button data-act="mon" data-id="${m.id}" aria-label="${esc(byId(m.id).name)}, niveau ${S.mons[m.id].lvl}">${bust(byId(m.id), S.mons[m.id].shiny)}<small>${S.mons[m.id].lvl}</small></button>`).join('')}</div>
+    <button class="btn ${p.n ? 'main' : 'line'}" data-act="levelTeam" ${p.n ? '' : 'disabled'}><span>${p.n ? `Niveaux +${p.n}` : 'Niveaux'}</span>${p.full ? '<small>Max</small>' : p.n ? `<small>${costTxt(p.cost)}</small>` : ''}</button></div>`;
 }
 export const leave = () => { root = null; };
 
@@ -42,7 +57,7 @@ function drawChest() {
   $('#chest-bar').style.transform = `scaleX(${c.ratio})`;
   $('#chest').classList.toggle('full', c.full);
   $('#chest').setAttribute('aria-label', `Ouvrir le coffre de veille, rempli à ${Math.floor(c.ratio * 100)} %`);
-  $('#chest-gold').innerHTML = resIco('gold', c.gold);
+  $('#chest-gold').innerHTML = resIco('gold', c.gold) + resIco('exp', c.exp);
   $('#chest-time').textContent = c.full ? 'Plein' : `${F.duration(c.sec)} / ${F.duration(c.cap)}`;
   const label = q.left <= 0 ? 'Demain' : `+2 h ${q.cost ? resIco('crystals', q.cost) : ''}`, b = $('#quick');
   if (b.dataset.t !== label) { b.dataset.t = label; b.innerHTML = label; }
@@ -62,7 +77,7 @@ function drawUps() {
 /* ---------- Butin (partagé avec les autres écrans) ---------- */
 export function lootHtml(l) {
   const ess = Object.entries(l.essence || {}).map(([t, n]) => tok(elIco(t), n, `essences ${TYPES[t].label}`)).join('');
-  const main = Object.fromEntries(['gold', 'crystals', 'cles', 'armes', 'aube', 'larmes', 'dust', 'frags', 'eclats', 'punches'].map((k) => [k, Math.floor(l[k] || 0)]));
+  const main = Object.fromEntries(['gold', 'exp', 'crystals', 'cles', 'armes', 'aube', 'larmes', 'dust', 'frags', 'eclats', 'punches'].map((k) => [k, Math.floor(l[k] || 0)]));
   const runes = [...(l.runes || [])].sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank);
   const gear = [...(l.gear || [])].sort((a, b) => RARITY[tplOf(b).rarity].rank - RARITY[tplOf(a).rarity].rank);
   const gems = [...gear.map((i) => [i.uid, 'gear', tplOf(i).rarity, itemImg(i), tplOf(i).name, !!S.gear[i.uid]]), ...runes.map((r) => [r.uid, 'rune', r.rarity, runeImg(r.kind, r.rarity), `Rune ${FX[r.kind].label}`, !!S.runes[r.uid]])];
@@ -82,7 +97,7 @@ action('journal', () => { openDialog(() => '<h1>Journal</h1><ul class="log" id="
 function showChest(l, title) {
   if (!l) return toast('Le coffre est presque vide : reviens dans une minute.');
   sfx.reveal(2); haptic('medium');
-  addLog(`Coffre ouvert : +${F.fmt(l.gold)} or`, 'legendaire');
+  addLog(`Coffre ouvert : +${F.fmt(l.gold)} or, +${F.fmt(l.exp)} expérience`, 'legendaire');
   spoils(title, l);
 }
 
@@ -96,5 +111,6 @@ setInterval(() => { if (root && S.settings.buy === 0 && !document.hidden) drawUp
 
 action('chest', () => showChest(I.openChest(), 'Coffre de veille'));
 action('quick', () => showChest(I.useQuick(), 'Veille accélérée'));
+action('levelTeam', () => { const n = levelTeam(); if (n) { sfx.reveal(1); haptic('medium'); } else sfx.no(); });
 action('buyn', ({ n }) => { S.settings.buy = Number(n); markDirty(); drawUps(); });
 action('upgrade', ({ k }) => { if (buyUpgrade(k)) { sfx.ok(); haptic(); } else sfx.no(); });

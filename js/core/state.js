@@ -28,7 +28,7 @@ function fresh() {
     v: SAVE_VERSION, createdAt: now, savedAt: now, lastSeen: now,
     player: { lvl: 1, xp: 0 },
     hero: { name: '', cls: null, seen: [], xp: {}, tal: {} },   // cls null = l'arrivée n'a pas été jouée ; seen = classes annoncées ; xp et tal = par classe
-    res: { gold: 0, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, eclats: 20, essence: {}, poincons: {} },
+    res: { gold: 0, exp: 120, crystals: 0, cles: 10, armes: 0, aube: 0, larmes: 0, dust: 60, frags: 10, eclats: 20, essence: {}, poincons: {} },
     mons: {},                       // { [numéro]: {...} } une fiche par personnage
     runes: {},                      // { [uid]: {...} } effets de combat
     gear: {},                       // { [uid]: {...} } objets, jets compris
@@ -111,6 +111,7 @@ export function hydrate(raw) {
   s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0), tales: Object.fromEntries(TALES.map((t) => [t.who, Math.min(t.steps.length, Math.floor(num(obj(st.tales)[t.who])))]).filter(([, n]) => n > 0)) };
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
   s.res = like({ ...base.res, essence: 0, poincons: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
+  if (r.res.exp === undefined) s.res.exp = Math.round(num(r.res.gold) / 2);   // avant l'expérience, l'or payait tout le niveau
   s.res.essence = {}; s.res.poincons = {};
   for (const k of Object.keys(GEAR_STATS)) { const n = int(obj(r.res.poincons)[k], 0); if (n) s.res.poincons[k] = n; }
   for (const t of TYPE_KEYS) { const n = int(obj(r.res.essence)[t], 0); if (n) s.res.essence[t] = n; }
@@ -208,7 +209,7 @@ function convert(r) {
     if (!first) { out.mons[id] = { ...m, id }; taken.add(id); continue; }
     for (let i = 1; i < int(m.rank, 1, 1, MAX_RANK); i++) first.copies = int(first.copies, 0) + fuseCost(i).copies;
     first.copies = int(first.copies, 0) + 1 + int(m.copies, 0); first.shiny = !!(first.shiny || m.shiny);
-    for (let l = 1; l < int(m.lvl, 1, 1, 60); l++) gold += levelCost(l, legacyRarity(int(k, 0))).gold;
+    for (let l = 1; l < int(m.lvl, 1, 1, 60); l++) gold += levelCost(l, legacyRarity(int(k, 0))).gold * 2;
   }
   out.res.gold = num(out.res.gold) + gold;
   const ids = (t) => { const seen = new Set(); return Array.isArray(t) ? t.map((v) => { const id = to[v] || v; return seen.has(id) ? null : (seen.add(id), id); }) : t; };

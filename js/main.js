@@ -45,7 +45,7 @@ const VIEWS = {
 };
 const SCENE = { arene: 'lanterne', spheres: 'cercle', collection: 'tente', runes: 'rune', equipement: 'forge', donjons: 'arche', quetes: 'mur', boutique: 'tente' };
 const FIX = new Set(['spheres', 'collection', 'runes', 'equipement', 'donjons', 'quetes', 'arene', 'boutique']);          // écrans qui tiennent sans défiler
-const PURSE = { arene: ['gold', 'crystals'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'], boutique: ['gold', 'crystals'] };
+const PURSE = { arene: ['gold', 'exp'], spheres: ['cles', 'armes', 'aube', 'crystals'], collection: ['gold', 'exp', 'frags'], runes: ['dust'], equipement: ['gold', 'eclats'], donjons: ['crystals'], quetes: ['crystals', 'cles'], boutique: ['gold', 'crystals'] };
 let current = null;
 const dirtyViews = new Set();
 

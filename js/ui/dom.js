@@ -33,6 +33,7 @@ export function bindActions(root = document) {
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const icon = {
   gold: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f6c04a"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#a86f12" stroke-width="2"/></svg>',
+  exp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C13 6 19 9 19 15a7 7 0 0 1-14 0C5 11 8 10 8.500 6 10 7 11.500 5 12 1Z" fill="#63b8e8"/><path d="M12 10C12.500 13 15 14 15 17a3 3 0 0 1-6 0C9 15 11.500 14 12 10Z" fill="#e6f8ff"/></svg>',
   crystals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 20 9 12 23 4 9Z" fill="#7ee0e8"/><path d="M12 1 20 9H4ZM12 23 9 9H15Z" fill="#d4fbff"/></svg>',
   energy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14H11L9 23 20 9H13Z" fill="#8fe388"/></svg>',
   dust: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2 10 8 16 10 10 12 8 18 6 12 0 10 6 8ZM18 13 19.5 17 23 18.5 19.5 20 18 24 16.500 20 13 18.500 16.500 17Z" fill="#d9b3ff"/></svg>',
@@ -62,7 +63,7 @@ Object.assign(icon, {
 });
 const one = { cles: ['clé pâle', 'clés pâles'], armes: ['clé de forge', 'clés de forge'], aube: ['clé d\'aube', 'clés d\'aube'], larmes: ['larme d\'aube', 'larmes d\'aube'] };
 export const resLabel = (k, n) => (one[k] ? one[k][n > 1 ? 1 : 0] : resName[k]);
-export const resName = { gold: 'or', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments', eclats: 'éclats', cles: 'clés pâles', armes: 'clés de forge', aube: 'clés d\'aube', larmes: 'larmes d\'aube' };
+export const resName = { gold: 'or', exp: 'expérience', crystals: 'cristaux', energy: 'énergie', dust: 'poussière', frags: 'fragments', eclats: 'éclats', cles: 'clés pâles', armes: 'clés de forge', aube: 'clés d\'aube', larmes: 'larmes d\'aube' };
 
 /* ---------- Fragments HTML ---------- */
 /** Emblème d'un élément : le même dessin partout, du portrait au combat. */

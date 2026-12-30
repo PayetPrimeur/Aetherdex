@@ -207,7 +207,7 @@ export function banner(text, sub = '') {
   clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 3400);
 }
 function compass() {
-  const f = Explore.target(S.world) || Story.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
+  const f = Explore.target(S.world) || huntGoal() || Story.objective(), dx = f.x - S.world.x, dy = f.y - S.world.y, el = $('#compass');
   el.querySelector('i').style.transform = `rotate(${(Math.atan2(dy, dx) - cam.yaw) * 57.3 + 90}deg)`;
   const t = f.text; if (el.querySelector('span').textContent !== t) el.querySelector('span').textContent = t;
 }
@@ -249,7 +249,7 @@ function miniMap(now) {
   /** L'objectif : le losange orange de l'image, ramené au bord s'il est loin. */
   const star = (o) => { let x = X(o) - R, y = Y(o) - R; const d = Math.hypot(x, y), far = R - 30; if (d > far) { x *= far / d; y *= far / d; } q.save(); q.translate(R + x, R + y); q.rotate(Math.PI / 4); q.shadowColor = '#ff8a2a'; q.shadowBlur = 14; q.fillStyle = '#e8701c'; q.fillRect(-13, -13, 26, 26); q.shadowBlur = 0; q.lineWidth = 3; q.strokeStyle = '#ffd38a'; q.strokeRect(-9, -9, 18, 18); q.fillStyle = '#fff6da'; q.fillRect(-4, -4, 8, 8); q.restore(); };
   for (const t of things()) if (World.seen(Math.floor(t.x / W.WIDTH * World.FOG_N), Math.floor(t.y / W.HEIGHT * World.FOG_N))) { if (t.foe) dot(t, '#e8566f', 8); else if (t.view) dot(t, '#7a6bea', 7); else if (t.npc) dot(t, '#4bb58a', 7); }
-  star(Explore.target(p) || Story.objective());
+  star(Explore.target(p) || huntGoal() || Story.objective());
   q.translate(R, R); q.rotate(Math.atan2(Math.sin(me.face ?? 0), -Math.cos(me.face ?? 0))); q.beginPath(); q.moveTo(0, -20); q.lineTo(14, 15); q.lineTo(0, 7); q.lineTo(-14, 15); q.closePath(); q.fillStyle = '#fff3d6'; q.fill(); q.lineWidth = 4; q.lineJoin = 'round'; q.strokeStyle = '#6b4a2c'; q.stroke();
 }
 /** Pastille sur les quêtes prêtes. */
@@ -631,4 +631,9 @@ action('interact', () => near?.run());
 function fold(open) { document.body.classList.toggle('open-menu', open); if (open) sfx.tap(); }
 action('fold', () => fold(!document.body.classList.contains('open-menu')));
 action('map', () => openDialog(mapHtml, backdrop('foret')));
+/** Du coffre au combat : la boussole montre le palier à gagner ; s'il est à deux pas, la préparation s'ouvre. */
+let hunt = false;
+on('battleClosed', () => { hunt = false; });
+const huntGoal = () => { const at = World.stagePos(S.campaign.best); return hunt && World.isOpen(World.zoneAt(at.x, at.y)) ? { ...at, text: `Palier ${S.campaign.best}` } : null; };
+action('hunt', () => { hunt = true; action.run('leavePanel'); const g = huntGoal(); if (g && Math.hypot(g.x - S.world.x, g.y - S.world.y) < 200) prepare(); });
 action('travel', ({ id }) => { if (World.travel(id)) { goal = goalAct = null; closeDialog(); sfx.skill(); } });
