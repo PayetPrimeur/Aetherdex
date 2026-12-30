@@ -19,7 +19,7 @@ const DEF = {
   runes:   { label: 'Boost Runes',        desc: 'Runes obtenues ×2 en donjon', mult: { runes: 2 } },
   essence: { label: 'Double Essences',    desc: 'Essences ×2 partout', mult: { essence: 2 } },
   gold:    { label: 'Ruée vers l\'or',    desc: 'Or ×1,5', mult: { gold: 1.5 } },
-  xp:      { label: 'Terrain d\'étude',   desc: 'Expérience de compte ×2', mult: { xp: 2 } },
+  xp:      { label: 'Terrain d\'étude',   desc: 'Expérience ×2', mult: { xp: 2 } },
 };
 
 /** Rotation permanente : chaque événement dure SLOT_DAYS jours. */
