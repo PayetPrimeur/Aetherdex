@@ -56,3 +56,4 @@
 .tal:disabled { opacity: .82; }
 #dialog .dlg.flow > :is(h1, h2):first-child { color: var(--encre) !important; background: none; } .dlg.flow input[type='checkbox'] { accent-color: #24427c; }
 @media (min-width: 480px) { #dock::after { display: none; } #dock .book { -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); } }
+#quick-nav, .open-menu #quick-nav { grid-template-columns: 1fr !important; justify-content: stretch !important; justify-items: center !important; align-content: end !important; align-items: end !important; }
