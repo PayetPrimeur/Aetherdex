@@ -80,7 +80,7 @@ const MAKE = {
 };
 /** [ombre, milieu, lumière] de chaque essence : des verts frais, tous différents, jamais fluo. */
 const TONES = {
-  chene: ['#2c6660', '#4f8c6b', '#a4c587'], hetre: ['#317062', '#5f9c6f', '#b6d08f'], bouleau: ['#4b8069', '#83ad75', '#d3d99b'], pommier: ['#3a7462', '#6ba26a', '#bcd38a'], cerisier: ['#8a6684', '#c08fa6', '#f2cfd6'], erable: ['#8c5a48', '#c98a55', '#eec484'], peuplier: ['#427a65', '#7aa86c', '#ccd68f'], saule: ['#3f7d70', '#76aa80', '#c4d79c'], geant: ['#296159', '#4a8668', '#9dc084'], sapin: ['#22565c', '#3b7a72', '#86b093'], pin: ['#2a625a', '#4b876c', '#a0bd88'], buisson: ['#35715f', '#5d986b', '#a9c886'], fleuri: ['#38745f', '#639c6c', '#b0ca89'],
+  chene: ['#23585a', '#437a63', '#8fb17c'], hetre: ['#317062', '#5f9c6f', '#b6d08f'], bouleau: ['#4b8069', '#83ad75', '#d3d99b'], pommier: ['#3a7462', '#6ba26a', '#bcd38a'], cerisier: ['#8a6684', '#c08fa6', '#f2cfd6'], erable: ['#8c5a48', '#c98a55', '#eec484'], peuplier: ['#427a65', '#7aa86c', '#ccd68f'], saule: ['#3f7d70', '#76aa80', '#c4d79c'], geant: ['#296159', '#4a8668', '#9dc084'], sapin: ['#22565c', '#3b7a72', '#86b093'], pin: ['#2a625a', '#4b876c', '#a0bd88'], buisson: ['#35715f', '#5d986b', '#a9c886'], fleuri: ['#38745f', '#639c6c', '#b0ca89'],
 };
 const PETALS = { cerisier: ['#d88ea6', '#f7c6d2', '#fff1f0'], pommier: ['#c23f3f', '#e2604a', '#ffb27c'], fleuri: ['#8d78c9', '#b9a6ee', '#f0e6ff'], rosier: ['#c9527a', '#f08fa8', '#ffe0e0'], baies: ['#a5333f', '#d9504a', '#ffb08a'] };
 const mats = {}; const leaf = (key, pal, wind) => (mats[key] ||= foliage('feuillage', pal, wind, true));

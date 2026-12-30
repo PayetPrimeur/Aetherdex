@@ -6,7 +6,7 @@ export const TONS = `
     vec3 aces(vec3 x) { x *= .92; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
     vec3 tons(vec3 x) { vec3 c = pow(aces(max(x, 0.)), vec3(1./2.2)); float l = dot(c, vec3(.3,.59,.11)); c = mix(vec3(l), c, .74); c *= vec3(.985,.965,1.03); c = mix(c, c*vec3(.72,.98,1.1) + vec3(.0,.012,.035), (1. - smoothstep(.05,.55,l))*.6); c = mix(c, c*vec3(1.05,1.01,.92), smoothstep(.45,.9,l)*.7); c = mix(c, c*c*(3.-2.*c), .22); return c; }
     /* La nuit : tout bleuit et s'assombrit, sauf ce qui brille par lui-même. jour : 1 en plein jour, 0 au cœur de la nuit */
-    vec3 nuit(vec3 c, vec3 brut, float jour) { if (jour > .995) return c; float feu = smoothstep(1.05, 2.1, max(brut.r, max(brut.g, brut.b))); vec3 n = c*vec3(.34,.45,.74) + vec3(.006,.014,.04); return mix(mix(n, c, feu), c, jour); }
+    vec3 nuit(vec3 c, vec3 brut, float jour) { if (jour > .995) return c; float feu = smoothstep(1.05, 2.1, max(brut.r, max(brut.g, brut.b))); vec3 n = c*vec3(.46,.62,.92) + vec3(.004,.014,.045); return mix(mix(n, c, feu), c, jour); }
 `;
 export function makePainter(renderer, folk) {
   const RT = (o = {}) => new T.WebGLRenderTarget(4, 4, { depthBuffer: false, ...o }), rt = RT({ type: T.HalfFloatType, samples: 4, depthBuffer: true }), flat = RT(), gens = RT({ type: T.HalfFloatType, samples: 4, depthBuffer: true }), gflat = RT(), fx = RT(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2)), s = new T.Scene(); s.add(quad); quad.frustumCulled = false; rt.depthTexture = new T.DepthTexture(4, 4); gens.depthTexture = new T.DepthTexture(4, 4);
