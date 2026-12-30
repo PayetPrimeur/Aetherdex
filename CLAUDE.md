@@ -62,6 +62,7 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - **Hameau** (décision de Romain) : lieu de vie naturel, pas un rond de bâtiments. Place sous l'arbre-lanterne, clairières au bout de sentiers (`GLADES`, `HAMLET` dans `world-config.js`), habitants qui se promènent (`js/ui/villagers.js`), maisons décoratives bienvenues.
 - **Rien de plat dans le monde** : tout objet a son modèle dans `js/ui3d/decor.js` (une fabrique par clé). Matières peintes (`brush`, `bark`), jamais lisses.
 - **Invocation** : on entre dans un sanctuaire immense (`js/ui/hall.js`). Légendaires et mythiques entrent un par un, en grand.
+- **Animation d'invocation** (décision de Romain) : vraie 3D en mouvement continu, jamais un défilement d'images. Déroulé, références et règles dans `docs/INVOCATION.md`. Les modèles viennent de ChatGPT, Claude les intègre.
 - **Finesse automatique** : cinq paliers dans `world3d.js`, qui descendent et remontent ; contrôle des écrans avec `hold(0)`.
 - **Rendu en une seule passe** (`world3d.js`) : pas d'effet plein écran, tons dans `CustomToneMapping`, ombres du décor cuites dans `art3d/ombres.webp` (`python3 tools/carte.py ombres` si la carte ou les plantes changent). Finesse visée : 3 points par point d'écran, jamais sous 1,9 sur téléphone.
 - **Placer = glisser-déposer** (décision de Romain, `js/ui/drag.js`) : jamais « toucher puis remplacer ».
