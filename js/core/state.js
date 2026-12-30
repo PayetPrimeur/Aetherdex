@@ -187,7 +187,7 @@ export function hydrate(raw) {
   const nums = (o) => Object.fromEntries(Object.entries(obj(o)).slice(0, 80).map(([k, v]) => [k, num(v)]));
   s.ach = nums(r.ach); s.stats = nums(r.stats);
   s.settings = like(base.settings, r.settings);
-  s.tips = TIPS.map((t) => t.id).filter((id) => Array.isArray(r.tips) && r.tips.includes(id));
+  s.tips = [...TIPS.map((t) => t.id), 'gestes'].filter((id) => Array.isArray(r.tips) && r.tips.includes(id));
   if (r.v < 2) fromV1(s, r);
   if ((r.v < 5 && Object.keys(s.mons).length) || r.outfit === true) s.outfit = true;   // main.js équipe l'équipe : les anciennes runes portaient sa force
   return s;

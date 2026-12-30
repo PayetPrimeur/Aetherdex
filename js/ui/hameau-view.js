@@ -9,6 +9,8 @@ import { $, action, fullHeight, icon } from './dom.js';
 import { artUrl, drawing } from './stage-art.js';
 import { sfx } from '../core/audio.js';
 import { toast } from './toasts.js';
+import { Gestes } from './gestes.js';
+import { markDirty } from '../core/state.js';
 
 /** Lieu : [nom, action, écran, clé d'accès (null : ouvert dès le début), centre du nom sur l'image]. */
 const PLACES = {
@@ -22,18 +24,26 @@ const shut = (k) => PLACES[k][3] && !isAvailable(PLACES[k][3], S.campaign.best);
 export const alerts = () => ({ recompenses: !shut('recompenses') && (chest().full || Daily.login().ready), boutique: !shut('boutique') && !!Daily.gift() });
 
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 5.1 10.4 2.4 13.6 2.4 13.8 5.1 15.6 5.9 17.6 4.1 19.9 6.4 18.1 8.4 18.9 10.2 21.6 10.4 21.6 13.6 18.9 13.8 18.1 15.6 19.9 17.6 17.6 19.9 15.6 18.1 13.8 18.9 13.6 21.6 10.4 21.6 10.2 18.9 8.4 18.1 6.4 19.9 4.1 17.6 5.9 15.6 5.1 13.8 2.4 13.6 2.4 10.4 5.1 10.2 5.9 8.4 4.1 6.4 6.4 4.1 8.4 5.9Z"/><circle cx="12" cy="12" r="3"/></svg>';
-let root = null;
+let root = null, geste = null;
 const at = (x, y, l, h) => `left:calc(${x}px*var(--s));top:calc(${y}px*var(--s));${l ? `width:calc(${l}px*var(--s));height:calc(${h}px*var(--s))` : ''}`;
 export function render(view) {
   const top = view.scrollTop; root = view; const news = alerts();
   view.innerHTML = `<div class="ham"><img class="ham-fond" src="${artUrl('hameau/fond')}" alt="" draggable="false">
     ${Object.entries(LIEUX).map(([k, r]) => { const [name, act, to] = PLACES[k], no = shut(k); return `<button class="lieu ${no ? 'shut' : ''}" data-act="${no ? 'lieuFerme' : act}" data-to="${to}" data-k="${k}" style="${at(r.x, r.y, r.l, r.h)};clip-path:polygon(${r.forme.map(([x, y]) => `${x}% ${y}%`).join(',')})" aria-label="${name}${no ? `, s'ouvre au palier ${ACCESS[PLACES[k][3]] + 1}` : news[k] ? ', quelque chose à prendre' : ''}"><img src="${artUrl(`hameau/${k}`)}" alt="" draggable="false"></button>`; }).join('')}
     ${LUEURS.map(([x, y, d, c, t]) => `<i class="lueur" style="${at(x - d / 2, y - d / 2, d, d)};--c:${c};--t:${t}s"></i>`).join('')}
+    <canvas class="gestes" style="${at(0, SCENE.haut, SCENE.l, SCENE.h)}" aria-hidden="true"></canvas>
     ${Object.entries(PLACES).map(([k, [name, , , , x, y]]) => `<b class="nom ${shut(k) ? 'shut' : ''}" style="${at(x, y + SCENE.haut)}" aria-hidden="true">${shut(k) ? `<i class="cad">${drawing('verrou')}</i>` : ''}${name}${news[k] ? '<i class="pip"></i>' : ''}</b>`).join('')}
     <div class="ham-top" style="--y:calc(${SCENE.haut + 52}px*var(--s))"><button data-act="back" aria-label="Reprendre la balade">${icon.back}</button><h1>Le Hameau</h1><button data-act="settings" aria-label="Réglages">${GEAR}</button></div></div>`;
-  fit(); view.scrollTop = top;
+  fit(); view.scrollTop = top; geste?.detruire(); geste = Gestes.monter($('.gestes', view));
+  view.onpointerdown = (e) => { const b = e.target.closest?.('.lieu:not(.shut)'); if (b) geste?.jouer(b.dataset.k, 1.1); };
 }
-export const leave = () => { root = null; };
+export const leave = () => { root = null; geste?.detruire(); geste = null; clearTimeout(wait); };
+let wait = 0;
+/** À la toute première ouverture, les sept gestes se présentent. Ensuite, seul bouge le lieu où quelque chose attend. */
+function greet() {
+  if (!geste) return; if (!S.tips.includes('gestes')) { S.tips.push('gestes'); markDirty(); return geste.visite(); }
+  const k = Object.entries(alerts()).find(([, on]) => on)?.[0]; if (k) geste.jouer(k);
+}
 /** L'image se règle sur l'écran : entière en largeur, prolongée en haut et en bas par ses marges peintes. Trop courte, la page défile. */
 function fit() {
   const h = root && $('.ham', root); if (!h) return;
@@ -45,5 +55,6 @@ addEventListener('resize', fit);
 export function lift(returning) {
   const p = $('#panel'); p.classList.remove('ouvre', 'revient'); if (!returning) sfx.open();
   void p.offsetWidth; p.classList.add(returning ? 'revient' : 'ouvre'); setTimeout(() => p.classList.remove('ouvre', 'revient'), 420);
+  clearTimeout(wait); wait = setTimeout(greet, returning ? 700 : 520);
 }
 action('lieuFerme', ({ k }) => { sfx.no(); const n = ACCESS[PLACES[k][3]]; toast(`${PLACES[k][0]} : gagne ${n > 1 ? `les ${n} premiers combats` : 'le premier combat'} du sentier`); });
