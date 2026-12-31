@@ -26,7 +26,7 @@ import { skyAt } from './sky.js';
 import * as Alive from './alive.js';
 import * as Villagers from './villagers.js';
 import { GLOW } from './flora.js';
-import { $, action, fullHeight, icon, more, resName, openDialog, closeDialogs, esc } from './dom.js';
+import { $, action, fullHeight, icon, more, resLabel, openDialog, closeDialogs, esc } from './dom.js';
 import { prepare } from './battle-view.js';
 import { artUrl, backdrop, drawing } from './stage-art.js';
 import * as Zones from '../systems/zones.js';
@@ -77,6 +77,7 @@ function gather() {
     list.push({ id: 'exp-' + z, gate: true, tag: 'Expédition', ...Zones.expedPos(z), reach: 115, name: c.name, sub: mine ? `Étape ${Exp.run().step + 1} en cours` : Exp.best(z) ? `Profondeur ${Exp.best(z)} atteinte` : 'Expédition', verb: mine ? 'Reprendre' : 'Entrer', run: () => openExpedition(z) });
     list.push({ id: 'lamp-' + z, lamp: true, tag: 'Lanterne', lit, ready: !lit && n === 3, ...Zones.lampPos(z), reach: 105, name: 'Lanterne de zone', sub: lit ? 'Elle tient la brume à distance' : `${n} pièces sur 3`, verb: !lit && n === 3 ? 'Rallumer' : 'Regarder', run: () => lamp(z) });
   }
+  for (const n of World.map().nodes) if (Math.abs(n.x - S.world.x) < 900 && Math.abs(n.y - S.world.y) < 900 && World.isReady(n)) list.push({ id: 'node-' + n.id, x: n.x, y: n.y, reach: W.PICK, name: '', verb: W.NODES[n.kind].verb, run: () => stoop(n, () => { const r = World.pickNode(n); if (r) reward(n, r); }) });
   list.push(...Explore.things());
   return list;
 }
@@ -124,7 +125,7 @@ const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l'
 
 /* ---------- Mise à jour ---------- */
 function update(dt) {
-  const p = S.world;
+  const p = S.world; if (me.bow > 0) me.bow -= dt;
   let dx = 0, dy = 0;
   if (stick?.on) [dx, dy] = C.heading(stick.dx, stick.dy);
   else if (keys.size) {
@@ -152,11 +153,6 @@ function update(dt) {
     World.discover();
   }
   for (const l of World.landmarks) if (!World.found(l.id) && Math.hypot(l.x - p.x, l.y - p.y) < 210 && World.meet(l)) { banner(l.name, 'Point de voyage'); sfx.reveal(2); haptic(); }
-  for (const n of World.map().nodes) {
-    if (Math.abs(n.y - p.y) > W.PICK || Math.hypot(n.x - p.x, n.y - p.y) > W.PICK || !World.isReady(n)) continue;
-    const r = World.pickNode(n);
-    if (r) reward(n, r);
-  }
   Alive.tick(dt, p, me.moving, banner);
   Explore.tick(p, dt, { x: dx, y: dy });
   const prev = near?.id;
@@ -166,10 +162,12 @@ function update(dt) {
   const z = World.zoneAt(p.x, p.y);
   if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
 }
+/** Le héros se tourne, se penche et prend : un geste, jamais un simple passage. */
+export function stoop(at, take) { if (me.bow > 0) return; me.face = Math.atan2(at.x - S.world.x, at.y - S.world.y); me.bow = 0.5; goal = goalAct = null; setTimeout(take, calm.matches ? 0 : 190); }
 function reward(n, r) {
   if (n.kind === 'coffre') openLid(n.x, n.y);
   sfx.ok(); haptic();
-  const [[k, v]] = Object.entries(r), txt = k === 'essence' ? Object.entries(v).map(([t, x]) => `+${x} essence ${TYPES[t].label}`)[0] : `+${fmt(v)} ${resName[k]}`;
+  const [[k, v]] = Object.entries(r), txt = k === 'essence' ? Object.entries(v).map(([t, x]) => `+${x} essence ${TYPES[t].label}`)[0] : `+${fmt(v)} ${resLabel(k, v)}`;
   bits.push({ text: txt, x: n.x, y: n.y, h: 50, t: 1.4 });
   for (let i = 0; i < 9; i++) bits.push({ x: n.x, y: n.y, h: 16, vx: (Math.random() - 0.5) * 150, vh: 40 + Math.random() * 110, t: 0.6 });
 }
@@ -353,7 +351,7 @@ function draw3d(dt) {
   // Le héros : son regard suit ses pas
   const mx = was ? p.x - was.x : 0, my = was ? p.y - was.y : 0, go = Math.hypot(mx, my), jump = Alive.air(); if (go > 0.4) me.face = Math.atan2(mx, my); was = { x: p.x, y: p.y };
   const sp = speech(); if (sp && sp.who) me.face = Math.atan2(sp.x - p.x, sp.y - p.y);
-  folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
+  folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, bow: me.bow > 0.14, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.place('p' + q.kind, q.x, q.y, q.s, (q.x % 7) * 0.12 - 0.4); });
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
   for (const l of lids) { l.t += dt; three.place(['tresor1', 'tresor2', 'tresor3', 'tresor'][Math.min(3, Math.floor(l.t * 11))], l.x, l.y, l.k * (l.t > 1.5 ? Math.max(0.01, 1 - (l.t - 1.5) * 4) : 1), 0.15); } while (lids[0]?.t > 1.75) lids.shift();

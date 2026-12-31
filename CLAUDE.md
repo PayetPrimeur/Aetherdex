@@ -62,7 +62,8 @@ Jeu en français, pensé pour devenir multijoueur, web app statique, sans étape
 - Systèmes à venir : `docs/SYSTEMES.md`.
 - **Très peu de texte à l'écran** (décision de Romain) : icônes, chiffres, mots courts. Toute explication va dans `more()` (« Détails », fermé par défaut, `js/ui/dom.js`) ou dans la fiche d'un objet. Pas de phrase d'aide sous un titre, pas de toast explicatif.
 - **La carte s'explore** (décision de Romain) : grande, en largeur, sentiers qui bifurquent, boucles et raccourcis, forêt dense, clairières cachées, rivières, ponts, passerelles et gués (`RIVERS`), une merveille par zone (`WONDERS`). `js/systems/terrain.js` construit tout depuis le centre de chaque zone. Rien ne se voit d'un coup d'œil : un puzzle est de la vieille pierre moussue loin du sentier, ses repères ne s'éveillent qu'en approchant. Un monument trouvé sert de point de voyage. Carte redessinée = `MAP_VERSION` + 1.
-- Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, détours (`js/data/explore-config.js`).
+- Chaque zone se complète à 100 % : 6 puzzles, 8 lucioles, coffres, récoltes, détours (`js/data/explore-config.js`). Le pourcentage vaut **pour moitié la carte parcourue, pour moitié tout ce qui s'y trouve** (Romain, 31 déc.) ; ce partage ne s'affiche jamais (`progress()`, `roamed()` dans `explore.js`).
+- **Tout se prend d'un geste** (Romain, 31 déc.) : plantes, pièces, lucioles, coffres ont leur bulle (Cueillir, Ramasser, Attraper, Ouvrir). Rien ne se ramasse en marchant dessus. Le héros se penche (`stoop()` dans `world-view.js`).
 - **Puzzles dans le monde uniquement** : le personnage pousse, porte, tourne, marche. Pas de mini-jeu en fenêtre (réservés à de futurs événements).
 - **Menus de jeu, pas de site** : écran plein cadre avec décor et sujet central, styles de `css/atelier.css`, ressources en icônes (`resIco`).
 - Images : une autre IA les fournit, dossier `art/`, règles dans `docs/ART.md`. `node tools/build.mjs` met la liste à jour.

@@ -54,6 +54,8 @@ with sync_playwright() as p:
     for _ in range(16):
         wait(560); J("$('.arrival')?.click()"); wait(420)
 
+    # Ramasser : marcher dessus ne prend rien, la bulle oui
+    J("const W=await import('/js/systems/world.js');const n=W.map().nodes.find(k=>k.zone===0&&k.kind==='fleur'&&W.isReady(k));window.fl=n;window.av=[S.world.x,S.world.y];S.world.x=n.x+90;S.world.y=n.y"); wait(500); J("S.world.x=window.fl.x+4;S.world.y=window.fl.y"); wait(900); t('fleur gardée',J("const W=await import('/js/systems/world.js');return W.isReady(window.fl)")); t('bulle Cueillir','Cueillir' in g.inner_text('#prompt'),g.inner_text('#prompt')); g.evaluate("document.querySelector('#prompt').click()"); wait(700); t('fleur cueillie',J("const W=await import('/js/systems/world.js');return !W.isReady(window.fl)")); J("[S.world.x,S.world.y]=window.av"); wait(500)
     # Journal : mêmes quêtes partout
     tap('#compass'); t('journal',where()=='quetes' and J("return [...document.querySelectorAll('.onglets button')].length")==4); tap('[data-act=qTab][data-k=jour]'); n=J("return document.querySelectorAll('.poster-q.ready').length"); J("A.run('claimAll')"); wait(700); t('gain unique',J("return document.querySelectorAll('.poster-q.ready').length")==0,n); J("N.leaveAll()"); wait(2600); t('alerte retirée',J("return $('#compass .pip').hidden"))
     # Récompenses : collecter, double appui
