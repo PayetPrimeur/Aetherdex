@@ -69,3 +69,12 @@ pen = np.clip(1 - np.abs(e - 34 + noise(n, n, 60) * 1.4) / 1.5, 0, 1) * np.clip(
 Image.fromarray(np.dstack([np.clip(sh, 0, 255), al * 255]).astype('u1')).resize((480, 480), Image.LANCZOS).save('art/ui/hud-feuille.webp', quality=88, method=6)
 n = 200; t = paper(n, n, 1); yy3, xx3 = np.mgrid[0:n, 0:n]; r3 = 92 - np.hypot(xx3 - 100, yy3 - 100) + noise(n, n, 9) * .8; g1 = np.clip(1 - np.abs(r3 - 6) / 4.2, 0, 1)[..., None]; g2 = np.clip(1 - np.abs(r3 - 15) / 1.4, 0, 1)[..., None] * .7; lum = (np.clip((100 - yy3) / 100, -1, 1) * 26)[..., None]
 t = t * (1 - g2) + np.array([214, 160, 92]) * g2; t = t * (1 - g1) + (np.array([196, 142, 82]) + lum * 1.6) * g1; Image.fromarray(np.dstack([np.clip(t, 0, 255), np.clip(r3, 0, 1) * 255]).astype('u1')).resize((132, 132), Image.LANCZOS).save('art/ui/hud-jeton.webp', quality=92, method=6)
+
+# Le portrait du héros prend la tête et les couleurs de l'écran de chargement : cheveux bruns, capuche ardoise (Romain, 31 déc.)
+def portrait(f='art/ui/hud-portrait.webp'):
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    v = np.asarray(Image.open(f).convert('RGBA')).astype(float) / 255; L = v[..., :3] @ [.3, .59, .11]; m = v[..., :3].max(-1); sat = (m - v[..., :3].min(-1)) / (m + 1e-6); y = np.mgrid[0:L.shape[0], 0:L.shape[1]][0] / L.shape[0]
+    hair = (ss(.42, .2, L) * (y < .68))[..., None]; hood = (ss(0, .06, v[..., 2] - v[..., 0]) * ss(.12, .3, sat))[..., None] * (1 - hair); l = L[..., None]; c = v[..., :3]
+    c = c * (1 - hood) + np.clip(l * [1.07, 1.13, 1.22] + .02, 0, 1) * hood; c = c * (1 - hair) + np.clip(l * [1.5, 1.08, .82] + [.05, .028, .016], 0, 1) * hair
+    Image.fromarray((np.dstack([np.clip(c, 0, 1), v[..., 3]]) * 255).round().astype('u1')).save(f, quality=92, method=6)
+portrait()
