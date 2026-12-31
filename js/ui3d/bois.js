@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { FLORA, inked } from './models.js';
 import { hash, lerp, clamp } from './light.js';
+import { block, shade, stone } from './roc.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), EYE = V(0, 0.8, 0.6), SUN = V(-0.52, 0.8, 0.3).normalize();
 let seed = 1, thin = 0; const rnd = (a = 0, b = 1) => { seed += 1.618; return a + hash(seed, 4.7) * (b - a); };
@@ -65,8 +66,12 @@ class Plant {
     }
     return this;
   }
-  /** Un rocher à facettes : chaque face garde un seul ton, la mousse n'y monte pas. */
-  boulder(x, y, z, r, h) { const { v, ix } = BALL[0], k0 = rnd(0, 9), P = v.map((q) => { const w = 1 + 0.26 * (hash(q.x * 3.1 + k0, q.z * 2.3 + q.y * 5.7) - 0.45); return V(x + q.x * r * w, Math.max(-0.12, y + q.y * h * w), z + q.z * r * 0.86 * w); }); for (let i = 0; i < ix.length; i += 3) { const [a, b, c] = [P[ix[i]], P[ix[i + 1]], P[ix[i + 2]]], n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); if (!(n.lengthSq() > 0.5)) continue; const l = 0.02 + 0.8 * ramp(-0.55, 1, n.dot(SUN)) + rnd(-0.05, 0.05); this.i.push(this.dot(a, 0.76, 0.75, l, 0, 0), this.dot(b, 0.76, 0.75, l, 0, 0), this.dot(c, 0.76, 0.75, l, 0, 0)); } return this; }
+  /** Un bloc taillé (roc.js) : une face, un ton ; arêtes claires, pied sombre, mousse posée à plat sur le dessus. lean : penché. */
+  boulder(x, y, z, r, h, { d = r * 0.86, turn = rnd(0, TAU), lean = 0, moss = 0, ...o } = {}) {
+    const k = Math.floor(rnd(1, 900)), M = new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(lean, turn, lean * 0.6, 'YXZ')), V(r, h, d)), Q = new T.Matrix3().getNormalMatrix(M);
+    for (const { n, poly, edge } of block(k, thin ? { ...o, bevel: 0 } : o)) { const m = n.clone().applyMatrix3(Q).normalize(), l = shade(m, 1, 1, 1, edge, rnd(-0.05, 0.05)), P = poly.map((q) => q.clone().applyMatrix4(M)), g = moss && m.y > 0.8 && !edge, ids = P.map((q) => this.dot(q, 0.76, 0.75, g ? 0.42 + m.dot(SUN) * 0.3 : l * lerp(0.55, 1, ramp(-0.1, 0.55, q.y)), g ? 2 : 0, 0)); for (let i = 1; i < ids.length - 1; i++) this.i.push(ids[0], ids[i], ids[i + 1]); }
+    return this;
+  }
   done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2)); g.setAttribute('li', new T.Uint8BufferAttribute(this.li.map((v) => v * 255), 1, true)); g.setAttribute('so', new T.Uint8BufferAttribute(this.so, 1)); g.setAttribute('sw', new T.Uint8BufferAttribute(this.sw.map((v) => v * 255), 1, true)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
 /** Un feuillu : un tronc souple, quelques branches qui entrent dans les bouquets, la couronne. */
@@ -90,18 +95,25 @@ const DRAW = {
   geant: () => broad({ h: 3.4, r: 0.62, bend: 0.5, arms: 4, flare: 1.1, leaf: 0.5, balls: [[0, 7.5, -0.4, 2.2, 1.7], [2.1, 6, 0.2, 1.7, 1.25], [-2.1, 6.2, 0.2, 1.75, 1.3], [0.2, 5.2, 1.6, 1.55, 1.1], [1.1, 7.1, 0.8, 1.35, 1.05], [-1.2, 7.1, 0.8, 1.3, 1.05]] }),
   sapin: () => new Plant().skirts({ h: 6.4, from: 0.75, wide: 1.95, tiers: 6 }).tube([V(0, -0.2, 0), V(0.03, 0.8, 0), V(0, 2.4, 0)], 0.2, 0.12, { flare: 0.6, shade: 1.5 }).done(),
   pin: () => new Plant().skirts({ h: 6.2, from: 1.7, wide: 1.5, tiers: 5, points: 9 }).tube([V(0, -0.2, 0), V(0.1, 1.2, 0), V(0, 3, 0)], 0.19, 0.12, { flare: 0.6, shade: 2.3 }).done(),
-  roc: () => new Plant().boulder(0, 0.62, 0, 1.15, 0.95).boulder(rnd(0.9, 1.1), 0.26, 0.35, 0.62, 0.5).boulder(rnd(-1.1, -0.95), 0.2, 0.4, 0.45, 0.38).done(),
+// Quatre familles de rochers : le bloc et ses éclats, les dalles empilées, l'aiguille, l'éboulis
+  roc: () => new Plant().boulder(0, 0.5, 0, 1.12, 0.95, { moss: 1, top: 0.55 }).boulder(rnd(0.9, 1.08), 0.16, 0.42, 0.52, 0.46, { lean: 0.15 }).boulder(rnd(-1.08, -0.94), 0.12, 0.45, 0.4, 0.34).boulder(0.35, 0.05, 0.98, 0.22, 0.18).done(),
+  dalle: () => new Plant().boulder(0, 0.14, 0, 1.22, 0.3, { top: 0.9, cut: 8 }).boulder(rnd(-0.2, 0.1), 0.58, -0.08, 0.98, 0.24, { top: 0.92, cut: 7, lean: 0.05 }).boulder(rnd(0.05, 0.25), 0.94, -0.12, 0.68, 0.2, { top: 0.9, cut: 6, moss: 1, lean: -0.06 }).boulder(-1.02, 0.06, 0.62, 0.3, 0.2).done(),
+  aiguille: () => new Plant().boulder(0, 0.85, -0.05, 0.6, 1.5, { top: 0.35, cut: 6, crown: 4, d: 0.55, lean: 0.08 }).boulder(0.62, 0.42, 0.12, 0.44, 0.8, { top: 0.4, cut: 6, crown: 4, d: 0.42, lean: 0.16 }).boulder(-0.6, 0.2, 0.25, 0.46, 0.46, { moss: 1 }).boulder(0.2, 0.06, 0.72, 0.26, 0.2).done(),
+  eboulis: () => new Plant().boulder(-0.35, 0.34, -0.1, 0.78, 0.6, { moss: 1, lean: 0.12 }).boulder(0.62, 0.26, 0.06, 0.6, 0.5, { lean: -0.14 }).boulder(0.1, 0.12, 0.68, 0.42, 0.32).boulder(-0.95, 0.08, 0.55, 0.3, 0.24).boulder(1.12, 0.04, 0.55, 0.22, 0.17).done(),
   buisson: () => new Plant().crown([[0, 0.5, -0.08, 0.6, 0.56], [0.5, 0.32, 0.12, 0.44, 0.4], [-0.48, 0.34, 0.1, 0.46, 0.42], [0.06, 0.26, 0.4, 0.42, 0.34]], { leaf: 0.2 }).done(),
   fleuri: () => new Plant().crown([[0, 0.48, -0.06, 0.58, 0.54], [0.46, 0.3, 0.12, 0.44, 0.38], [-0.44, 0.32, 0.14, 0.44, 0.4]], { leaf: 0.2, flowers: 26 }).done(),
 };
 /** [ombre, ton, lumière] des feuilles, puis des fleurs. Chaleur de l'image de Romain : ombres bleu canard, vert franc, lumière jaune-vert ; roche lavande. */
 const BOIS = ['#3a2a38', '#6a4a45', '#a87d60'], TONES = {
   chene: ['#1b4a50', '#3a7756', '#97b355'], hetre: ['#1f5150', '#498757', '#b5c55d'], bouleau: ['#35695a', '#74a258', '#d0d472'], pommier: ['#29604f', '#5b9850', '#c0cc5c', '#a8323a', '#d9503f', '#ffa070'], cerisier: ['#84527a', '#cd8aa6', '#fbd0cf', '#d58aa5', '#f6c4d0', '#fff0ef'],
-  erable: ['#7d4339', '#cf7a3e', '#f6bd66'], peuplier: ['#286150', '#5c9a50', '#bccb5e'], saule: ['#275f58', '#5a9a63', '#b5cb70'], geant: ['#1a464e', '#377056', '#8fae55'], sapin: ['#17434e', '#2f7063', '#7aa968'], pin: ['#1e4f4c', '#417d5a', '#99b85e'], roc: ['#474c78', '#7274a2', '#a9a4c6'],
+  erable: ['#7d4339', '#cf7a3e', '#f6bd66'], peuplier: ['#286150', '#5c9a50', '#bccb5e'], saule: ['#275f58', '#5a9a63', '#b5cb70'], geant: ['#1a464e', '#377056', '#8fae55'], sapin: ['#17434e', '#2f7063', '#7aa968'], pin: ['#1e4f4c', '#417d5a', '#99b85e'], roc: ['#474c78', '#7274a2', '#b3aecd', '#2f6350', '#5c9356', '#a9bd5e'],
   buisson: ['#235a4c', '#4d8a50', '#b0c156'], hortensia: ['#235a4c', '#4d8a50', '#b0c156', '#6f64b8', '#a295e2', '#e6deff'], rosier: ['#235a4c', '#4d8a50', '#b0c156', '#b8456c', '#ea819d', '#ffdadc'], baies: ['#2a5c4a', '#588d4d', '#b8c058', '#9c2f3a', '#d44a48', '#ffa585'], bruyere: ['#2f5a56', '#55805f', '#a3b472', '#8a5aa0', '#bd8ccb', '#efd6f2'] };
+export const ROCS = ['roc', 'eboulis', 'dalle', 'roc', 'eboulis', 'aiguille', 'dalle'];
 const mats = {};
 export const toneOf = (kind) => { const l = TONES[kind] || TONES.buisson; return (mats[TONES[kind] ? kind : 'buisson'] ||= inked('feuilles', [...l.slice(0, 3), ...(kind === 'bouleau' ? ['#5d5964', '#b9b3ae', '#f4efe2'] : BOIS), ...(l.length > 3 ? l.slice(3) : l.slice(0, 3))])); };
 /** Noms : d_essence_0 et _1 (deux tirages), puis l_… en version légère pour le fond des bois. */
 export const nameOf = (kind, v = 0, far = false) => `${far ? 'l_' : 'd_'}${kind}_${v}`;
 for (const [k, f] of Object.entries(DRAW)) for (const v of [0, 1]) for (thin of [0, 1]) { seed = k.length * 31 + k.charCodeAt(0) * 7 + v * 57; FLORA[nameOf(k, v, !!thin)] = [{ g: f(), m: 'Dessin' }]; }
 thin = 0;
+// Les rochers des gués, du décor et des sorts sont taillés de la même façon
+[[1.55, 1.1, 1.45, 11], [1.5, 0.95, 1.22, 27], [1.65, 1.15, 1.6, 43]].forEach(([w, h, d, k], i) => { FLORA[`Rock_Medium_${i + 1}`] = [{ g: stone(w, h, d, k, { top: 0.6 }).translate(0, h * 0.8, 0), m: 'Rocks_Diffuse' }]; });

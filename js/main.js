@@ -13,6 +13,7 @@ import { motes, unveil, resLabel, $, action, bindActions, brief, closeDialog, cl
 import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
+import { turn } from './ui/livre.js';
 import * as Nav from './ui/nav.js';
 import * as Hameau from './ui/hameau-view.js';
 import * as Arena from './ui/arena-view.js';
@@ -63,8 +64,8 @@ function show(name, returning = false) {
   const was = current; current = name;
   const v = $('#view'), p = $('#panel');
   // Le Hameau se referme en un bref fondu ; pendant ce temps il garde les appuis pour lui
-  if (!name) { const end = () => { if (current) return; p.classList.remove('part'); document.body.classList.remove('panel'); v.innerHTML = ''; }; if (was === 'hameau' && returning) { p.classList.add('part'); setTimeout(end, 180); } else end(); return; }
-  p.classList.remove('part'); document.body.classList.add('panel');
+  if (!name) { const end = () => { if (current) return; p.classList.remove('part', 'ferme'); document.body.classList.remove('panel'); v.innerHTML = ''; }; if (was === 'donjons' && returning) { p.classList.add('ferme'); turn(v.querySelector('.camp-note'), true).then(end); } else if (was === 'hameau' && returning) { p.classList.add('part'); setTimeout(end, 180); } else end(); return; }
+  p.classList.remove('part', 'ferme'); document.body.classList.add('panel');
   $('#panel').style.backgroundImage = `url("${backdrop(SCENE[name])}")`;
   v.classList.toggle('fix', FIX.has(name));
   $('#panel-name').textContent = VIEWS[name].label; $('#panel').dataset.view = name;
@@ -73,6 +74,8 @@ function show(name, returning = false) {
   v.scrollTop = 0;
   drawTop(); refreshNeeds();
   if (name === 'hameau') Hameau.lift(returning); else unveil($('#panel'), v);
+  // Les Combats sont un livre : il s'ouvre en arrivant du monde, se referme en y retournant
+  if (name === 'donjons' && !was && !returning) turn(v.querySelector('.camp-note'));
 }
 const leavePanel = () => { if (current) Nav.leaveAll(); };
 

@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from './merge.js';
 import { hash, lerp, noise, smooth } from './light.js';
 import { nameOf, toneOf } from './bois.js';
+import { stone } from './roc.js';
 import { FLORA, painted, uTime } from './models.js';
 
 const TAU = Math.PI * 2, H = (k) => hash(k, 9.1), V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -23,7 +24,7 @@ class Sculpt {
   box(w, h, d, c, x, y, z, r, m) { return this.add(rough(new T.BoxGeometry(w, h, d, 2, 2, 2), 0.012 + Math.min(w, h, d) * 0.05, 1), c, x, y, z, r, m); }
   tube(pts, r0, r1, c, m, n = 8) { const cv = new T.CatmullRomCurve3(pts.map((p) => V3(...p))), g = new T.TubeGeometry(cv, 18, 1, n), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = Math.floor(i / (n + 1)) / 18, o = cv.getPointAt(k), ring = i % (n + 1) % n, r = lerp(r0, r1, k) * (m === 'ecorce' ? 0.84 + 0.2 * Math.abs(Math.sin(ring / n * TAU * 2.5 + k * 3)) + 0.2 * noise(ring * 1.3, k * 9) : 0.92 + 0.16 * H(i * 1.7)); P.setXYZ(i, o.x + (P.getX(i) - o.x) * r, o.y + (P.getY(i) - o.y) * r, o.z + (P.getZ(i) - o.z) * r); } g.computeVertexNormals(); return this.geo(g, m || 'argile', c); }
   /** Bloc de pierre taillé irrégulièrement. */
-  rock(w, h, d, c, x, y, z, seed = 1, m = 'mousse', taper = 0.2) { const g = new T.IcosahedronGeometry(1, 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { let a = P.getX(i), b = P.getY(i), e = P.getZ(i); const q = 1 / Math.max(Math.abs(a), Math.abs(b), Math.abs(e)), t = 0.55; a *= lerp(1, q, t); b *= lerp(1, q, t); e *= lerp(1, q, t); const n = 1 + (noise(a * 1.7 + seed * 3.1 + b, e * 1.7 + seed) - 0.5) * 0.42, k = 1 - taper * (b * 0.5 + 0.5); P.setXYZ(i, a * n * w * k, b * n * h, e * n * d * k); } g.computeVertexNormals(); return this.add(g, c, x, y, z, [0, H(seed) * 6, 0], m); }
+  rock(w, h, d, c, x, y, z, seed = 1, m = 'mousse', taper = 0.2) { return this.add(stone(w * 1.08, h * 1.04, d * 1.08, seed, { top: 1 - taper * 1.6, cut: Math.max(w, d) > 0.6 ? 7 : 6, crown: Math.max(w, d) > 0.6 ? 3 : 2, bevel: Math.max(w, d) > 0.22 ? 0.06 : 0 }), c, x, y, z, [0, H(seed) * 6, 0], m); }
   crystal(r, h, c, x, y, z, tilt = 0, a = 0, k = 1.15) { const g = new T.CylinderGeometry(r * 0.72, r, h * 0.7, 6, 1).translate(0, h * 0.35, 0), t = new T.ConeGeometry(r * 0.72, h * 0.3, 6).translate(0, h * 0.85, 0); for (const q of [g, t]) { const f = q.toNonIndexed(); f.computeVertexNormals(); this.add(f, c, x, y, z, [Math.sin(a) * tilt, a, Math.cos(a) * tilt], 'cristal:' + c, k); } return this; }
   glow(g, c, k, x = 0, y = 0, z = 0, r = [0, 0, 0]) { return this.add(g, '#ffffff', x, y, z, r, `lueur:${c}:${k}`); }
   /** Objet vivant : ajouté tel quel, animé par tick(o, t). */
