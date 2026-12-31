@@ -516,8 +516,11 @@ await test('exploration : coffres et lucioles une seule fois, zones fermées ref
   assert(!Ex.solve(far.id)); assert(!Ex.solve('constructor')); assert.equal(Ex.openChest(s.id), null); const c = S.res.cles; assert(Ex.solve(s.id)); assert(!Ex.solve(s.id)); const l = Ex.openChest(s.id); assert(l.gear.length === 2 && S.res.cles === c + 1); assert.equal(Ex.openChest(s.id), null); assert(!Ex.solve(s.id));
   assert(Ex.solve(t.id)); assert(Ex.openChest(t.id));
   const g = Ex.glows()[0]; assert(Ex.takeGlow(g)); assert.equal(Ex.takeGlow(g), null); assert.equal(Ex.takeGlow(Ex.glows().at(-1)), null);
-  assert.equal(Ex.progress(0).n, 3); assert.equal(Ex.claimPrize(0), null);
+  assert.equal(Ex.progress(0).n, 3); assert(Ex.progress(0).ratio < 0.35); assert.equal(Ex.claimPrize(0), null);
   strong(); S.campaign.best = 5; K.rollSeasons(); fight('campaign', 5); explore(fight); for (const x of Ex.sites().filter((k) => k.zone === 0)) { Ex.solve(x.id); Ex.openChest(x.id); } Ex.glows().filter((x) => x.zone === 0).forEach(Ex.takeGlow); Wd.map().nodes.filter((n) => n.zone === 0).forEach((n) => Wd.pickNode(n));
+  // Tout trouvé sans avoir parcouru la carte : la moitié seulement. Et chaque case demandée se découvre bien à pied.
+  { const p = Ex.progress(0); assert.equal(p.n, p.of); assert(Math.abs(p.ratio - (0.5 + p.walked / 2)) < 1e-9 && p.ratio < 0.7, String(p.ratio)); }
+  { const pos = { ...S.world }, best = S.campaign.best; allOpen(); const w = walk(), F = Wd.FOG_CELL; for (let z = 0; z < 6; z++) for (const [i, j] of Ex.groundOf(z)) assert(w.near({ x: (i + 0.5) * F, y: (j + 0.5) * F }, F * 2 - 20), `zone ${z}, case ${i},${j} hors d'atteinte`); S.campaign.best = best; for (const [i, j] of Ex.groundOf(0)) { S.world.x = (i + 0.5) * F; S.world.y = (j + 0.5) * F; Wd.discover(); } S.world.x = pos.x; S.world.y = pos.y; }
   assert.equal(Ex.progress(0).ratio, 1, JSON.stringify(Ex.progress(0).rows)); for (const p of Xc.PRIZES) assert.deepEqual(Ex.claimPrize(0), p.reward); assert.equal(Ex.claimPrize(0), null); assert(Ex.total() < 1 && !Ex.claimWorld());
   assert.deepEqual(hydrate(JSON.parse(JSON.stringify(S))).world, S.world); const bad = JSON.parse(JSON.stringify(S)); bad.world.sites = { 'lisiere-echo': 99, '<b>': 1 }; bad.world.glows = ['<b>', 'lisiere-l3', 'lisiere-l3', 'lisiere-l9', 5]; bad.world.prizes = { lisiere: 50, x: 1 }; const h = hydrate(bad).world; assert.deepEqual(h.sites, { 'lisiere-echo': 2 }); assert.deepEqual(h.glows, ['lisiere-l3']); assert.deepEqual(h.prizes, { lisiere: 3 });
   S.upgrades.train = S.upgrades.guard = 0; newGame();

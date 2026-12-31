@@ -167,17 +167,34 @@ export function takeGlow(g) {
 }
 
 /* ---------- Complétion ---------- */
-/** Détail d'une zone : { rows: [{label, n, of}], n, of, ratio }. */
+/** Cases de brume où l'on peut mettre le pied, zone par zone : elles mesurent ce que le joueur a parcouru. */
+let ground = null;
+function cells() {
+  if (ground) return ground;
+  ground = W.ZONES.map(() => []); const F = World.FOG_CELL;
+  for (let j = 0; j < World.FOG_N; j++) for (let i = 0; i < World.FOG_N; i++) {
+    const z = World.zoneAt((i + 0.5) * F, (j + 0.5) * F); if (z < 0 || !ground[z]) continue;
+    if ([0.2, 0.5, 0.8].some((a) => [0.2, 0.5, 0.8].some((b) => World.zoneAt((i + a) * F, (j + b) * F) === z && World.dry((i + a) * F, (j + b) * F)))) ground[z].push([i, j]);
+  }
+  return ground;
+}
+export const groundOf = (zone) => cells()[zone];
+/** Part de la zone déjà parcourue, de 0 à 1. */
+export const roamed = (zone) => { const l = cells()[zone]; return l.length ? l.filter(([i, j]) => World.seen(i, j)).length / l.length : 1; };
+/** Détail d'une zone : { rows: [{label, n, of}], n, of, ratio }. Le total vaut pour moitié la carte parcourue, pour moitié tout ce qui s'y trouve
+ *  (règle de Romain, jamais montrée telle quelle). Chaque famille compte autant, les puzzles deux fois. */
 export function progress(zone) {
-  const z = W.ZONES[zone].id, chests = World.map().nodes.filter((n) => n.zone === zone && n.kind === 'coffre'), extra = EXTRAS[z];
+  const z = W.ZONES[zone].id, mine = World.map().nodes.filter((n) => n.zone === zone), chests = mine.filter((n) => n.kind === 'coffre'), finds = mine.filter((n) => n.kind !== 'coffre'), extra = EXTRAS[z];
   const rows = [
     { label: 'Puzzles et énigmes', n: sites().filter((s) => s.zone === zone && isDone(s.id)).length, of: X.KIND_KEYS.length },
     { label: 'Lucioles perdues', n: glows().filter((g) => g.zone === zone && S.world.glows.includes(g.id)).length, of: X.GLOWS },
     { label: 'Coffres cachés', n: chests.filter((n) => S.world.nodes[n.id]).length, of: chests.length },
+    { label: 'Récoltes', n: finds.filter((n) => S.world.nodes[n.id]).length, of: finds.length },
   ];
   if (extra) rows.push({ label: 'Détours', n: extra.detours.filter((d) => Zones.isDone(d.id)).length, of: extra.detours.length }, { label: 'Expédition', n: S.exped.best[z] ? 1 : 0, of: 1 }, { label: 'Lanterne', n: Zones.isLit(z) ? 1 : 0, of: 1 });
-  const n = rows.reduce((a, r) => a + r.n, 0), of = rows.reduce((a, r) => a + r.of, 0);
-  return { rows, n, of, ratio: n / of };
+  const n = rows.reduce((a, r) => a + r.n, 0), of = rows.reduce((a, r) => a + r.of, 0), walked = roamed(zone), w = (r, i) => (i ? 1 : 2);
+  const found = rows.reduce((a, r, i) => a + r.n / r.of * w(r, i), 0) / rows.reduce((a, r, i) => a + w(r, i), 0);
+  return { rows, n, of, walked, ratio: n === of && walked === 1 ? 1 : Math.min(0.999, walked / 2 + found / 2) };
 }
 export const claimed = (zone) => S.world.prizes[W.ZONES[zone].id] || 0;
 /** Palier suivant d'une zone : { i, at, reward, ready }, ou null si tout est pris. */
@@ -189,7 +206,7 @@ export function claimPrize(zone) {
   grant(p.reward); changed('world'); emit('key');
   return p.reward;
 }
-export const total = () => { const l = W.ZONES.map((_, i) => progress(i)); return l.reduce((a, p) => a + p.n, 0) / l.reduce((a, p) => a + p.of, 0); };
+export const total = () => { const l = W.ZONES.map((_, i) => progress(i).ratio); return l.every((r) => r === 1) ? 1 : Math.min(0.999, l.reduce((a, r) => a + r, 0) / l.length); };
 export const worldPrizeReady = () => !S.world.prizes.monde && total() >= 1;
 export function claimWorld() { if (!worldPrizeReady()) return null; S.world.prizes.monde = 1; grant(X.WORLD_PRIZE); changed('world'); emit('key'); return X.WORLD_PRIZE; }
 export const prizesReady = () => W.ZONES.filter((_, i) => World.isOpen(i) && nextPrize(i)?.ready).length + (worldPrizeReady() ? 1 : 0);

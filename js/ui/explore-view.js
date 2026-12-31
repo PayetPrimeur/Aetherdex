@@ -10,7 +10,7 @@ import { haptic } from '../platform/platform.js';
 import * as Art from './world-art.js';
 import { $, action, bar, esc, openDialog, rewardTxt } from './dom.js';
 import { spoils } from './arena-view.js';
-import { openLid } from './world-view.js';
+import { openLid, stoop } from './world-view.js';
 import { backdrop, drawing } from './stage-art.js';
 import { toast } from './toasts.js';
 
@@ -26,6 +26,7 @@ const boxAt = (s, c) => E.cellPos(s, E.STATUE_GRID, E.STATUE_GRID, c.x, c.y), mi
 /* ---------- Ce qu'on peut toucher ---------- */
 export function things() {
   const out = [];
+  for (const g of E.glows()) if (Math.abs(g.x - S.world.x) < 900 && Math.abs(g.y - S.world.y) < 900 && E.glowFree(g)) out.push({ id: 'glow-' + g.id, x: g.x, y: g.y, reach: W.PICK, name: '', verb: 'Attraper', run: () => stoop(g, () => { const r = E.takeGlow(g); if (!r) return; sfx.ok(); haptic(); toast(`Luciole ${r.n}/${X.GLOWS}`, 'rare'); }) });
   for (const s of E.open()) {
     if (dist(s, S.world) > 900) continue;
     if (E.state(s.id) === X.OPENABLE) { const c = E.chestPos(s); out.push({ id: 'xc-' + s.id, x: c.x, y: c.y, reach: 84, chest: true, name: 'Coffre', verb: 'Ouvrir le coffre', run: () => openChest(s) }); continue; }
@@ -91,9 +92,6 @@ function walk(s, p, dt) {
 
 /* ---------- À chaque image ---------- */
 export function tick(p, dt, dir) {
-  for (const g of E.glows()) if (Math.abs(g.y - p.y) < 40 && dist(g, p) < 40 && E.glowFree(g)) {
-    const r = E.takeGlow(g); sfx.ok(); haptic(); toast(`Luciole ${r.n}/${X.GLOWS}`, 'rare');
-  }
   World.moving.length = 0; awake = E.open().find((s) => near(s, 40)) || null;
   for (const s of E.open()) {
     if (E.state(s.id) == null && dist(s, p) < 260) E.see(s.id);

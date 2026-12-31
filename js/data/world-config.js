@@ -75,13 +75,13 @@ export const WALLS = { forge: [[28, -95, 78], [112, 8, 34], [-68, 26, 24], [40, 
 
 // Ressources à ramasser. every = heures avant de repousser.
 export const NODES = {
-  or:       { label: 'or',        every: 6 },
-  poudre:   { label: 'poussière', every: 6 },
-  fleur:    { label: 'essences',  every: 6 },
-  eclat:    { label: 'fragments', every: 12 },
-  coffre:   { label: 'clé',       every: Infinity },      // une seule fois par partie
+  or:       { label: 'or',        every: 6, verb: 'Ramasser' },
+  poudre:   { label: 'poussière', every: 6, verb: 'Ramasser' },
+  fleur:    { label: 'essences',  every: 6, verb: 'Cueillir' },
+  eclat:    { label: 'fragments', every: 12, verb: 'Ramasser' },
+  coffre:   { label: 'clé',       every: Infinity, verb: 'Ouvrir' },      // une seule fois par partie
 };
 export const NODES_PER_ZONE = { or: 5, poudre: 3, fleur: 4, eclat: 2, coffre: 2 };
 export const SPEED = 330;                                   // pixels du monde par seconde
-export const PICK = 40;                                     // distance de ramassage
+export const PICK = 66;                                     // portée du geste. Rien ne se prend en marchant dessus (décision de Romain)
 export const REACH = 96;
