@@ -90,7 +90,7 @@ export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, 
 /** Carte d'un personnage possédé. */
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
   const sp = byId(m.id);
-  return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
+  return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-rank="${m.rank}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
     ${bust(sp, m.shiny)}${elIco(sp.types[0])}${tag ? `<span class="tag ${tag === 'Équipe' ? 'eq' : ''}">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
     <b>${esc(sp.name)}</b>${rankTxt(m.rank)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
 }

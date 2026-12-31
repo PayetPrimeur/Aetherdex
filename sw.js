@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-eb9b62a06e';
+const CACHE = 'aetherdex-7bcf97d349';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -30,6 +30,11 @@ const FILES = [
  "art/livre/bourse.webp",
  "art/livre/bouton-clair.webp",
  "art/livre/bouton.webp",
+ "art/livre/cadre-1.webp",
+ "art/livre/cadre-2.webp",
+ "art/livre/cadre-3.webp",
+ "art/livre/cadre-4.webp",
+ "art/livre/cadre-5.webp",
  "art/livre/cadre-echo.webp",
  "art/livre/camp-armes.webp",
  "art/livre/camp-lanterne.webp",
@@ -40,6 +45,7 @@ const FILES = [
  "art/livre/doublons.webp",
  "art/livre/eclat.webp",
  "art/livre/elements.webp",
+ "art/livre/epees.webp",
  "art/livre/equipes.webp",
  "art/livre/exp.webp",
  "art/livre/feuilles-bas.webp",

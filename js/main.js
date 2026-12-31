@@ -78,7 +78,7 @@ const leavePanel = () => { if (current) Nav.leaveAll(); };
 
 function drawTop() {
   const r = S.res;
-  const mine = current ? PURSE[current].map((k) => `<span role="img" aria-label="${resLabel(k, 2)} : ${fmt(r[k])}">${icon[k]}${fmt(r[k])}</span>`).join('') : '';
+  const mine = current === 'collection' ? `<span role="img" aria-label="Force de l'équipe : ${fmt(P.teamStats().power)}"><img src="art/livre/epees.webp" alt="">${fmt(P.teamStats().power)}</span>` : current ? PURSE[current].map((k) => `<span role="img" aria-label="${resLabel(k, 2)} : ${fmt(r[k])}">${icon[k]}${fmt(r[k])}</span>`).join('') : '';
   if ($('#panel-res').innerHTML !== mine) $('#panel-res').innerHTML = mine;
 }
 /** Au retour : propose le coffre s'il a eu le temps de se remplir. */
