@@ -390,7 +390,7 @@ function duel3d(dt) {
   for (const l of World.landmarks) if (inside(l.x, l.y, 300) && !Duel.inArena(l.x, l.y)) three.place('m' + l.id, l.x, l.y, 1.05);
   for (const t of W.PLACES) if (inside(t.x, t.y, 300)) three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300) && !Duel.inArena(q.x, q.y)) three.place('p' + q.kind, q.x, q.y, q.s, 0); });
-  Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.mist(W.ZONES.map(() => 0)); light(0.5); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
+  Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.mist(W.ZONES.map(() => 0)); light(1); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH); const L = Duel.layers(g, dpr); L.ground(); g.setTransform(dpr, 0, 0, dpr, 0, 0); air(); Duel.over();
 }
 const FLAT = new Set(['mare', 'morsure', 'nenuphars']);              // couchés sur le sol : dessinés avant tout le reste

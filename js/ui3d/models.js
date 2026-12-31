@@ -24,7 +24,7 @@ export const uArena = { value: new T.Vector3(0, 0, 0) };
 /** À poser à la fin d'un nuanceur de sommets : fait disparaître une plante entière plantée dans l'arène. */
 export const PLOW = `
   #ifdef USE_INSTANCING
-    { vec2 o = (modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.)).xz - uArena.xy; o.y *= o.y > 0. ? .62 : .95; if (uArena.z > 0. && length(o) < uArena.z) gl_Position = vec4(2., 2., 2., 0.); }
+    { vec2 o = (modelMatrix*instanceMatrix*vec4(0., 0., 0., 1.)).xz - uArena.xy; o.y *= o.y > 0. ? .42 : 1.15; if (uArena.z > 0. && length(o) < uArena.z) gl_Position = vec4(2., 2., 2., 0.); }
   #endif
 }`;
 const plow = (s) => { s.uniforms.uArena = uArena; s.vertexShader = 'uniform vec3 uArena;\n' + s.vertexShader.replace(/}\s*$/, PLOW); };
