@@ -10,36 +10,31 @@ import * as I from '../systems/idle.js';
 import { levelTeam, teamPlan } from '../systems/progression.js';
 import { haptic } from '../platform/platform.js';
 import { byId } from '../data/characters.js';
-import { $, action, brief, bust, costTxt, elIco, esc, icon, openDialog, refreshNeeds, resIco, tok, tokens } from './dom.js';
-import { artUrl, drawing, itemImg, runeImg } from './stage-art.js';
+import { $, action, brief, bust, costTxt, elIco, esc, icon, openDialog, refreshNeeds, resIco, resName, tok, tokens } from './dom.js';
+import { itemImg, runeImg } from './stage-art.js';
 import { LOGIN } from '../data/daily-config.js';
 import * as Daily from '../systems/daily.js';
-import { orb } from './collection-view.js';
+import './collection-view.js';
 import './hero-view.js';
 import { toast } from './toasts.js';
 
 let root = null;
 const log = [];
-const chestSvg = `<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="92" rx="48" ry="6" fill="#000" fill-opacity=".3"/><path d="M14 44h92v40a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6Z" fill="#6a4a3c"/><path d="M14 44h92v10H14Z" fill="#543a30"/>
-  <g class="lid"><path d="M14 46C14 22 32 12 60 12s46 10 46 34Z" fill="#7d5846"/><path d="M27 46C27 26 38 14 48 12h24C82 14 93 26 93 46h-10C83 30 76 20 68 18H52C44 20 37 30 37 46Z" fill="#d9b36a"/></g>
-  <path d="M27 46h10v44H27ZM83 46h10v44H83Z" fill="#d9b36a"/><path d="M50 40h20v14l-10 9-10-9Z" fill="#f3e7c6"/><circle cx="60" cy="49" r="3.4" fill="#543a30"/></svg>`;
 
+let tab = 'coffre';
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="camp-s">${flow()}<button class="chest" id="chest" data-act="chest">${artUrl('rendus/ncoffre') ? `<img src="${artUrl('rendus/ncoffre')}" alt="">` : chestSvg}</button>
-      <div class="glean"><b id="chest-gold"></b><span class="chest-fill"><i id="chest-bar"></i></span><small id="chest-time"></small></div>
-      <div class="row"><button class="btn line grow" data-act="quick" id="quick"></button><button class="btn main grow" data-act="chest">Ouvrir</button></div>
-      ${march()}
-      <div class="daily">${weekLine()}</div>
-      <div class="row between"><span></span><div class="orbs">${orb('book', 'Historique', 'veille')}</div></div></div>`;
-  drawChest(); refreshNeeds();
+  const l = Daily.login(), tabs = `<div class="onglets">${[['coffre', 'Coffre de veille', false], ['jours', 'Connexion', l.ready]].map(([k, t, on]) => `<button data-act="veilleTab" data-k="${k}" aria-pressed="${k === tab}">${t}${on ? '<i class="pip"></i>' : ''}</button>`).join('')}</div>`;
+  view.innerHTML = tab === 'jours'
+    ? `<div class="tableau plein">${tabs}<div class="feuillet"><div class="defile"><div class="sept">${LOGIN.map((r, i) => `<div class="jour ${i < l.i || (i === l.i && !l.ready) ? 'past' : i === l.i ? 'now' : ''} ${i === 6 ? 'big' : ''}"><small>Jour ${i + 1}</small><span class="toks">${tokens(r)}</span></div>`).join('')}</div></div><button class="btn main big" data-act="loginTake" ${l.ready ? '' : 'disabled'}>${l.ready ? 'Prendre' : 'À demain'}</button></div></div>`
+    : `<div class="tableau veillee">${tabs}<div class="vue"><button class="coffre" id="chest" data-act="chest"></button><button class="passe" data-act="veille" aria-label="Historique"><img src="art/livre/historique.webp" alt=""></button>${flow()}</div>
+      <div class="feuillet"><div class="gains2" id="chest-gold"></div><span class="chest-fill"><i id="chest-bar"></i></span><p class="duree"><img src="art/livre/sablier.webp" alt=""><small id="chest-time"></small></p>
+        <div class="row"><button class="btn" data-act="quick" id="quick"></button><button class="btn main grow laure" data-act="chest">Ouvrir le coffre</button></div></div></div>`;
+  if (tab === 'coffre') drawChest(); refreshNeeds();
 }
-/** Ce qui remplit le coffre : le dernier palier gagné. À côté, le prochain et ce qu'il ajoute. */
-function flow() {
-  const best = S.campaign.best, now = I.rates(), up = I.step(best), plus = (k) => { const [, a, b] = up.find((u) => u[0] === k); return best < 2 ? '' : `<em>+${F.fmt(b - a)}</em>`; };
-  return `<div class="flow"><div><b>Palier ${I.lastWon()}</b><p>${resIco('gold', now.gold)}${resIco('exp', now.exp)}<small>/h</small></p></div>
-    <button class="btn main" data-act="hunt"><span>${F.isBossStage(best) ? 'Gardien' : 'Palier'} ${best}</span>${best < 2 ? '' : `<small>${plus('gold')}${icon.gold}${plus('exp')}${icon.exp}</small>`}</button></div>`;
-}
+action('veilleTab', ({ k }) => { tab = k; if (root) render(root); });
+/** Le bandeau du palier : ce qui remplit le coffre aujourd'hui, et le prochain combat. */
+const flow = () => { const best = S.campaign.best; return `<button class="bandeau" data-act="hunt"><span>Palier ${I.lastWon()}</span><i>›</i><b>${F.isBossStage(best) ? 'Gardien' : 'Palier'} ${best}</b></button>`; };
 /** À quoi sert l'expérience : l'équipe et ses niveaux, montés d'un seul geste. */
 export function march() {
   const p = teamPlan();
@@ -50,12 +45,13 @@ export function march() {
 export const leave = () => { root = null; };
 
 function drawChest() {
-  if (!root) return;
-  const c = I.chest(), q = I.quick();
+  if (!root || !$('#chest-bar')) return;
+  const c = I.chest(), q = I.quick(), best = S.campaign.best, now = I.rates(), up = I.step(best), more = (k) => { const [, a, b] = up.find((u) => u[0] === k); return best < 2 ? '' : `<em>+${F.fmt(b - a)}</em>`; };
   $('#chest-bar').style.transform = `scaleX(${c.ratio})`;
   $('#chest').classList.toggle('full', c.full);
   $('#chest').setAttribute('aria-label', `Ouvrir le coffre de veille, rempli à ${Math.floor(c.ratio * 100)} %`);
-  $('#chest-gold').innerHTML = resIco('gold', c.gold) + resIco('exp', c.exp);
+  const html = [['or', 'gold'], ['exp', 'exp']].map(([img, k]) => `<div role="img" aria-label="${F.fmt(c[k])} ${resName[k]}, ${F.fmt(now[k])} par heure"><img src="art/livre/${img}.webp" alt=""><b>${F.fmt(c[k])}</b><small>${F.fmt(now[k])}/h ${more(k)}</small></div>`).join(''), g = $('#chest-gold');
+  if (g.dataset.t !== html) { g.dataset.t = html; g.innerHTML = html; }
   $('#chest-time').textContent = c.full ? 'Plein' : `${F.duration(c.sec)} / ${F.duration(c.cap)}`;
   const label = q.left <= 0 ? 'Demain' : `+2 h ${q.cost ? resIco('crystals', q.cost) : ''}`, b = $('#quick');
   if (b.dataset.t !== label) { b.dataset.t = label; b.innerHTML = label; }
@@ -82,8 +78,6 @@ export function addLog(text, rarity = '') { log.unshift(`<li data-rar="${rarity}
 function drawLog() { if ($('#log')) $('#log').innerHTML = log.join('') || '<li><small>Rien encore.</small></li>'; }
 action('veille', () => { openDialog(() => '<h1>Historique</h1><ul class="log" id="log"></ul>'); drawLog(); });
 
-/** Les sept jours de connexion, sous le coffre. */
-function weekLine() { const l = Daily.login(); return `<div class="days">${LOGIN.map((r, i) => `<span class="${i < l.i || (i === l.i && !l.ready) ? 'past' : i === l.i ? 'now' : ''}" aria-label="Jour ${i + 1}">${Object.keys(r).slice(0, 1).map((k) => icon[k] || '').join('')}<small>${i + 1}</small></span>`).join('')}</div><button class="btn ${l.ready ? 'main' : 'line'}" data-act="${l.ready ? 'loginTake' : 'login'}">${l.ready ? 'Prendre' : 'Cadeaux'}</button>`; }
 export const redraw = () => { if (root) render(root); };
 function showChest(l, title) {
   if (!l) return toast('Le coffre est presque vide : reviens dans une minute.');

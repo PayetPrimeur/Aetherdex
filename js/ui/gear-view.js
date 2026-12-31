@@ -11,7 +11,7 @@ import { canPay, ownedList } from '../systems/progression.js';
 import { $, action, ask, esc, img, openDialog, closeDialog, monCard, costTxt, more, icon, rankTxt, resIco, chips, refreshDialog } from './dom.js';
 import { toast } from './toasts.js';
 import { ghost, itemImg } from './stage-art.js';
-import { orb } from './collection-view.js';
+import { OUTIL, lutrin } from './collection-view.js';
 
 let root = null, shown = 40, current = null, last = null, back = null;
 const f = { slot: '', rarity: '', set: '', sort: 'rar' };
@@ -30,9 +30,9 @@ const punches = () => Object.entries(S.res.poincons).filter(([, n]) => n > 0).so
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith"><div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
-    <div class="bag"><div id="glist"></div></div>
-    <div class="bagbar">${orb('auto', 'Équiper', 'teamGear')}${orb('sort', 'Trier', 'gearTools')}${orb('stats', `Poinçons ${punches().reduce((n, [, v]) => n + v, 0)}`, 'punches')}${orb('hammer', 'Briser', 'gearMass')}</div></div>`;
+  view.innerHTML = `<div class="tableau plein"><div class="rail" role="group" aria-label="Emplacement"><button data-act="gearSlot" data-s="" aria-pressed="${f.slot === ''}"><span>Tout</span></button>${G.SLOTS.map((s, i) => `<button data-act="gearSlot" data-s="${i}" aria-pressed="${f.slot === String(i)}" aria-label="${s.label}">${ghost(i)}</button>`).join('')}</div>
+    <div class="feuillet"><div class="defile" id="glist"></div></div>
+    ${lutrin([['auto', 'Équiper', 'teamGear'], ['trier', 'Trier', 'gearTools'], [OUTIL.poincon, `Poinçons ${punches().reduce((n, [, v]) => n + v, 0)}`, 'punches'], [OUTIL.marteau, 'Briser', 'gearMass']])}</div>`;
   draw();
 }
 function draw() {

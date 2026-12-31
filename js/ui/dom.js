@@ -2,7 +2,7 @@
 import { TYPES } from '../data/types.js';
 import { S } from '../core/state.js';
 import { byId } from '../data/characters.js';
-import { faceOf, fondOf, spriteUrl } from './sprites.js';
+import { faceOf, fondOf, portraitOf, spriteUrl } from './sprites.js';
 import { SIGIL } from './figures.js';
 import { sfx } from '../core/audio.js';
 import { fmt, RANKS, MAX_RANK } from '../core/formulas.js';
@@ -73,7 +73,7 @@ export const elIco = (t) => `<svg class="el" viewBox="-20 -30 40 40" role="img" 
 export const typeTag = (t) => `<span class="type" style="--t:${TYPES[t].color}">${elIco(t)}${TYPES[t].label}</span>`;
 export const img = (sp, shiny, alt = '') => `<img src="${esc(spriteUrl(sp, shiny))}" alt="${esc(alt)}" draggable="false" loading="lazy">`;
 /** Portrait en buste, pour les cartes. */
-export const bust = (sp, shiny) => (faceOf(sp) && !shiny) ? `<span class="bust painted"${fondOf(sp) ? ` style="background-image:url(${esc(fondOf(sp))})"` : ''}><img src="${esc(faceOf(sp))}" alt="" draggable="false" decoding="async"></span>` : `<span class="bust">${img(sp, shiny)}</span>`;
+export const bust = (sp, shiny) => portraitOf(sp) ? `<span class="bust painted whole${shiny ? ' dore' : ''}"><img src="${esc(portraitOf(sp))}" alt="" draggable="false" decoding="async"></span>` : faceOf(sp) ? `<span class="bust painted${shiny ? ' dore' : ''}"${fondOf(sp) ? ` style="background-image:url(${esc(fondOf(sp))})"` : ''}><img src="${esc(faceOf(sp))}" alt="" draggable="false" decoding="async"></span>` : `<span class="bust">${img(sp, shiny)}</span>`;
 export const rewardTxt = (r) => Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${fmt(n)} ${resLabel(k, n)}`).join(', ');
 /** Ressource en icône : c'est la forme normale à l'écran, le nom reste pour les lecteurs d'écran. */
 export const resIco = (k, n, need = '') => `<span class="c-i" ${need} role="img" aria-label="${n} ${esc(resLabel(k, n) || k)}">${icon[k] || ''}${typeof n === 'number' ? fmt(n) : n}</span>`;
@@ -91,7 +91,7 @@ export const costTxt = (cost) => Object.entries(cost).map(([k, n]) => resIco(k, 
 export function monCard(m, { act = 'mon', extra = '', tag = '' } = {}) {
   const sp = byId(m.id);
   return `<button class="card ${m.shiny ? 'shiny' : ''} ${m.rank >= MAX_RANK ? 'dawn' : ''}" data-rar="${sp.rarity}" data-act="${act}" data-id="${m.id}" ${extra} aria-label="${esc(sp.name)}, niveau ${m.lvl}">
-    ${bust(sp, m.shiny)}${elIco(sp.types[0])}${tag ? `<span class="tag">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
+    ${bust(sp, m.shiny)}${elIco(sp.types[0])}${tag ? `<span class="tag ${tag === 'Équipe' ? 'eq' : ''}">${tag}</span>` : ''}${m.copies ? `<span class="dup" aria-label="${m.copies} doublon${m.copies > 1 ? 's' : ''}">+${m.copies}</span>` : ''}
     <b>${esc(sp.name)}</b>${rankTxt(m.rank)}<span class="lv">niv. ${levelOf(m)}${m.shiny ? ' <span class="shiny-mark">✦</span>' : ''}</span></button>`;
 }
 

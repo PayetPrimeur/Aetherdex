@@ -13,7 +13,7 @@ import { redraw, spoils } from './arena-view.js';
 let root = null;
 export function render(view) {
   root = view; Daily.rollShop();
-  view.innerHTML = `<div class="shop"><div class="shelf">${OFFERS.map((o) => { const left = Daily.leftOf(o), c = Daily.priceOf(o), [k, n] = c ? Object.entries(c)[0] : []; return `<button class="ware ${left > 0 ? '' : 'gone'}" data-act="buy" data-id="${o.id}" ${left > 0 ? '' : 'disabled'} ${c ? `data-need="${k}:${n}"` : ''}><span class="toks">${tokens(o.give)}</span><span class="pips">${Array.from({ length: o.max }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span><span class="tag-p">${left <= 0 ? 'Demain' : c ? resIco(k, n) : 'Offert'}</span></button>`; }).join('')}</div></div>`;
+  view.innerHTML = `<div class="tableau"><div class="vue lieu-v" style="background-image:url(art/hameau/boutique.webp)"></div><div class="feuillet"><div class="defile"><div class="shelf">${OFFERS.map((o) => { const left = Daily.leftOf(o), c = Daily.priceOf(o), [k, n] = c ? Object.entries(c)[0] : []; return `<button class="ware ${left > 0 ? '' : 'gone'}" data-act="buy" data-id="${o.id}" ${left > 0 ? '' : 'disabled'} ${c ? `data-need="${k}:${n}"` : ''}><span class="toks">${tokens(o.give)}</span><span class="pips">${Array.from({ length: o.max }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span><span class="tag-p">${left <= 0 ? 'Demain' : c ? resIco(k, n) : 'Offert'}</span></button>`; }).join('')}</div></div></div></div>`;
   refreshNeeds();
 }
 export const leave = () => { root = null; };
