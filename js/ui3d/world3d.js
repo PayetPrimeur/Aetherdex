@@ -214,7 +214,7 @@ function shadows() {
 /** Dessine une image. cam : caméra du jeu. hero et les autres : voir folk(). */
 /** center : { x, y, open } pour un combat, où aucun héros ne se promène. */
 export function render(dt, cam, list, center = null) {
-  turn++; uTime.value += dt; Decor.settle(); const hero = list[0]; folk(dt, list); const p = center ? { pace: 0, root: { position: new T.Vector3(center.x * M, 0, center.y * M) } } : people.get(hero.id); uArena.value.set(center ? center.x * M : 0, center ? center.y * M : 0, center ? 6.6 : 0); if (center) uHero.value.set(0, -99, 0); else uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
+  turn++; uTime.value += dt; Decor.settle(); const hero = list[0]; folk(dt, list); const p = center ? { pace: 0, root: { position: new T.Vector3(center.x * M, 0, center.y * M) } } : people.get(hero.id); uArena.value.set(center ? center.x * M : 0, center ? center.y * M : 0, center ? 9 : 0); if (center) uHero.value.set(0, -99, 0); else uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
   for (const b of boards.values()) b.visible = b.userData.seen === turn - 1 || b.userData.seen === turn;
   // Même point de vue que la caméra du jeu : inclinaison, recul, focale, et point de fuite décalé
   const x = cam.x * M, z = cam.y * M, D = cam.D * M; camera.aspect = cam.w / cam.h; camera.fov = 2 * Math.atan(cam.h / 2 / cam.F) * 57.29578; camera.position.set(x - cam.sin * D * COS * 1, D * SIN, z + cam.cos * D * COS); camera.up.set(0, 1, 0); camera.lookAt(x, 0, z); camera.setViewOffset(cam.w, cam.h, 0, cam.h / 2 - cam.cy, cam.w, cam.h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
