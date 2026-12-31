@@ -37,12 +37,12 @@ export function synBlock() {
 }
 export const presetBlock = () => `<div class="stack" style="gap:6px">${S.presets.map((p, i) => `<div class="row"><b class="grow">${esc(p.name)}</b><button class="btn line" data-act="presetSave" data-i="${i}">Enregistrer</button><button class="btn" data-act="presetLoad" data-i="${i}" ${p.team ? '' : 'disabled'}>Charger</button></div>`).join('')}</div>`;
 
-/* ---------- L'équipe sur scène : un appui ouvre la fiche, un glisser échange deux places ---------- */
-const troupe = () => `<div class="troupe"><span class="power">${F.fmt(P.teamStats().power)}</span>${S.team.map((id, i) => { const m = S.mons[id], sp = m && byId(id);
-  return `<button class="t${i} " style="--d:${-i * 0.6}s" data-act="place" data-i="${i}" aria-label="${sp ? esc(sp.name) : 'Place libre'}, ${F.isFront(i) ? 'avant' : 'arrière'}">${sp ? `${img(sp, m.shiny)}<small>${P.levelOf(m)}</small>` : '<span class="void">+</span>'}</button>`; }).join('')}</div>`;
+/* ---------- L'équipe sur la page : deux cartes à l'avant (en haut, face à l'ennemi, comme en combat), trois à l'arrière. Un appui ouvre la fiche, un glisser échange deux places ---------- */
+const poste = (i) => { const m = S.mons[S.team[i]]; return `<div class="poste t${i}">${m && byId(m.id) ? monCard(m, { act: 'place', extra: `data-i="${i}"` }) : `<button class="card libre" data-act="place" data-i="${i}" aria-label="Place libre, ${F.isFront(i) ? 'avant' : 'arrière'}"><span class="bust"></span><b>+</b></button>`}</div>`; };
+const rangs = () => { const all5 = S.team.map((_, i) => i), rang = (t, l) => `<h2>${t}</h2><div class="rang">${l.map(poste).join('')}</div>`; return `<div class="feuillet"><div class="rangs">${rang('Avant', all5.filter(F.isFront))}${rang('Arrière', all5.filter((i) => !F.isFront(i)))}</div></div>`; };
 action('place', ({ i }) => { if (S.team[Number(i)]) return openMon(S.team[Number(i)]); const b = $('#banc', root); if (!b) return action.run('go', { to: 'spheres' }); b.scrollTo({ left: 0, behavior: 'smooth' }); b.classList.remove('appel'); void b.offsetWidth; b.classList.add('appel'); });
 /** On déplace un personnage en le faisant glisser vers une autre place. */
-function troupeDrag(view) { const t = view.querySelector('.troupe'); if (!t) return; draggable(view.querySelector('.tent'), { scroll: '#banc', from: (e) => { const b = e.closest('.troupe [data-i]'), k = e.closest('#banc [data-id]'), id = k ? Number(k.dataset.id) : b && S.team[Number(b.dataset.i)]; return id ? { id, html: bust(byId(id), S.mons[id].shiny), el: k || b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (id, b) => { if (b != null && S.team[b] !== id) { P.setSlot(b, id); sfx.skill(); render(root); } } }); }
+function troupeDrag(view) { const t = view.querySelector('.rangs'); if (!t) return; draggable(view.querySelector('.lineup'), { scroll: '#banc', from: (e) => { const b = e.closest('.rangs [data-i]'), k = e.closest('#banc [data-id]'), id = k ? Number(k.dataset.id) : b && S.team[Number(b.dataset.i)]; return id ? { id, html: bust(byId(id), S.mons[id].shiny), el: k || b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (id, b) => { if (b != null && S.team[b] !== id) { P.setSlot(b, id); sfx.skill(); render(root); } } }); }
 
 /* ---------- Liste ---------- */
 function filtered() {
@@ -83,7 +83,7 @@ export const OUTIL = { marteau: ivoire('<path d="M22 19 29 26 12 43Q8 46 5 43 2 
 export function render(view) {
   root = view;
   const left = $('#banc', view)?.scrollLeft || 0, rest = P.ownedList().sort((a, b) => S.team.includes(a.id) - S.team.includes(b.id) || P.monPower(b) - P.monPower(a));
-  view.innerHTML = `<div class="tent lineup">${troupe()}
+  view.innerHTML = `<div class="tableau lineup">${rangs()}
     ${lutrin([['auto', 'Auto', 'autoTeam'], ['elements', 'Éléments', 'teamInfo'], ['equipes', 'Équipes', 'teamSets']])}
     ${rest.length ? `<div class="bench" id="banc" aria-label="Échos obtenus">${rest.map((m) => { const sp = byId(m.id); return `<button class="${S.team.includes(m.id) ? 'in' : ''}" data-act="mon" data-id="${m.id}" data-rar="${sp.rarity}" aria-label="${esc(sp.name)}, niveau ${P.levelOf(m)}${S.team.includes(m.id) ? ', dans l\'équipe' : ''}">${bust(sp, m.shiny)}<small class="num">${P.levelOf(m)}</small></button>`; }).join('')}</div>` : '<div class="empty">Personne pour l\'instant.<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>'}${rest.length ? march() : ''}</div>`;
   const b = $('#banc', view); if (b) b.scrollLeft = left; troupeDrag(view);

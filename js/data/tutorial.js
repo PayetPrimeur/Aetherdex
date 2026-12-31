@@ -10,7 +10,7 @@ export const TIPS = [
   { id: 'cercle', when: (c) => world(c) && c.near === 'cercle', at: '#prompt', text: 'Le Cercle réveille l\'écho des héros tombés.' },
   { id: 'appel', when: (c) => c.view === 'spheres' && !c.dialog && c.sees('.pulls'), at: '.pulls', text: 'Une clé, un appel. Dix d\'un coup, c\'est plus de chances d\'un héros rare.' },
   { id: 'pitie', when: (c) => c.view === 'spheres' && !c.dialog && Object.values(c.S.mons).length > 0 && c.sees('.pity'), at: '.pity', text: 'Jauge pleine : le meilleur est garanti.' },
-  { id: 'equipe', when: (c) => c.view === 'collection' && !c.dialog && c.sees('.troupe'), at: '.troupe', text: 'Cinq combattent : deux devant pour protéger, trois derrière.' },
+  { id: 'equipe', when: (c) => c.view === 'collection' && !c.dialog && c.sees('.rangs'), at: '.rangs', text: 'Cinq combattent : deux devant pour protéger, trois derrière.' },
   { id: 'collection', when: (c) => c.view === 'collection' && !c.dialog && c.sees('#banc'), at: '#banc button', text: 'Touche un héros pour le renforcer.' },
   { id: 'fiche', when: (c) => c.dialog && c.sees('.hero-s .hold'), at: '.hero-s .hold', text: 'L\'or le fait monter de niveau. C\'est le plus simple pour devenir plus fort.' },
   { id: 'pieces', when: (c) => c.dialog && c.sees('.ring8'), at: '.ring8 .col', text: 'Huit pièces donnent la force.' },

@@ -159,3 +159,5 @@ for n, x, y, signet in (('mirabelle', 62, 1034, 0),):          # les mythiques g
     m[:26, :] = np.where(np.abs(np.arange(258) - 129) > 40, 255, m[:26, :]); m[:14] = 255; m[:, :7] = 255; m[:, -7:] = 255
     q = cv2.inpaint(p, m, 7, cv2.INPAINT_TELEA); flou = cv2.GaussianBlur(q, (0, 0), 5); k = cv2.GaussianBlur(m, (0, 0), 2)[..., None] / 255.; q = (q * (1 - k) + flou * k)[2:282]
     Image.fromarray(q.astype(np.uint8)).save(f'{P}/{n}.webp', quality=90, method=6)
+
+objet('epees', Q, (748, 30, 802, 78), petit=60, bas=40, haut=70)
