@@ -29,7 +29,7 @@ with sync_playwright() as p:
             g.evaluate('v=>{window.loin=v}', loin)
             g.evaluate("i=>shoot(i,'#fff',true)", i); g.wait_for_timeout(250); g.evaluate("i=>shoot(i,'#fff',false)", i); a = grab(); g.evaluate("i=>shoot(i,'#000',false)", i); k = grab()
             al = np.clip(1 - ((a - k) / np.maximum(w0 - b0, 1)).mean(2), 0, 1); al[al < 0.04] = 0; rgb = np.clip((k - b0 * (1 - al[..., None])) / np.maximum(al[..., None], 0.02), 0, 255); im = Image.fromarray(np.dstack([rgb, al * 255]).astype('uint8')); pass
-            if kind == 'p' and loin == 1: im.crop((95, 40, 325, 270)).resize((230, 230)).save(f'art/rendus/{key}-buste.webp', quality=84)
+            if kind == 'p' and loin == 1: im.crop((95, 4, 325, 234) if key == 'pnj-heros' else (95, 40, 325, 270)).resize((230, 230)).save(f'art/rendus/{key}-buste.webp', quality=84)
             if kind == 'o' or max((al[:, 0] > .3).sum(), (al[:, -1] > .3).sum(), (al[0] > .3).sum()) < 3: break
         im.save(f'art/rendus/{key}.webp', quality=84)
         print(i, key, round(time.time() - t), flush=True)
