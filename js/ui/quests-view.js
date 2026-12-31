@@ -33,8 +33,8 @@ export function render(view) {
     semaine: () => `<ul class="wall">${Q.WEEKLY.map((q) => quest('weekly', q)).join('')}</ul>`,
     succes: () => `<ul class="wall">${Q.ACHIEVEMENTS.map((a) => { const s = Q.achState(a); return line({ label: a.label, n: s.value, goal: s.goal || a.tiers.at(-1), reward: Q.achReward(s.tier), done: !s.goal, ready: s.ready, act: 'claimAch', attrs: `data-id="${a.id}"` }); }).join('')}</ul>` }[tab];
   const note = tab === 'jour' ? duration(secondsToMidnight()) : tab === 'semaine' ? activeEvents().map((e) => e.label).join(' · ') : '';
-  view.innerHTML = `<div class="mural"><div class="tabs3">${Object.entries(TABS).map(([k, t]) => `<button data-act="qTab" data-k="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
-    <div class="pin">${body()}</div><div class="foot"><small>${note}</small>${ready ? `<button class="btn main" data-act="claimAll">Tout prendre (${ready})</button>` : ''}</div></div>`;
+  view.innerHTML = `<div class="tableau plein"><div class="onglets quatre">${Object.entries(TABS).map(([k, t]) => `<button data-act="qTab" data-k="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div>
+    <div class="feuillet"><div class="defile ${tab === 'histoire' ? 'recit' : ''}">${body()}</div>${note || ready ? `<div class="foot"><small>${note}</small>${ready ? `<button class="btn main" data-act="claimAll">Tout prendre (${ready})</button>` : ''}</div>` : ''}</div></div>`;
 }
 action('journal', () => { tab = 'histoire'; if (root) render(root); action.run('go', { to: 'quetes' }); });
 action('dayQuests', () => { tab = 'jour'; if (root) render(root); action.run('go', { to: 'quetes' }); });

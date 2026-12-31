@@ -55,7 +55,7 @@ with sync_playwright() as p:
         wait(560); J("$('.arrival')?.click()"); wait(420)
 
     # Journal : mêmes quêtes partout
-    tap('#compass'); t('journal',where()=='quetes' and J("return [...document.querySelectorAll('.tabs3 button')].length")==4); tap('[data-act=qTab][data-k=jour]'); n=J("return document.querySelectorAll('.poster-q.ready').length"); J("A.run('claimAll')"); wait(700); t('gain unique',J("return document.querySelectorAll('.poster-q.ready').length")==0,n); J("N.leaveAll()"); wait(2600); t('alerte retirée',J("return $('#compass .pip').hidden"))
+    tap('#compass'); t('journal',where()=='quetes' and J("return [...document.querySelectorAll('.onglets button')].length")==4); tap('[data-act=qTab][data-k=jour]'); n=J("return document.querySelectorAll('.poster-q.ready').length"); J("A.run('claimAll')"); wait(700); t('gain unique',J("return document.querySelectorAll('.poster-q.ready').length")==0,n); J("N.leaveAll()"); wait(2600); t('alerte retirée',J("return $('#compass .pip').hidden"))
     # Récompenses : collecter, double appui
     tap('#dock [data-to=hameau]'); tap('.lieu[data-k=recompenses]'); a=J("return S.res.gold"); J("$('#view [data-act=chest].btn').click();$('#view [data-act=chest].btn').click()"); wait(700); t('coffre ouvert une fois',J("return S.res.gold")>a); tap('#dialog .btn.main'); t('butin refermé',where()=='arene' and dlg() is None,dlg()); J("N.leaveAll()"); wait()
     # Briser : annuler puis double validation

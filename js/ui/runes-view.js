@@ -11,7 +11,7 @@ import { ownedList } from '../systems/progression.js';
 import { $, action, ask, img, resIco, openDialog, closeDialog, monCard, more, chips, refreshDialog } from './dom.js';
 import { toast } from './toasts.js';
 import { runeImg } from './stage-art.js';
-import { orb } from './collection-view.js';
+import { OUTIL, lutrin } from './collection-view.js';
 
 let root = null, shown = 40, current = null;
 const f = { kind: '', rarity: '', state: '' };
@@ -22,7 +22,7 @@ const sel = (k, label, opts) => chips('runeFilter', k, label, opts, f[k]);
 
 export function render(view) {
   root = view;
-  view.innerHTML = `<div class="smith one"><div class="bag"><div id="rlist"></div></div><div class="bagbar">${orb('sort', 'Trier', 'runeTools')}${orb('hammer', 'Recycler', 'mass')}</div></div>`;
+  view.innerHTML = `<div class="tableau plein"><div class="feuillet"><div class="defile" id="rlist"></div></div>${lutrin([['trier', 'Trier', 'runeTools'], [OUTIL.marteau, 'Recycler', 'mass']])}</div>`;
   draw();
 }
 function draw() {
