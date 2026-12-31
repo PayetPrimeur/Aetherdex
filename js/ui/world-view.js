@@ -34,6 +34,7 @@ import * as Exp from '../systems/expedition.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { openExpedition } from './expedition-view.js';
 import { tale, talk, look, speech } from './talk-view.js';
+import * as Atlas from './atlas.js';
 import * as Explore from './explore-view.js';
 import { toast } from './toasts.js';
 import { FOLK, HERO, foeLook } from './folk.js';
@@ -592,16 +593,21 @@ function veilOf() {
   for (let u = 0; u < n * n * 1.3; u++) { const a = Math.sin(u * 12.9898) * 43758.5453, b = Math.sin(u * 78.233) * 12543.123, x = (a - Math.floor(a)) * n, y = (b - Math.floor(b)) * n, i = Math.floor(x), j = Math.floor(y); if (!grid[j * n + i]) continue; const r = k * (0.8 + (u % 7) * 0.2), g2 = t.createRadialGradient(x * k - r * 0.25, y * k - r * 0.4, 0, x * k, y * k, r); g2.addColorStop(0, 'rgba(255,255,255,.75)'); g2.addColorStop(0.6, 'rgba(236,236,255,.35)'); g2.addColorStop(1, 'rgba(150,152,205,0)'); t.fillStyle = g2; t.fillRect(x * k - r, y * k - r, r * 2, r * 2); }
   return c;
 }
-const veilUrl = () => veilOf().toDataURL();
 const PIN = { f: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11 11M20 4 9 15M6 13l5 5M18 13l-5 5M7 17l-3 3M17 17l3 3"/></svg>', x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M12 3 21 12 12 21 3 12Z"/><path d="M12 8.500 15.500 12 12 15.500 8.500 12Z" fill="currentColor"/></svg>', c: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"><path d="M4 11V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v3ZM4 11h16v8H4ZM12 10v4"/></svg>', g: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V11a7 7 0 0 1 14 0v10M3 21h18M12 12v5M9.500 14.500 12 12l2.500 2.500"/></svg>' };
+/** La carte (js/ui/atlas.js) : le lavis et l'encre là-bas, ici ce qu'on y pose. Les zones encore fermées gardent leur nom, et le palier qui les ouvre. */
+let mapAgain = false;
 function mapHtml() {
-  World.discover();
-  const pos = (o) => `left:${(o.x / W.WIDTH * 100).toFixed(1)}%;top:${(o.y / W.HEIGHT * 100).toFixed(1)}%`, f = World.stagePos(S.campaign.best), pin = (o, k, t) => `<span class="pinm ${k}" role="img" aria-label="${t}" style="${pos(o)}">${PIN[k]}</span>`;
-  const names = W.ZONES.map((z, i) => (World.isOpen(i) ? `<button class="mz" data-act="zoneInfo" data-i="${i}" style="${pos({ x: z.at[0], y: z.at[1] - 240 })}">${z.name}<small>${Explore.zoneLine(i)}</small></button>` : '')).join('');
-  const gates = World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => `<button class="pinm gate-m" data-act="travel" data-id="${l.id}" style="${pos(l)}" aria-label="Voyager vers ${esc(l.name)}">${PIN.g}</button>`).join('');
-  // Au premier affichage, la vue se centre sur le héros
-  setTimeout(() => { const p = $('.atlas .pan'), m = $('.atlas .wmap'); if (p && !p.dataset.set) { p.dataset.set = 1; p.scrollLeft = S.world.x / W.WIDTH * m.offsetWidth - p.clientWidth / 2; p.scrollTop = S.world.y / W.HEIGHT * m.offsetHeight - p.clientHeight / 2; } }, 0);
-  return `<div class="scene atlas"><div class="pan"><div class="wmap"><img src="${artUrl('lieux/carte') || ''}" alt=""><img class="veil-m" src="${veilUrl()}" alt="">${Explore.mapDots().map((s) => pin(s, s.chest ? 'c' : 'x', s.chest ? 'Coffre' : 'Énigme')).join('')}${World.isOpen(World.zoneAt(f.x, f.y)) ? pin(f, 'f', 'Combat') : ''}${gates}${names}<i class="meh" style="${pos(S.world)}"></i></div></div><div class="plate"><h1>Carte</h1>${Explore.worldLine()}</div></div>`;
+  World.discover(); const f = World.stagePos(S.campaign.best), next = World.openCount(), here = { x: S.world.x, y: S.world.y }, pin = (o, k, t) => ({ x: o.x, y: o.y, far: k !== 'f', html: `<span class="pinm ${k}" role="img" aria-label="${t}">${PIN[k]}</span>` });
+  const marks = [
+    ...Explore.mapDots().map((s) => pin(s, s.chest ? 'c' : 'x', s.chest ? 'Coffre' : 'Énigme')),
+    { ...W.CAMP, html: '<span class="lieu-n hameau">Le Hameau</span>' },
+    ...W.ZONES.map((z, i) => ({ x: z.at[0], y: z.at[1] - 240, html: World.isOpen(i) ? `<button class="lieu-n" data-act="zoneInfo" data-i="${i}">${esc(z.name)}<small>${Explore.zoneLine(i)}</small></button>` : `<button class="lieu-n shut ${i === next ? 'next' : ''}" data-vers="1">${esc(z.name)}<small>${i === next ? (S.campaign.best >= z.from ? 'À suivre' : `À suivre : palier ${z.from}`) : `Palier ${z.from}`}</small></button>` })),
+    ...World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => ({ x: l.x, y: l.y, html: `<button class="pinm gate-m" data-act="travel" data-id="${l.id}" aria-label="Voyager vers ${esc(l.name)}">${PIN.g}</button>` })),
+    ...(World.isOpen(World.zoneAt(f.x, f.y)) ? [pin(f, 'f', 'Combat')] : []),
+    { ...here, me: true, html: `<span class="moi" role="img" aria-label="Toi"><img src="${artUrl('rendus/pnj-heros-buste') || ''}" alt=""></span>` },
+  ], again = mapAgain; mapAgain = true;
+  setTimeout(() => Atlas.mount($('.scene.carte'), marks, again), 0);
+  return Atlas.page(marks, Explore.worldLine());
 }
 
 export function init() {
@@ -631,7 +637,7 @@ export function init() {
   });
 }
 action('interact', () => near?.run());
-action('map', () => openDialog(mapHtml, backdrop('foret')));
+action('map', () => { mapAgain = false; openDialog(mapHtml, backdrop('foret')); });
 /** Du coffre au combat : la boussole montre le palier à gagner ; s'il est à deux pas, la préparation s'ouvre. */
 let hunt = false;
 on('battleClosed', () => { hunt = false; });

@@ -3,7 +3,7 @@
 // 50 unités de la carte = 1 mètre ici. Aucune règle de jeu dans ce fichier.
 import * as T from '../vendor/three.module.min.js';
 import { clamp, fbm, lerp, noise, rnd, smooth } from './light.js';
-import { nameOf, toneOf } from './bois.js';
+import { nameOf, toneOf, ROCS } from './bois.js';
 import { FLORA, NOISE, SHADE, uShade, uWorld, painted, sprig, uArena, uDay, uHero, uLeaf, uNz, uOpen, uPace, uTime, uView } from './models.js';
 import { alive, uCape, uInk } from './people.js';
 import { TONS } from './painter.js';
@@ -121,7 +121,7 @@ function forest() {
   for (const q of World.map().props) {
     const t = TREES.has(q.kind), b = BUSH[q.kind], l = LOW[q.kind], turnY = (q.x * 7.3 + q.y * 3.1) % 6.28;
     if (t) { const o = openness(q.x, q.y), far = o < -84; if (far && (q.x + q.y * 3) % 4 < (q.kind === 'saule' ? 2 : 1)) continue; plant(nameOf(q.kind, (q.x + q.y) % 2, far), q.x, q.y, q.s * (q.kind === 'geant' ? 1 : 1.14), ((q.x * 7 + q.y * 3) % 100 - 50) * 0.008, () => toneOf(q.kind), true, null, 0, -0.06); feet.push([q.x, q.y, 105 * q.s]); }
-    else if (ROC[q.kind]) { plant(nameOf('roc', (q.x + q.y) % 2), q.x, q.y, ROC[q.kind] * q.s, q.x % 6, () => toneOf('roc'), true, null, 0, -0.05); feet.push([q.x, q.y, 60 * q.s]); }
+    else if (ROC[q.kind]) { plant(nameOf(ROCS[Math.floor(q.x * 3 + q.y * 7) % 7], Math.floor(q.x + q.y) % 2), q.x, q.y, ROC[q.kind] * q.s, q.x % 6, () => toneOf('roc'), true, null, 0, -0.05); feet.push([q.x, q.y, 60 * q.s]); }
     else if (b) { plant(nameOf(b[0], (q.x + q.y) % 2, openness(q.x, q.y) < -84), q.x, q.y, b[1] * q.s, ((q.x * 7 + q.y * 3) % 100 - 50) * 0.012, () => toneOf(q.kind), true, null, 0, -0.04); feet.push([q.x, q.y, 52 * q.s]); }
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }

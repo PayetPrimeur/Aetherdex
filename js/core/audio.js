@@ -39,6 +39,8 @@ export const sfx = {
   hop(i) { note(330 * 1.122 ** (i % 8), 0.13, { type: 'sine', to: 420 * 1.122 ** (i % 8), vol: 0.26 }); breath(1500, 0.14, 0.18, 700); },
   wood() { note(150 + Math.random() * 40, 0.05, { to: 90, vol: 0.2 }); },
   tap() { note(640, 0.05, { type: 'sine', to: 820, vol: 0.2 }); },
+  /** Le livre qui s'ouvre : la couverture, puis les pages. */
+  page() { note(120, 0.09, { type: 'sine', to: 70, vol: 0.2 }); breath(1800, 0.3, 0.2, 4200); setTimeout(() => breath(2600, 0.22, 0.14, 1500), 210); },
   open() { breath(700, 0.28, 0.2, 2200); note(392, 0.16, { type: 'sine', vol: 0.16 }); note(587, 0.24, { type: 'sine', vol: 0.16, at: 0.06 }); },
   hit(crit) {
     const now = performance.now(); if (now - last < 40) return; last = now;
