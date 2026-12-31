@@ -4,6 +4,7 @@ import * as Story from '../systems/story.js';
 import { S } from '../core/state.js';
 import { sfx } from '../core/audio.js';
 import * as F from '../core/formulas.js';
+import { COMBOS, PRISM } from '../data/types.js';
 import { TYPES, TYPE_KEYS, RARITY, RARITIES, STATS, STAT_LABEL, NATURES } from '../data/types.js';
 import { CLASSES, classOf } from '../data/classes.js';
 import { FX } from '../data/runes-config.js';
@@ -38,11 +39,20 @@ export function synBlock() {
 export const presetBlock = () => `<div class="stack" style="gap:6px">${S.presets.map((p, i) => `<div class="row"><b class="grow">${esc(p.name)}</b><button class="btn line" data-act="presetSave" data-i="${i}">Enregistrer</button><button class="btn" data-act="presetLoad" data-i="${i}" ${p.team ? '' : 'disabled'}>Charger</button></div>`).join('')}</div>`;
 
 /* ---------- L'équipe sur la page : deux cartes à l'avant (en haut, face à l'ennemi, comme en combat), trois à l'arrière. Un appui ouvre la fiche, un glisser échange deux places ---------- */
-const poste = (i) => { const m = S.mons[S.team[i]]; return `<div class="poste t${i}">${m && byId(m.id) ? monCard(m, { act: 'place', extra: `data-i="${i}"` }) : `<button class="card libre" data-act="place" data-i="${i}" aria-label="Place libre, ${F.isFront(i) ? 'avant' : 'arrière'}"><span class="bust"></span><b>+</b></button>`}</div>`; };
-const rangs = () => { const all5 = S.team.map((_, i) => i), rang = (t, l) => `<h2>${t}</h2><div class="rang">${l.map(poste).join('')}</div>`; return `<div class="feuillet"><div class="rangs">${rang('Avant', all5.filter(F.isFront))}${rang('Arrière', all5.filter((i) => !F.isFront(i)))}</div></div>`; };
+const poste = (i) => { const m = S.mons[S.team[i]]; return `<div class="poste t${i}">${m && byId(m.id) ? monCard(m, { act: 'place', extra: `data-i="${i}"`, foot: force(P.monPower(m)) }) : `<button class="card libre" data-act="place" data-i="${i}" aria-label="Place libre, ${F.isFront(i) ? 'avant' : 'arrière'}"><span class="bust"></span><b>+</b></button>`}</div>`; };
+const force = (n) => `<img src="art/livre/epees.webp" alt="Force">${F.fmt(n)}`;
+/** Les synergies en cours, en une ligne : un appui ouvre le détail et ce qu'il manque pour les autres. */
+const liens = () => { const l = P.teamStats().syn.list; return `<button class="liens" data-act="teamInfo" aria-label="Synergies">${l.length ? l.slice(0, 4).map((s) => `<span>${elIco(s.type)}<b>${s.effect.match(/^\+[\d,]+ %/)?.[0] || ''}</b></span>`).join('') : '<span>Aucune synergie</span>'}</button>`; };
+const rangs = () => { const all5 = S.team.map((_, i) => i), rang = (t, l) => `<h2>${t}</h2><div class="rang">${l.map(poste).join('')}</div>`; return `<div class="feuillet"><div class="rangs">${rang('Avant', all5.filter(F.isFront))}${rang('Arrière', all5.filter((i) => !F.isFront(i)))}${liens()}</div><b class="ecart num" id="ecart" aria-live="polite"></b></div>`; };
 action('place', ({ i }) => { if (S.team[Number(i)]) return openMon(S.team[Number(i)]); const b = $('#banc', root); if (!b) return action.run('go', { to: 'spheres' }); b.scrollTo({ left: 0, behavior: 'smooth' }); b.classList.remove('appel'); void b.offsetWidth; b.classList.add('appel'); });
+/** Avant même de lâcher : ce que l'échange change à la force de l'équipe. */
+function ecart(id, i) {
+  const e = $('#ecart'); if (!e) return; if (i == null || S.team[i] === id) { e.className = 'ecart num'; return; }
+  const t = [...S.team], from = t.indexOf(id); if (from >= 0) t[from] = t[i]; t[i] = id; const d = P.teamStatsOf(t).power - P.teamStats().power;
+  e.textContent = `${d >= 0 ? '+' : '−'}${F.fmt(Math.abs(d))}`; e.className = `ecart num on ${d >= 0 ? 'plus' : 'moins'}`;
+}
 /** On déplace un personnage en le faisant glisser vers une autre place. */
-function troupeDrag(view) { const t = view.querySelector('.rangs'); if (!t) return; draggable(view.querySelector('.lineup'), { scroll: '#banc', from: (e) => { const b = e.closest('.rangs [data-i]'), k = e.closest('#banc [data-id]'), id = k ? Number(k.dataset.id) : b && S.team[Number(b.dataset.i)]; return id ? { id, html: bust(byId(id), S.mons[id].shiny), el: k || b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), drop: (id, b) => { if (b != null && S.team[b] !== id) { P.setSlot(b, id); sfx.skill(); render(root); } } }); }
+function troupeDrag(view) { const t = view.querySelector('.rangs'); if (!t) return; draggable(view.querySelector('.lineup'), { scroll: '#banc', from: (e) => { const b = e.closest('.rangs [data-i]'), k = e.closest('#banc [data-id]'), id = k ? Number(k.dataset.id) : b && S.team[Number(b.dataset.i)]; return id ? { id, html: bust(byId(id), S.mons[id].shiny), el: k || b } : null; }, spots: () => [...t.querySelectorAll('[data-i]')].map((el) => ({ i: Number(el.dataset.i), el })), over: ecart, drop: (id, b) => { if (b != null && S.team[b] !== id) { P.setSlot(b, id); sfx.skill(); render(root); } } }); }
 
 /* ---------- Liste ---------- */
 function filtered() {
@@ -82,10 +92,10 @@ const ivoire = (d) => `<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="#f4e
 export const OUTIL = { marteau: ivoire('<path d="M22 19 29 26 12 43Q8 46 5 43 2 40 5 36Z" fill="#d9b98c"/><path d="M17 14 28 4Q38 5 45 17L38 23 34 21 27 28Z"/><path d="M28 4Q38 5 45 17L42 19.500Q36 10 25 6.500Z" fill="#fff6e4"/>'), poincon: ivoire('<path d="M18 5H30V17L27 21V34L24 44 21 34V21L18 17Z"/><path d="M16 3H32V9H16Z" fill="#d9b98c"/><path d="M20 11H23V17L22.500 20Z" fill="#fff6e4" stroke="none"/>') };
 export function render(view) {
   root = view;
-  const left = $('#banc', view)?.scrollLeft || 0, rest = P.ownedList().sort((a, b) => S.team.includes(a.id) - S.team.includes(b.id) || P.monPower(b) - P.monPower(a));
+  const left = $('#banc', view)?.scrollLeft || 0, own = P.ownedList(), rest = own.filter((m) => !only || byId(m.id).types.includes(only)).sort((a, b) => S.team.includes(a.id) - S.team.includes(b.id) || P.monPower(b) - P.monPower(a));
   view.innerHTML = `<div class="tableau lineup">${rangs()}
-    ${lutrin([['auto', 'Auto', 'autoTeam'], ['elements', 'Éléments', 'teamInfo'], ['equipes', 'Équipes', 'teamSets']])}
-    ${rest.length ? `<div class="bench" id="banc" aria-label="Échos obtenus">${rest.map((m) => { const sp = byId(m.id); return `<button class="${S.team.includes(m.id) ? 'in' : ''}" data-act="mon" data-id="${m.id}" data-rar="${sp.rarity}" aria-label="${esc(sp.name)}, niveau ${P.levelOf(m)}${S.team.includes(m.id) ? ', dans l\'équipe' : ''}">${bust(sp, m.shiny)}<small class="num">${P.levelOf(m)}</small></button>`; }).join('')}</div>` : '<div class="empty">Personne pour l\'instant.<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>'}${rest.length ? march() : ''}</div>`;
+    ${lutrin([['auto', 'Auto', 'autoTeam'], ['elements', 'Synergies', 'teamInfo'], ['equipes', 'Équipes', 'teamSets']])}
+    ${own.length ? `<div class="tri" role="group" aria-label="Élément"><button data-act="benchEl" data-t="" aria-pressed="${!only}">Tous</button>${TYPE_KEYS.map((t) => `<button data-act="benchEl" data-t="${t}" aria-pressed="${only === t}">${elIco(t)}</button>`).join('')}</div><div class="bench" id="banc" aria-label="Échos obtenus">${rest.map((m) => { const sp = byId(m.id); return `<button class="${S.team.includes(m.id) ? 'in' : ''}" data-act="mon" data-id="${m.id}" data-rar="${sp.rarity}" aria-label="${esc(sp.name)}, niveau ${P.levelOf(m)}${S.team.includes(m.id) ? ', dans l\'équipe' : ''}">${bust(sp, m.shiny)}${elIco(sp.types[0])}<small class="num">${F.fmt(P.monPower(m))}</small></button>`; }).join('')}</div>` : '<div class="empty">Personne pour l\'instant.<br><button class="btn main" data-act="go" data-to="spheres">Invoquer</button></div>'}${own.length ? march() : ''}</div>`;
   const b = $('#banc', view); if (b) b.scrollLeft = left; troupeDrag(view);
 }
 /** Les Échos : toute la collection, obtenus d'un côté, à trouver de l'autre. */
@@ -100,7 +110,22 @@ export const Echos = {
 };
 /** Qui bat qui, en un coup d'œil. */
 const wheel = () => `<div class="wheel6" role="img" aria-label="Feu bat Air, Air bat Terre, Terre bat Eau, Eau bat Feu. Ombre et Lumière se craignent.">${['feu', 'air', 'terre', 'eau', 'feu'].map((t) => `<span>${elIco(t)}<small>${TYPES[t].label}</small></span>`).join('<i>▸</i>')}</div><div class="wheel6">${`<span>${elIco('ombre')}<small>Ombre</small></span><i>◂▸</i><span>${elIco('lumiere')}<small>Lumière</small></span>`}</div>`;
-action('teamInfo', () => openDialog(() => `<h1>Éléments</h1>${wheel()}<h2>Synergies</h2>${synBlock()}${P.resonanceLevel() > 1 ? `<div class="row between"><b>Résonance</b><span class="num">${P.resonanceLevel()}</span></div>` : ''}${more('reso', '<p>Tes cinq plus hauts niveaux élèvent tous les autres, dans la limite de leur rang : c\'est la résonance.</p>')}`));
+/** L'atelier des synergies : ce qui est actif, puis ce qui est à portée et ce qu'il manque. */
+function atelier() {
+  const t = P.teamStats(), n = {}, ids = S.team.filter(Boolean); for (const id of ids) for (const k of new Set(byId(id).types)) n[k] = (n[k] || 0) + 1;
+  const pct = (v) => `+${Math.round(v * 100)} %`, what = (c) => [['dps', 'attaque'], ['gold', 'or'], ['end', 'PV'], ['crit', 'critique']].filter(([k]) => c[k]).map(([k, x]) => `${pct(c[k])} ${x}`).join(', '), l = [];
+  for (const k of TYPE_KEYS) { const c = n[k] || 0; [...F.TYPE_TIERS].reverse().forEach(([need, v], i, a) => { const next = a[i + 1]?.[0] || 9; if (c >= need ? c < next : c >= (i ? a[i - 1][0] : 1)) l.push({ on: c >= need, ico: elIco(k), name: TYPES[k].label, n: Math.min(c, need), need, txt: `${pct(v)} attaque ${TYPES[k].label}` }); }); }
+  for (const c of COMBOS) { const have = c.types.filter((k) => n[k]).length; if (have) l.push({ on: have === c.types.length, ico: c.types.map((k) => `<span class="${n[k] ? '' : 'non'}">${elIco(k)}</span>`).join(''), name: c.label, n: have, need: c.types.length, txt: what(c) }); }
+  const kinds = Object.keys(n).length; l.push({ on: ids.length === F.TEAM_SIZE && kinds >= PRISM.need, ico: '<img src="art/livre/elements.webp" alt="">', name: 'Prisme', n: Math.min(kinds, PRISM.need), need: PRISM.need, txt: `${pct(PRISM.dps)} attaque` });
+  const line = (x) => `<li class="${x.on ? 'on' : ''}"><i>${x.ico}</i><b>${x.name}</b><em>${x.txt}</em><span class="num">${x.n}/${x.need}</span></li>`, on = l.filter((x) => x.on), off = l.filter((x) => !x.on).sort((a, b) => (a.need - a.n) - (b.need - b.n));
+  const roles = Object.entries(ROLES).map(([k, r]) => [r.label, t.members.filter((m) => m.role === k).length]), sum = (k) => t.members.reduce((a, m) => a + m[k], 0);
+  return `<h1>Synergies</h1><div class="bilan"><span><small>Force</small><b class="num">${F.fmt(t.power)}</b></span><span><small>Attaque</small><b class="num">${F.fmt(sum('atk'))}</b></span><span><small>PV</small><b class="num">${F.fmt(sum('hp'))}</b></span><span><small>Défense</small><b class="num">${F.fmt(sum('def'))}</b></span></div>
+    <div class="roles-l">${roles.map(([r, c]) => `<span class="${c ? '' : 'non'}">${r} <b class="num">${c}</b></span>`).join('')}</div>
+    ${on.length ? `<h2>Actives</h2><ul class="syns">${on.map(line).join('')}</ul>` : ''}<h2>À compléter</h2><ul class="syns">${off.map(line).join('')}</ul>
+    <h2>Qui bat qui</h2>${wheel()}${P.resonanceLevel() > 1 ? more('reso', `<p>Résonance ${P.resonanceLevel()} : tes cinq plus hauts niveaux élèvent tous les autres, dans la limite de leur rang.</p>`, 'Résonance') : ''}`;
+}
+action('teamInfo', () => openDialog(atelier));
+let only = ''; action('benchEl', ({ t }) => { only = t; const b = $('#banc'); if (b) b.scrollLeft = 0; if (root) render(root); });
 action('teamSets', () => openDialog(() => `<h1>Équipes</h1>${presetBlock()}`));
 action('listTools', () => openDialog(() => `<h1>Trier</h1><div class="tools">
       ${sel('sort', 'Ordre', [['power', 'Puissance'], ['rarity', 'Rareté'], ['level', 'Niveau'], ['rank', 'Rang'], ['copies', 'Doublons'], ['id', 'Élément']])}</div><button class="btn main full" data-act="close">Voir</button>`));

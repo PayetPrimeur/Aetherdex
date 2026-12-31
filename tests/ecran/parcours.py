@@ -46,6 +46,10 @@ with sync_playwright() as p:
     tap('#dock [data-to=collection]'); wait(500); f=J("return JSON.stringify(S.team)"); a=g.locator('.rangs .t0 .card').bounding_box(); b2=g.locator('.rangs .t3 .card').bounding_box(); c=g.context.new_cdp_session(g); P=lambda q:[{'x':q[0],'y':q[1]}]; A0=(a['x']+a['width']/2,a['y']+a['height']/2); B0=(b2['x']+b2['width']/2,b2['y']+b2['height']/2); c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P(A0)})
     for i in range(1,11): c.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':P((A0[0]+(B0[0]-A0[0])*i/10,A0[1]+(B0[1]-A0[1])*i/10))}); wait(30)
     c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); wait(500); t('glisser échange',J("return JSON.stringify([S.team[3],S.team[1],S.team[2],S.team[0],S.team[4]])")==f,f+J("return JSON.stringify(S.team)")); J("(await import('/js/ui/dom.js')).closeDialogs();N.leaveAll()"); wait()
+    # Synergies : le détail s'ouvre, le tri par élément ne montre que lui, la force affichée est celle de l'équipe
+    tap('#dock [data-to=collection]'); wait(400); tap('.liens'); t('synergies','Synergies' in (dlg() or '') and J("return document.querySelectorAll('.syns li').length")>3); tap('.dlg-x')
+    if H>640: tap('.tri [data-t=feu]'); t('tri par élément',J("const C=await import('/js/data/characters.js');return [...document.querySelectorAll('#banc [data-id]')].every(b=>C.byId(Number(b.dataset.id)).types.includes('feu'))")); tap('.tri [data-t=""]')
+    J("N.leaveAll()"); wait()
     # Échos → manquant, filtre gardé
     tap('#dock [data-to=hameau]'); tap('.lieu[data-k=echos]'); tap('[data-act=scope][data-v=missing]'); tap('.card.locked'); d=J("return [...$('#dialog').querySelectorAll('[data-act]')].map(b=>b.dataset.act).join()"); t('manquant sans équiper',not any(x in d for x in('level','fuse','break','autoAll','toggleTeam')),d); tap('.dlg-x'); t('filtre gardé',J("return $('[data-v=missing]').getAttribute('aria-pressed')")=='true'); J("N.leaveAll()"); wait()
     # Combats : cinq modes, donjons derrière
