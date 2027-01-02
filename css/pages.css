@@ -215,3 +215,4 @@ html body .reliure .moitie { background: url('../art/livre/page-haut.webp') top 
 html body .carte .lieu-n { text-shadow: 0 0 2px #fdf3dc, 0 0 4px #fdf3dc, 0 0 7px #fdf3dc, 0 0 12px #fdf3dc, 0 0 16px #fdf3dc; } html body .carte .lieu-n.shut { color: #57506a; } html body .carte .lieu-n.next { color: #1d2f55; }
 /* Chaque nom est son propre calque : bouger la carte ne redessine ni les textes ni l'ombre du bord */
 .carte .mq { will-change: transform; } .carte::after { box-shadow: none; will-change: transform; background: linear-gradient(90deg, #6d4b3055, #0000 26px calc(100% - 26px), #6d4b3055), linear-gradient(#0000 calc(100% - 30px), #6d4b3044); }
+.carte .moi { width: 50px; height: 50px; background: #dfe3ea; } .carte .moi img { left: -5px; top: 1px; width: 138px; translate: none; }

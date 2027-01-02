@@ -84,31 +84,32 @@ export function tick(dt, p, moving, banner) {
 /* ---------- Le gué : on pose le pied sur la première pierre, et on saute jusqu'à l'autre rive ---------- */
 let leap = null;
 export const leaping = () => !!leap;
-/** Hauteur, étirement et bras du héros en plein saut. */
-export const air = () => (leap && leap.t < 1 ? { h: Math.sin(leap.t * 3.14) * 40, arm: -1.5 * Math.sin(leap.t * 3.14), sy: 1 + 0.1 * Math.sin(leap.t * 3.14) } : leap ? { h: 0, arm: 0, sy: 0.9 } : { h: 0, arm: 0, sy: 1 });
+/** Le héros en pleine foulée : hauteur, appui (il fléchit puis repousse) et avancée de la foulée (1 = un pas, un pied après l'autre). */
+export const air = () => { if (!leap) return { h: 0, arm: 0, sy: 1 }; const f = leap.wait > 0, k = f ? 1 - leap.wait / leap.land : leap.t, s = Math.sin(k * Math.PI); return f ? { h: 0, arm: 0, sy: 1 - 0.085 * s, stride: leap.i + 0.72 + 0.56 * k } : { h: 4 * k * (1 - k) * leap.top, arm: -0.6 * s, sy: 1 + 0.03 * s, stride: leap.i + 0.28 + 0.44 * k }; };
 /** Commence la traversée si le héros marche vers les pierres. */
 export function tryLeap(p, dx, dy) {
   if (leap || depthOf(p.x, p.y) < -44) return false;
   const on = deckAt(p.x, p.y, 14); if (on?.b.kind !== 'gue') return false;
   const l = World.stones(on.b), back = on.k > 0.5, list = back ? [...l].reverse() : l, goal = on.b.banks[back ? 0 : 1], from = on.b.banks[back ? 1 : 0];
   if ((goal.x - from.x) * dx + (goal.y - from.y) * dy <= 0) return false;
-  leap = { path: [{ x: p.x, y: p.y }, ...list, goal], i: 0, t: 0, wait: 0 }; return true;
+  const path = [{ x: p.x, y: p.y }, ...list, goal]; if (Math.hypot(path[1].x - p.x, path[1].y - p.y) < 26) path.splice(1, 1); leap = { path, i: 0, t: 0, wait: 0, land: 0.1 }; aim(); return true;
 }
+/** Chaque bond dure et monte selon la distance : on garde son élan d'une pierre à l'autre. */
+function aim() { const a = leap.path[leap.i], b = leap.path[leap.i + 1], d = Math.hypot(b.x - a.x, b.y - a.y); leap.time = Math.min(0.46, Math.max(0.25, d / 190)); leap.top = Math.min(30, 9 + d * 0.2); }
 /** Avance d'un pas de temps. Renvoie le sens du saut à l'écran. */
 export function leapOn(p, dt) {
-  const a = leap.path[leap.i], b = leap.path[leap.i + 1];
-  if (leap.wait > 0) { leap.wait -= dt; if (leap.wait <= 0) { leap.i++; leap.t = 0; if (leap.i >= leap.path.length - 1) { leap = null; World.move(p, 0, 0); } } return 0; }
-  leap.t = Math.min(1, leap.t + dt / 0.34); p.x = a.x + (b.x - a.x) * leap.t; p.y = a.y + (b.y - a.y) * leap.t;
+  if (leap.wait > 0) { leap.wait -= dt; if (leap.wait > 0) return 0; const over = -leap.wait; leap.wait = 0; leap.i++; leap.t = 0; if (leap.i >= leap.path.length - 1) { leap = null; World.move(p, 0, 0); return 0; } aim(); dt = over; }
+  const a = leap.path[leap.i], b = leap.path[leap.i + 1]; leap.t = Math.min(1, leap.t + dt / leap.time); p.x = a.x + (b.x - a.x) * leap.t; p.y = a.y + (b.y - a.y) * leap.t;
   if (leap.t >= 1) {
-    const last = leap.i === leap.path.length - 2; leap.wait = last ? 0.1 : 0.07; sfx.hop(leap.i); haptic();
-    if (!last) { b.dip = 1; ripples.push({ x: b.x, y: b.y + 6, t: 0.2 }); if (!calm.matches) for (let k = 0; k < 7; k++) bits.push({ x: b.x + rnd(-14, 14), y: b.y + 6, h: 4, vx: rnd(-70, 70), vh: rnd(60, 130), g: 420, c: '#d6fbff', r: rnd(1.5, 3), d: 0.55, t: 0 }); }
+    const last = leap.i === leap.path.length - 2; leap.wait = leap.land = last ? 0.05 : 0.11; sfx.hop(leap.i); haptic();
+    if (!last) { b.dip = 1; ripples.push({ x: b.x, y: b.y + 6, t: 0.2 }); if (!calm.matches) for (let k = 0; k < 5; k++) bits.push({ x: b.x + rnd(-14, 14), y: b.y + 6, h: 4, vx: rnd(-60, 60), vh: rnd(50, 100), g: 420, c: '#d6fbff', r: rnd(1, 2), d: 0.5, t: 0 }); }
   }
   return b.x - a.x;
 }
 /** Ajoute la petite faune à la scène : au sol, debout, et par-dessus la nuit. */
 export function scene(g, items, floors, solid = null) {
   if (solid) { solid.flies(flies.map((f) => ({ x: f.x, y: f.y, h: f.h + 34, c: f.c, s: f.s, t: clock, a: Math.sin(clock * 0.6 + f.s) * 2 }))); for (const b of birds) solid.place('oiseau', b.x, b.y, 1.1, Math.atan2(b.vx, b.vy || 1), b.h); for (const f of fish) { const k = f.t / 0.8; solid.place('poisson', f.x + f.v * f.t, f.y, 1.2, Math.sign(f.v || 1) * 1.57, Math.sin(k * 3.14) * 46); } }
-  for (const r of ripples) floors.push([() => { const k = r.t / 1.6; g.globalAlpha = (1 - k) * 0.7; g.strokeStyle = '#d6fbff'; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, 8 + k * 34, 0, 7); g.stroke(); g.globalAlpha = 1; }, r.x, r.y]);
+  for (const r of ripples) floors.push([() => { const k = r.t / 1.6; g.globalAlpha = (1 - k) ** 2 * 0.45; g.strokeStyle = '#e6fbff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(r.x, r.y, 12 + k * 30, 9 + k * 22, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }, r.x, r.y]);
   if (!solid) for (const f of fish) items.push([f.y, () => { const k = f.t / 0.8, x = f.x + f.v * f.t, y = f.y - Math.sin(k * 3.14) * 46, a = (k - 0.5) * 2.4 * Math.sign(f.v || 1); g.save(); g.translate(x, y); g.scale(Math.sign(f.v) || 1, 1); g.rotate(Math.abs(a) * Math.sign(k - 0.5)); g.fillStyle = '#bfe9ff'; g.beginPath(); g.ellipse(0, 0, 12, 5, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-10, 0); g.lineTo(-19, -6); g.lineTo(-19, 6); g.fill(); g.restore(); }, f.x]);
   if (!solid) for (const f of flies) items.push([f.y, () => { const k = Math.abs(Math.sin(clock * 11 + f.s)), y = f.y - f.h; g.fillStyle = f.c; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(f.x + s * 4.2 * k, y - 2, 4.6 * k + 0.6, 5.4, s * 0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(f.x + s * 3 * k, y + 4, 3 * k + 0.4, 3.4, 0, 0, 7); g.fill(); } g.fillStyle = '#2a2233'; g.fillRect(f.x - 0.9, y - 5, 1.8, 11); }, f.x]);
   if (!solid) for (const b of birds) items.push([b.y, () => { const y = b.y - b.h, k = Math.sin(b.t * 17) * 8, d = Math.sign(b.vx); g.fillStyle = b.c; g.beginPath(); g.ellipse(b.x, y, 8, 4.4, 0, 0, 7); g.fill(); g.beginPath(); g.arc(b.x + d * 7, y - 3, 3.4, 0, 7); g.fill(); g.beginPath(); g.moveTo(b.x - 4, y); g.lineTo(b.x - d * 5, y - 5 - k); g.lineTo(b.x + 5, y - 1); g.fill(); g.beginPath(); g.moveTo(b.x - d * 7, y); g.lineTo(b.x - d * 15, y - 2); g.lineTo(b.x - d * 7, y + 3); g.fill(); }, b.x]);
