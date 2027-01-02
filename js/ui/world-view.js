@@ -143,7 +143,7 @@ function update(dt) {
   }
   me.moving = Math.hypot(dx, dy) > 0.08; if (me.moving !== walking) document.body.classList.toggle('walking', walking = me.moving);
   if (me.moving) {
-    const want = W.SPEED * dt, got = World.move(p, dx * want, dy * want);
+    const want = W.SPEED * Explore.rush() * dt, got = World.move(p, dx * want, dy * want);
     const side = dx * cam.cos + dy * cam.sin;               // gauche ou droite à l'écran
     if (Math.abs(side) > 0.15) me.dir = side > 0 ? 1 : -1;
     const was = me.step; me.step += got / 26;
@@ -186,6 +186,7 @@ const DO = {
 /** La bulle reste collée à ce qu'elle désigne : à droite s'il y a la place, sinon à gauche. */
 function placeBubble() {
   const el = $('#prompt'); if (!near || el.hidden) return;
+  if (near.pin) { const q = C.project(near.pin.x, near.pin.y, 0); if (!q) return; const w = el.offsetWidth, h = el.offsetHeight; el.classList.remove('left'); el.style.transform = `translate(${Math.max(6, Math.min(VW - w - 6, q.x - w / 2)).toFixed(1)}px, ${Math.max(70, Math.min(VH - h - 120, q.y)).toFixed(1)}px)`; return; }
   const o = C.project(near.sx ?? near.x, near.sy ?? near.y, near.view || near.gate ? 74 : near.foe ? 80 : near.npc ? 72 : 46); if (!o) return;
   const w = el.offsetWidth, h = el.offsetHeight, gap = (near.view || near.gate ? 52 : near.foe ? 58 : 34) * o.s, left = o.x + gap + w > VW - 8 && o.x - gap - w > 4, x = Math.max(6, Math.min(VW - w - 6, left ? o.x - gap - w : o.x + gap)), y = Math.max(70, Math.min(VH - h - 120, o.y - h * 0.62));
   el.classList.toggle('left', left); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -361,7 +362,7 @@ function draw3d(dt) {
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
   for (const l of lids) { l.t += dt; three.place(['tresor1', 'tresor2', 'tresor3', 'tresor'][Math.min(3, Math.floor(l.t * 11))], l.x, l.y, l.k * (l.t > 1.5 ? Math.max(0.01, 1 - (l.t - 1.5) * 4) : 1), 0.15); } while (lids[0]?.t > 1.75) lids.shift();
   for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.gx, l.gy, 700)) three.place('m' + l.id, l.gx, l.gy);
-  Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, mark, project: C.project });
+  Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, ruban: three.ruban, mark });
   living(inside); for (const t of W.PLACES) if (inside(t.x, t.y, 480)) putPlace(t);
   for (const v of Villagers.tick(dt, p, three.health().level > 1 ? 5 : 8)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
@@ -384,7 +385,7 @@ function draw3d(dt) {
   row.sort((a, b) => b.q.v - a.q.v);
   for (const o of row) { C.stand(g, dpr, o.x, o.y, o.q); o.fn(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); for (const fn of overs) fn(); Alive.over(g);
-  if (Explore.carried()) { const q = C.project(p.x, p.y); if (q) { C.stand(g, dpr, p.x, p.y, q); three.place('xi_' + Explore.carried(), p.x, p.y, 0.8, 0, 108); } }
+  { const o = Explore.carried(); if (o) three.place(o.key, p.x, p.y, o.s, 0, 122); }
   hud(p, tags);
 }
 
@@ -422,7 +423,7 @@ function draw() {
   if (!duel) { Alive.scene(g, items, floors); }
   Land.bridges(items, lights);
   if (!duel) for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
-  if (!duel) Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
+  if (!duel) Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark });
   for (const l of World.landmarks) if ((duel ? !Duel.inArena(l.x, l.y) : World.isOpen(l.zone)) && inside(l.gx, l.gy, 400)) { items.push([l.gy - 8, () => baked(Art.markArt(l.id), l.gx, l.gy, 3), l.gx, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
   const full = chest().full, quests = readyCount();
   for (const t of duel ? [] : things()) {
@@ -451,7 +452,7 @@ function draw() {
       lights.push([t.x, t.y, 170, 0.8, 40]);
     }
   }
-  const jump = Alive.air(), hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y - World.lift(p.x, p.y), 96, me.dir, hop(me.step, me.moving) + jump.h, me.moving ? me.step : null, jump); if (Explore.carried()) baked(Art.siteArt('i_' + Explore.carried()), p.x, p.y - 86); };
+  const jump = Alive.air(), hero = () => { sprite(Art.actor(Art.heroLook(S.hero.cls)), p.x, p.y - World.lift(p.x, p.y), 96, me.dir, hop(me.step, me.moving) + jump.h, me.moving ? me.step : null, jump);  };
   let scene = null;
   if (duel) { scene = Duel.layers(g, dpr); items.push(...scene.items); lights.push(...scene.lights); } else {
     items.push([p.y, hero, p.x]); lights.push([p.x, p.y, 420, 1, 20]);

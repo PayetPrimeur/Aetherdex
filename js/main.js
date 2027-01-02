@@ -13,6 +13,7 @@ import { motes, unveil, resLabel, $, action, bindActions, brief, closeDialog, cl
 import { backdrop } from './ui/stage-art.js';
 import { initToasts, toast } from './ui/toasts.js';
 import * as World from './ui/world-view.js';
+import { inShade } from './ui/explore-view.js';
 import { turn } from './ui/livre.js';
 import * as Nav from './ui/nav.js';
 import * as Hameau from './ui/hameau-view.js';
@@ -105,7 +106,7 @@ let last = 0;
 function guide() {
   const t = performance.now(), dt = Math.min(0.1, (t - last) / 1000); last = t;
   Prologue.frame(dt); Coach.frame();
-  if (!Prologue.playing()) Coach.watch(dt, { view: current, near: World.nearId(), dialog: !!document.querySelector('dialog[open]'), busy: document.hidden || !!document.querySelector('.curtain, #intro[open], #summon[open], body.talking') });
+  if (!Prologue.playing()) Coach.watch(dt, { view: current, near: World.nearId(), shade: inShade(), dialog: !!document.querySelector('dialog[open]'), busy: document.hidden || !!document.querySelector('.curtain, #intro[open], #summon[open], body.talking') });
 }
 /** Premiers pas : le guide (coach.js) explique la suite, chose par chose. */
 function arrive() {

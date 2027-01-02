@@ -3,6 +3,7 @@
 import * as W from '../data/world-config.js';
 import LAND from '../data/land.js';
 import * as City from '../data/city.js';
+import { KINDS, SITES } from '../data/explore-config.js';
 
 /** Bosquet d'un point : grandes taches irrégulières d'environ 1000 de large, jamais deux semblables côte à côte. */
 export function groveAt(x, y) {
@@ -37,11 +38,13 @@ function open() {
   /** Point au bord du sentier principal, à d du milieu. */
   const beside = (zone, t, d) => { const a = along(zone, t - 0.02), b = along(zone, t + 0.02), p = along(zone, t), n = dist(a, b) || 1; return { x: Math.round(p.x - (b.y - a.y) / n * d), y: Math.round(p.y + (b.x - a.x) / n * d) }; };
   // La ville (data/city.js) se pose sur la carte : sol dégagé, forêt repoussée, arbres de jardin, rues à la place des anciens sentiers
-  const field = grid(LAND.field), C = City.CITY, TALL = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin', 'sapin', 'erable', 'saule', 'peuplier', 'geant']), kept = props.filter((p) => City.ring(p.x, p.y) > (TALL.has(p.kind) && p.y > C.y + 500 ? 1.3 : 1.075));   // rien de haut au sud : la caméra regarde par là
+  const field = grid(LAND.field), C = City.CITY, TALL = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin', 'sapin', 'erable', 'saule', 'peuplier', 'geant']), BULKY = new Set(['buisson', 'hortensia', 'rosier', 'baies', 'bruyere', 'rocher']), kept = props.filter((p) => City.ring(p.x, p.y) > (TALL.has(p.kind) && p.y > C.y + 500 ? 1.3 : 1.075));   // rien de haut au sud : la caméra regarde par là
   for (let j = Math.floor((C.y - C.b * 1.3) / GRID); j <= Math.min(NY - 1, (C.y + C.b * 1.3) / GRID); j++) for (let i = Math.floor((C.x - C.a * 1.3) / GRID); i <= (C.x + C.a * 1.3) / GRID; i++) { const o = (1.045 - City.ring(i * GRID, j * GRID)) * C.b, k = j * NX + i; field[k] = Math.max(field[k], Math.min(260, o)); }
   kept.push(...City.GREEN.map((g) => ({ kind: g.kind, x: Math.round(City.CENTER.x + g.x), y: Math.round(City.CENTER.y + g.y), s: g.s, v: g.v })));
   // Un parvis devant chaque monument géant : la forêt s'écarte autour de lui, on n'en fait pas le tour par derrière
   for (const z of W.ZONES) { const s = LAND.slots[`mark-${z.id}`], x = s.x + z.landmark.at[0], y = s.y + z.landmark.at[1], far = (px, py) => Math.hypot(px - x, (py - y) * (py < y ? 2.6 : 1)); for (let j = Math.floor((y - 300) / GRID); j <= (y + 520) / GRID; j++) for (let i = Math.floor((x - 520) / GRID); i <= (x + 520) / GRID; i++) { const k = j * NX + i, o = 430 - far(i * GRID, j * GRID); if (o > -60) field[k] = Math.max(field[k], Math.min(180, o)); } for (let i = kept.length - 1; i >= 0; i--) { const p = kept[i], d = Math.hypot(p.x - x, p.y - y); if (d < 330 || (TALL.has(p.kind) && p.y > y && d < 1000 && Math.abs(p.x - x) < 470) || (d < 430 && TALL.has(p.kind))) kept.splice(i, 1); } }
+  // Chaque mécanisme se voit en entier : rien dessus, aucun arbre juste au sud
+  for (const s of SITES) { const q = LAND.slots[s.id], R = KINDS[s.kind].room; for (let i = kept.length - 1; i >= 0; i--) { const p = kept[i], dx = Math.abs(p.x - q.x), dy = p.y - q.y; if (Math.hypot(dx, dy) < R * 0.98 || (TALL.has(p.kind) && dx < R + 170 && dy > -90 && dy < R + 620) || (BULKY.has(p.kind) && dx < R + 30 && dy > 0 && dy < R + 90)) kept.splice(i, 1); } }
   const roads = trails.filter((t) => !t.spur); for (const w of City.WAYS) { if (w.key === 'nord' || w.key === 'est') continue; const l = []; for (let i = 0; i < w.pts.length - 1; i++) { const [a, b] = [w.pts[i], w.pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 36)); for (let k = 0; k < n; k++) l.push({ x: City.CENTER.x + a[0] + (b[0] - a[0]) * k / n, y: City.CENTER.y + a[1] + (b[1] - a[1]) * k / n }); } roads.push({ zone: -1, w: w.w, spur: w.key, pts: l }); }
   return { field, wet: grid(LAND.wet), rivers: LAND.rivers.map((r) => ({ w: r.w, pts: pts(r.pts).map((p, i) => ({ ...p, w: r.wide[i] })) })), bridges: LAND.bridges.map(line), trails: roads, discs: LAND.discs.filter((d) => d.key !== 'camp'), slots: { ...LAND.slots, ...City.SPOTS }, props: kept, nodes: LAND.nodes, glows: LAND.glows, along, beside };
 }

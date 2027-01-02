@@ -1,42 +1,42 @@
-// Exploration : puzzles, énigmes, trésors, lucioles et récompenses de complétion. Les positions sont calculées dans systems/explore.js.
+// Exploration : puzzles, trésors, lucioles et récompenses de complétion. Les positions sont calculées dans systems/explore.js.
 import { ZONES } from './world-config.js';
 
 export const GLOWS = 8;                                   // lucioles perdues par zone
 /** États d'un lieu : absent = jamais vu, 0 = vu, 1 = coffre à ouvrir, 2 = terminé. */
 export const SEEN = 0, OPENABLE = 1, DONE = 2;
 
-/** Tout se joue sur la carte, avec le personnage : aucune fenêtre. room = rayon à laisser libre autour. */
+/** Tout se joue sur la carte, avec le personnage : aucune fenêtre. room = rayon à laisser libre autour.
+ *  Six mécanismes de pierre pâle et d'or (refaits le 2 janv. à la demande de Romain). Les clés ne changent pas : les parties gardent ce qui est déjà fini. */
 export const KINDS = {
-  echo:     { room: 150, verb: 'Écouter' },               // marcher sur les pierres dans l'ordre entendu
-  course:   { room: 110, verb: 'Allumer' },               // rattraper les feux avant la fin du temps
-  dalles:   { room: 150 },                                // marcher une seule fois sur chaque dalle
-  miroirs:  { room: 200 },                                // tourner les statues pour guider le rayon
-  offrande: { room: 160 },                                // porter le bon objet sur l'autel
-  statues:  { room: 205, verb: 'Recommencer' },           // pousser les statues sur les socles
+  echo:     { room: 150, verb: 'Tourner' },               // les anneaux : aligner la rainure d'or, du cœur jusqu'au bord
+  course:   { room: 110, verb: 'Réveiller' },             // l'esprit : cueillir les étoiles qu'il sème, elles font courir plus vite
+  dalles:   { room: 150, verb: 'Tourner' },               // les canaux : mener l'eau de la source à la fleur
+  miroirs:  { room: 200, verb: 'Tourner' },               // les miroirs : un rayon doit traverser tous les cristaux
+  offrande: { room: 160 },                                // la balance : trouver le poids juste
+  statues:  { room: 205 },                                // les ombres : se placer, lanterne en main, là où elles tombent juste
 };
 export const KIND_KEYS = Object.keys(KINDS);
 export const CELL = 62;
 
-/** Noms par zone, dans l'ordre de KIND_KEYS, puis l'énigme de l'autel : une phrase, et l'objet attendu. */
+/** Noms par zone, dans l'ordre de KIND_KEYS. */
 const TEXT = {
-  lisiere: [['Le Cercle des murmures', 'La Ronde de la lisière', 'Le Dallage oublié', 'Les Porteurs de lune', 'L\'Autel des sapins', 'Les Dormeurs de pierre'], 'Compte mes cercles, tu sauras mon âge.', 'souche'],
-  souches: [['Le Chœur de bois', 'La Danse des souches', 'Les Pas du bûcheron', 'Les Veilleurs tournants', 'L\'Autel du vieux tronc', 'Les Rois déplacés'], 'Donne-moi à boire et je meurs.', 'feu'],
-  gue:     [['Les Pierres mouillées', 'Les Feux du marais', 'Le Gué étroit', 'Les Phares noyés', 'L\'Autel de l\'eau', 'Les Passeurs figés'], 'Je bois par le pied et je m\'ouvre au soleil.', 'fleur'],
-  cairns:  [['Les Quatre veilleurs', 'La Course des cairns', 'Le Chemin du doyen', 'Les Regards de pierre', 'L\'Autel des passants', 'Les Géants couchés'], 'Chaque passant me fait grandir d\'une pierre.', 'cairn'],
-  cendres: [['Les Braises qui chantent', 'La Flamme en fuite', 'La Cour brûlée', 'Les Torches muettes', 'L\'Autel de cendre', 'Les Gardes éteints'], 'On m\'enferme pour que je guide.', 'lanterne'],
-  seuil:   [['Les Cristaux accordés', 'Les Lueurs du seuil', 'Le Pas de givre', 'Les Miroirs blancs', 'L\'Autel sans nom', 'Les Derniers debout'], 'J\'ai des dents, et je ne mords que les serrures.', 'cle'],
+  lisiere: ['L\'Astrolabe moussu', 'L\'Esprit de la lisière', 'Le Jardin sans eau', 'Les Trois miroirs', 'La Balance des sapins', 'Les Ombres longues'],
+  souches: ['Les Cernes du temps', 'La Danse des souches', 'La Source cachée', 'Le Rayon perdu', 'La Balance du bûcheron', 'Le Cadran des souches'],
+  gue:     ['La Roue des marées', 'Le Follet du marais', 'Les Rigoles du gué', 'Les Phares noyés', 'La Balance du passeur', 'Les Ombres de l\'eau'],
+  cairns:  ['Le Calendrier de pierre', 'La Course des cairns', 'La Fontaine du doyen', 'Les Regards de pierre', 'La Balance des noms', 'Le Cercle des veilleurs'],
+  cendres: ['La Roue des saisons', 'La Flamme en fuite', 'Le Verger assoiffé', 'Les Torches muettes', 'La Balance de cendre', 'Les Ombres du verger'],
+  seuil:   ['L\'Horloge du seuil', 'La Dernière étoile', 'Les Veines de givre', 'Les Miroirs blancs', 'La Balance sans nom', 'Le Pas de l\'aube'],
 };
-export const ITEMS = ['souche', 'feu', 'fleur', 'cairn', 'lanterne', 'cle'];
-export const SITES = ZONES.flatMap((z, zone) => KIND_KEYS.map((kind, i) => ({ id: `${z.id}-${kind}`, zone, kind, name: TEXT[z.id][0][i] })));
-export const riddleOf = (site) => ({ text: TEXT[ZONES[site.zone].id][1], item: TEXT[ZONES[site.zone].id][2] });
+export const SITES = ZONES.flatMap((z, zone) => KIND_KEYS.map((kind, i) => ({ id: `${z.id}-${kind}`, zone, kind, name: TEXT[z.id][i] })));
 
 /** Difficulté par zone (0 à 5). */
 export const LEVEL = {
-  echo: (z) => 3 + Math.ceil(z / 2),                      // longueur de la suite : 3 à 6
-  course: (z) => ({ n: 5 + Math.floor(z / 2), slack: 2.1 - z * 0.1 }),
-  dalles: (z) => ({ w: z < 2 ? 3 : 4, h: z < 4 ? 3 : 4, holes: z % 2 }),
-  miroirs: (z) => 2 + Math.ceil(z / 2),                   // statues sur le trajet : 2 à 5
-  statues: (z) => ({ boxes: z < 1 ? 1 : z < 4 ? 2 : 3, rocks: z < 2 ? 1 : 3, pushes: 6 + 2 * z }),
+  echo: (z) => ({ rings: z < 3 ? 3 : 4, linked: z < 1 ? 1 : z < 3 ? 2 : 3, turns: 5 + z }),   // linked : leviers qui entraînent aussi l'anneau voisin
+  course: (z) => ({ n: 5 + Math.floor(z / 2), share: 0.52 + z * 0.04, speed: 1.22 + z * 0.04, life: 3 - z * 0.12 }),      // n : feux du parcours (tools/terre.mjs), part des étoiles à cueillir, vitesse de l'esprit (1 = le héros), durée d'une étoile
+  dalles: (z) => ({ w: z < 2 ? 3 : 4, h: z < 4 ? 3 : 4, least: 5 + z }),                         // least : longueur du cours d'eau
+  miroirs: (z) => ({ mirrors: 3 + Math.floor(z / 2), lures: z < 1 ? 0 : 1, crystals: z < 2 ? 1 : 2, prism: z > 2 }),
+  offrande: (z) => ({ n: z < 2 ? 4 : z < 4 ? 5 : 6, pick: z < 3 ? 2 : 3, max: 7 + z }),
+  statues: (z) => ({ stones: 3, rounds: z < 2 ? 1 : z < 4 ? 2 : 3 }),
 };
 
 /** Paliers de complétion d'une zone. */

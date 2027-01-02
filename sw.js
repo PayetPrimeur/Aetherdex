@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-5b1c57eb3c';
+const CACHE = 'aetherdex-8576c03a5a';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -430,6 +430,7 @@ const FILES = [
  "js/ui3d/colosses.js",
  "js/ui3d/costume.js",
  "js/ui3d/decor.js",
+ "js/ui3d/enigmes.js",
  "js/ui3d/light.js",
  "js/ui3d/liorelle.js",
  "js/ui3d/load.js",
