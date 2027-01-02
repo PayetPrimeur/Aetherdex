@@ -3,6 +3,7 @@ import { S, changed } from '../core/state.js';
 import { emit } from '../core/events.js';
 import { randInt } from '../core/rng.js';
 import * as W from '../data/world-config.js';
+import * as City from '../data/city.js';
 import * as T from './terrain.js';
 import { EXTRAS } from '../data/zones-config.js';
 import { idleRates } from '../core/formulas.js';
@@ -28,11 +29,11 @@ export function stagePos(stage) {
   const i = W.ZONES.findLastIndex((z) => stage >= z.from), z = W.ZONES[i], next = W.ZONES[i + 1];
   const n = next ? next.from - z.from : 25, k = next ? stage - z.from : (stage - z.from) % n;
   // Jamais sur l'eau : le groupe attend un peu plus loin.
-  let t = 0.17 + 0.66 * (n > 1 ? k / (n - 1) : 1); for (let j = 0; j < 14; j++, t += t > 0.8 ? -0.012 : 0.012) { const p = along(i, t); if (T.depthOf(p.x, p.y) < -150) return p; }
+  let t = 0.17 + 0.66 * (n > 1 ? k / (n - 1) : 1); for (let j = 0; j < 14; j++, t += t > 0.8 ? -0.012 : 0.012) { const p = along(i, t); if (T.depthOf(p.x, p.y) < -150 && !City.inCity(p.x, p.y, 1.25)) return p; }
   return along(i, t);
 }
 /** Monument de chaque zone, caché dans sa clairière. L'avoir trouvé permet d'y revenir depuis la carte. */
-export const landmarks = W.ZONES.map((z, zone) => { const p = slot(`mark-${z.id}`); return { zone, id: z.id, name: z.landmark.name, x: p.x, y: p.y - 30, r: 66 }; });
+export const landmarks = W.ZONES.map((z, zone) => { const p = slot(`mark-${z.id}`); return { zone, id: z.id, name: z.landmark.name, x: p.x, y: p.y - 30, gx: p.x + z.landmark.at[0], gy: p.y + z.landmark.at[1], walls: z.landmark.walls }; });
 
 /* ---------- Rangement par cases : on ne regarde que ce qui est autour ---------- */
 const BIN = 256, binOf = (x, y) => Math.floor(y / BIN) * 64 + Math.floor(x / BIN);
@@ -50,7 +51,12 @@ export function propsIn(x0, y0, x1, y1, fn) {
 }
 
 /* ---------- Déplacement ---------- */
-const fixed = [...W.PLACES.flatMap((p) => W.WALLS[p.id].map(([x, y, r]) => ({ x: p.x + x, y: p.y + y, r }))), ...W.HAMLET.filter((h) => h[5]).map(([, x, y, , , r]) => ({ x: W.CAMP.x + x, y: W.CAMP.y + y, r })), ...landmarks];
+const fixed = [...W.PLACES.flatMap((p) => W.WALLS[p.id].map(([x, y, r]) => ({ x: p.x + x, y: p.y + y, r }))), ...landmarks.flatMap((l) => l.walls.map(([x, y, r]) => ({ x: l.gx + x, y: l.gy + y, r })))];
+/** Maisons et remparts : des rectangles tournés ; on glisse le long. */
+function houses(p) {
+  if (!City.inCity(p.x, p.y, 1.2)) return;
+  for (const b of City.BOXES) { const dx = p.x - b.x, dy = p.y - b.y; if (dx * dx + dy * dy > (b.r + 30) ** 2) continue; const u = dx * b.c - dy * b.s, v = dx * b.s + dy * b.c, eu = b.w + 12 - Math.abs(u), ev = b.d + 12 - Math.abs(v); if (eu <= 0 || ev <= 0) continue; const su = eu < ev ? Math.sign(u) * eu || eu : 0, sv = eu < ev ? 0 : Math.sign(v) * ev || ev; p.x += su * b.c + sv * b.s; p.y += -su * b.s + sv * b.c; }
+}
 /** Obstacles qui bougent : statues à pousser, piliers des épreuves. Remplis par l'écran d'exploration. */
 export const moving = [];
 const allowed = (x, y) => x > 130 && y > 130 && x < W.WIDTH - 130 && y < W.HEIGHT - 130 && isOpen(zoneAt(x, y));
@@ -66,6 +72,7 @@ export function move(p, dx, dy) {
   };
   propsIn(x - 60, y - 60, x + 60, y + 60, (o) => { if (W.PROP_R[o.kind]) push(o, W.PROP_R[o.kind] * o.s); });
   for (const o of fixed) push(o, o.r);
+  if (City.inCity(x, y, 1.2)) { for (const o of City.ROUNDS) push(o, o.r); const q = { x, y }; houses(q); houses(q); x = q.x; y = q.y; }
   for (const o of moving) push(o, o.r);
   // La rivière ne se traverse que par ses passages.
   if (T.depthOf(x, y) > -14) {
@@ -124,7 +131,7 @@ export function discover() {
 /** Monuments trouvés : on peut y voyager. */
 export const found = (id) => S.world.marks.includes(id);
 export function meet(l) { if (found(l.id)) return false; S.world.marks.push(l.id); changed('world'); emit('key'); return true; }
-export function travel(id) { const l = landmarks.find((k) => k.id === id); if (!l || !found(id) || !isOpen(l.zone)) return false; S.world.x = l.x; S.world.y = l.y + 120; move(S.world, 0, 0); changed(); return true; }
+export function travel(id) { if (id === 'ville') { S.world.x = W.SPAWN.x; S.world.y = W.SPAWN.y; move(S.world, 0, 0); changed(); return true; } const l = landmarks.find((k) => k.id === id); if (!l || !found(id) || !isOpen(l.zone)) return false; S.world.x = l.x; S.world.y = l.y + 120; move(S.world, 0, 0); changed(); return true; }
 
 /* ---------- Ramassage ---------- */
 export function readyIn(node, now = Date.now()) {

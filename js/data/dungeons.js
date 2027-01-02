@@ -1,4 +1,4 @@
-// Les modes du campement. tries : essais par jour ; une défaite n'en coûte pas, sauf au raid. Un nouveau donjon = une entrée ici + son cas dans rewards() (systems/combat.js).
+// Les modes de jeu. tries : essais par jour ; une défaite n'en coûte pas, sauf au raid. Un nouveau donjon = une entrée ici + son cas dans rewards() (systems/combat.js).
 export const DUNGEONS = {
   forge: {
     label: 'Équipement', desc: 'Pièces d\'équipement et éclats. Chaque pièce a ses propres jets.',

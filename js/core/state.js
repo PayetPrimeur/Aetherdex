@@ -109,6 +109,8 @@ export function hydrate(raw) {
   const st = obj(r.story), ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((k) => typeof k === 'string' && /^[a-z0-9-]{2,30}$/.test(k)))].slice(0, 500);
   const nats = (v, max) => [...new Set((Array.isArray(v) ? v : []).filter((k) => Number.isInteger(k) && k >= 0 && k <= max))];
   s.story = { done: ids(st.done), on: ids([st.on])[0] || null, found: nats(st.found, 20), bosses: nats(st.bosses, 9).filter((k) => k > 0), tales: Object.fromEntries(TALES.map((t) => [t.who, Math.min(t.steps.length, Math.floor(num(obj(st.tales)[t.who])))]).filter(([, n]) => n > 0)) };
+  // Les quêtes de la ville (2 janv. 2027) sont arrivées avant d'autres : une partie commencée ne les refait pas
+  { const d = s.story.done, past = (q) => d.includes(q) || s.story.on === q; if (past('compagnons') || past('sentier')) for (const q of past('sentier') ? ['ville', 'lampes'] : ['ville']) if (!d.includes(q)) d.push(q); }
   if (s.hero.cls && !unlocked(s.hero.cls, s.story.done)) s.hero.cls = START_CLASS;
   s.res = like({ ...base.res, essence: 0, poincons: 0 }, r.v < 4 ? { cles: 0, ...r.res } : r.res);
   if (r.res.exp === undefined) s.res.exp = Math.round(num(r.res.gold) / 2);   // avant l'expérience, l'or payait tout le niveau

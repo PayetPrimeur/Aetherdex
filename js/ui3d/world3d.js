@@ -12,6 +12,7 @@ import * as Decor from './decor.js';
 import * as Spells from './spells.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
+import * as City from '../data/city.js';
 import { ROUTE, SENTE, depthOf, openness } from '../systems/terrain.js';
 import { PITCH } from '../ui/camera.js';
 
@@ -43,9 +44,15 @@ export function height(x, y) {
 function pathMap() {
   const N = 4096, c = document.createElement('canvas'), g = c.getContext('2d'), k = N / W.WIDTH, { trails, discs } = World.map(); c.width = c.height = N; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round';
   const line = (t, w, a) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w * k; g.beginPath(); t.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.y * k)); g.stroke(); };
-  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) line(t, (t.main ? ROUTE * 1.9 : t.w <= 50 ? 84 : SENTE * 1.9) * s, a * (t.main ? 1 : 0.8)); }
-  for (const d of discs) { const r = d.r * (d.key === 'camp' ? 0.72 : 0.62) * k, q = g.createRadialGradient(d.x * k, d.y * k, 0, d.x * k, d.y * k, r); q.addColorStop(0, `rgba(255,255,255,${d.key === 'camp' ? 0.85 : 0.6})`); q.addColorStop(0.6, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((d.x - d.r) * k, (d.y - d.r) * k, d.r * 2 * k, d.r * 2 * k); }
+  for (const [s, a] of [[1.5, 0.16], [1.25, 0.24], [1, 0.4], [0.72, 0.6]]) { for (const t of trails) if (!t.spur) line(t, (t.main ? ROUTE * 1.9 : t.w <= 50 ? 84 : SENTE * 1.9) * s, a * (t.main ? 1 : 0.8)); }
+  for (const d of discs) { const r = d.r * 0.62 * k, q = g.createRadialGradient(d.x * k, d.y * k, 0, d.x * k, d.y * k, r); q.addColorStop(0, `rgba(255,255,255,${d.key === 'camp' ? 0.85 : 0.6})`); q.addColorStop(0.6, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((d.x - d.r) * k, (d.y - d.r) * k, d.r * 2 * k, d.r * 2 * k); }
   const t = new T.CanvasTexture(c); t.flipY = false; t.format = T.RedFormat; return t;
+}
+/** Le pavé de la ville : rouge = rues et places (bord doux), vert = tout près du pavé. Une image qui couvre juste la ville. */
+const TOWN = { x: City.CITY.x - City.CITY.a * 1.08, y: City.CITY.y - City.CITY.b * 1.16, w: City.CITY.a * 2.16, h: City.CITY.b * 2.24 };
+function paveMap() {
+  const N = 512, a = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = TOWN.x + (i + 0.5) / N * TOWN.w, y = TOWN.y + (j + 0.5) / N * TOWN.h, r = City.ring(x, y), d = r > 1.07 ? 200 : City.pave(x, y); a.set([clamp(0.5 - d / 120) * 255 * smooth(1.07, 1.01, r), clamp(1 - Math.abs(d) / 60) * 255, r < 1.05 ? 255 : 0, 255], (j * N + i) * 4); }
+  const t = new T.DataTexture(a, N, N); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Ombre douce au pied des arbres et des rochers : elle les ancre au sol. */
 function footMap(feet) {
@@ -60,13 +67,21 @@ function fieldMap() {
 }
 
 function ground(paths, field, feet) {
-  const mat = new T.MeshLambertMaterial(); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uNz, uShade, uWorld, uClear: uArena, paths: { value: paths }, field: { value: field }, feet: { value: feet } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
-    s.fragmentShader = `varying vec3 vW; uniform sampler2D paths, field, feet;\n${SHADE}${NOISE}` + s.fragmentShader.replace('#include <color_fragment>', `{ vec2 p = vW.xz, u = p/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)}); vec2 bord = (vec2(gn(p*.34), gn(p*.34 + 40.)) - .5)*1.5 + (vec2(gn(p*1.3 + 9.), gn(p*1.3 + 70.)) - .5)*.35; vec4 f = texture2D(field, u); float o = f.r*255. - 160., w = f.g*255. - 160.;
+  const mat = new T.MeshLambertMaterial(); mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uNz, uShade, uWorld, uClear: uArena, pave: { value: paveMap() }, paths: { value: paths }, field: { value: field }, feet: { value: feet } }); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
+    s.fragmentShader = `varying vec3 vW; uniform sampler2D paths, field, feet, pave;\n${SHADE}${NOISE}
+  float hz(vec2 v) { return fract(sin(dot(v, vec2(12.99,78.23)))*4375.85); }
+  /* Pavés : en cercles sur les places, en rangs décalés dans les rues ; joints fins, chaque pierre a sa teinte */
+  vec3 dalles(vec2 p, out float joint) { vec3 best = vec3(0.); float in0 = 0.; ${Object.values(City.SQUARES).map(([x, y, r]) => `if (distance(p, vec2(${((City.CENTER.x + x) * M).toFixed(2)}, ${((City.CENTER.y + y) * M).toFixed(2)})) < ${(r * M).toFixed(2)}) { best = vec3(${((City.CENTER.x + x) * M).toFixed(2)}, ${((City.CENTER.y + y) * M).toFixed(2)}, ${(r * M).toFixed(2)}); in0 = 1.; }`).join(' ')}
+    vec2 id, c; vec2 sz; float band = 0.; if (in0 > .5) { vec2 q = p - best.xy; float r = length(q), row = floor(r/.44), n = max(6., floor(6.2832*(row + .5)*.44/.56)), t = (atan(q.y, q.x)/6.2832 + .5)*n + hz(vec2(row, 3.)); id = vec2(floor(t), row + 50.*best.z); c = vec2(fract(t) - .5, fract(r/.44) - .5); sz = vec2(.56, .44); float e = best.z/.44 - row; band = step(1., e)*step(e, 3.) + step(abs(mod(row, 8.) - 4.), .5); }
+    else { vec2 q = p + (vec2(gn(p*.35), gn(p*.35 + 30.)) - .5)*.7; float row = floor(q.y/.4), t = q.x/.62 + hz(vec2(row, 1.)); id = vec2(floor(t), row); c = vec2(fract(t) - .5, fract(q.y/.4) - .5); sz = vec2(.62, .4); }
+    vec2 d = (.5 - abs(c))*sz; float edge = min(d.x, d.y) - .03*gn(p*5.); joint = smoothstep(.012, .05, edge); float h = hz(id), g = hz(id + 7.); vec3 col = mix(vec3(.5,.435,.37), vec3(.72,.62,.49), h); col = mix(col, vec3(.43,.4,.47), step(.78, g)*.75); col = mix(col, vec3(.4,.34,.42), band*.8); col *= vec3(.86,.84,.83)*(.93 + .16*smoothstep(-.5, .5, c.y*-1. + c.x*-.5)); return col; }
+` + s.fragmentShader.replace('#include <color_fragment>', `{ vec2 p = vW.xz, u = p/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)}); vec2 bord = (vec2(gn(p*.34), gn(p*.34 + 40.)) - .5)*1.5 + (vec2(gn(p*1.3 + 9.), gn(p*1.3 + 70.)) - .5)*.35; vec4 f = texture2D(field, u); float o = f.r*255. - 160., w = f.g*255. - 160.;
       float a = gn(p*.9)*.6 + gn(p*2.3)*.4, b = gn(vec2(p.x*7. + p.y*2., p.y*1.6 - p.x*.5)), e = gn(p*11.), big = gn(p*.13 + 7.)*.65 + gn(p*.31)*.35;
       vec3 herbe = mix(vec3(.05,.165,.095), vec3(.115,.255,.088), smoothstep(.3,.6,big*.6 + a*.4)); herbe = mix(herbe, vec3(.175,.31,.1), smoothstep(.54,.62,big*.55 + a*.45)*.75); herbe = mix(herbe, vec3(.31,.41,.12), smoothstep(.67,.72,big*.55 + a*.45)*.75); herbe = mix(herbe, vec3(.03,.105,.095), smoothstep(-30.,-120.,o)*.75);
       vec3 terre = mix(vec3(.6,.425,.27), vec3(.78,.585,.385), a); terre = mix(terre, vec3(.85,.67,.47), smoothstep(.58,.62,a*.6 + b*.4)*.6); float peb = smoothstep(.74,.8,gn(p*6. + 30.)); terre = mix(terre, terre*vec3(.84,.82,.86), peb*.4);
       float k = smoothstep(.16,.74, texture2D(paths, u + bord/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)})).r + (a - .5)*.34 + (e - .5)*.03); vec3 c = mix(herbe, terre, k); c = mix(c, vec3(.5,.43,.29), smoothstep(-44.,-24.,w + (a - .5)*14.)*.85); c = mix(c, vec3(.13,.24,.24), smoothstep(-14.,14.,w));
-      c *= .9 + .2*a + .1*(b - .5) + .07*(e - .5); c = mix(c, c*vec3(.8,.95,1.02), (1. - k)*smoothstep(.6,.2,a)*.6); c = mix(c, c*vec3(.3,.44,.5), texture2D(feet, u).r*.6); c *= mix(mix(vec3(.36,.5,.6), vec3(.5,.49,.68), k), vec3(1.), ombre(vec3(p.x, 0., p.y))); diffuseColor.rgb = c; }`); };
+      c *= .9 + .2*a + .1*(b - .5) + .07*(e - .5); c = mix(c, c*vec3(.8,.95,1.02), (1. - k)*smoothstep(.6,.2,a)*.6); c = mix(c, c*vec3(.3,.44,.5), texture2D(feet, u).r*.6); vec2 tv = (p - vec2(${(TOWN.x * M).toFixed(2)}, ${(TOWN.y * M).toFixed(2)}))/vec2(${(TOWN.w * M).toFixed(2)}, ${(TOWN.h * M).toFixed(2)}); if (tv.x > 0. && tv.y > 0. && tv.x < 1. && tv.y < 1.) { float pv = texture2D(pave, tv).r + (a - .5)*.1 + (e - .5)*.1, pk = smoothstep(.47,.53,pv); if (pk > .01) { float j; vec3 st = dalles(p, j); st *= .9 + .2*a; vec3 mousse = mix(vec3(.2,.3,.13), vec3(.36,.33,.24), smoothstep(.55,.9,pv)); st = mix(mousse, st, j); st = mix(st, herbe, smoothstep(.72,.5,pv)*smoothstep(.5,.62,b*.5 + e*.5)*.8); st = mix(st, st*vec3(.55,.56,.66), texture2D(feet, u).r*.5); c = mix(c, st, pk); k = max(k, pk); } }
+      c *= mix(mix(vec3(.36,.5,.6), vec3(.5,.49,.68), k), vec3(1.), ombre(vec3(p.x, 0., p.y))); diffuseColor.rgb = c; }`); };
   // Hauteurs calculées une seule fois sur une grille ; les pentes en découlent
   const G = 26, S = 32, Q = G * S + 1, H = new Float32Array(Q * Q), step = W.WIDTH / (Q - 1); for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) H[j * Q + i] = height(i * step, j * step);
   const at = (i, j) => H[Math.min(Q - 1, Math.max(0, j)) * Q + Math.min(Q - 1, Math.max(0, i))], v = new T.Vector3();
@@ -91,6 +106,17 @@ function plant(kind, x, y, s, turnY, mat, cast, part = null, tilt = 0, dy = 0) {
   const id = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`; at.position.set(x * M, height(x, y) + dy, y * M); at.rotation.set(tilt, turnY, tilt * 0.7); at.scale.setScalar(s); at.updateMatrix();
   for (const f of FLORA[kind]) { const m = mat(f.m); if (!m || (part && !part(f.m))) continue; const k = `${id}|${f.g.id}|${m.id}|${cast}`; let p = plots.get(k); if (!p) plots.set(k, p = { g: f.g, m, cast, list: [] }); p.list.push(at.matrix.clone()); }
 }
+/** La ville : murs, toits et mobilier, en séries comme les plantes. */
+function build(key, x, y, s, turnY, sx = 1) {
+  const id = `v${Math.floor(x / 640)},${Math.floor(y / 640)}`; at.position.set(x * M, 0.01, y * M); at.rotation.set(0, turnY, 0); at.scale.set(s * sx, s, s); at.updateMatrix();
+  for (const q of Decor.parts(key)) { const k = `${id}|${q.geometry.id}|${q.material.id}`; let p = plots.get(k); if (!p) plots.set(k, p = { g: q.geometry, m: q.material, cast: q.castShadow, list: [] }); p.list.push(at.matrix.clone()); }
+}
+function town(feet) {
+  const { x: X, y: Y } = City.CENTER; City.HOUSES.forEach((h, i) => { build(h.k.startsWith('maison') ? h.k + (i * 7 + Math.floor(h.x / 90) & 3) : h.k, X + h.x, Y + h.y, 1, h.a); feet.push([X + h.x, Y + h.y, h.w * 1.5]); });
+  for (const [k, x, y, a, s] of City.DRESS) { build(k, X + x, Y + y, s, a); feet.push([X + x, Y + y, k === 'fontaine' || k === 'statues' ? 190 : 42]); if (k === 'reverbere') glowAt.push([X + x, Y + y]); }
+  for (const w of City.WALL) { build(w.k, X + w.x, Y + w.y, 1, w.a, w.k === 'mur' ? w.len * M * 1.02 : 1); feet.push([X + w.x, Y + w.y, 120]); }
+}
+const glowAt = [];
 /** Chaque bouquet de plantes rejoint sa parcelle ; seules les parcelles proches et sorties de la brume sont dans la scène. */
 const lots = [], tiles = [];
 function lot(m) { m.matrixAutoUpdate = false; lots.push({ m, d: -1, x: m.boundingSphere.center.x, z: m.boundingSphere.center.z, r: m.boundingSphere.radius, on: false, shut: false }); }
@@ -127,12 +153,12 @@ function forest() {
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
-  for (const t of World.map().trails) { const half = t.main ? ROUTE : SENTE; for (let i = 2; i < t.pts.length - 1; i++) for (let k = 0; k < (t.main ? 3 : 1); k++) { const p = t.pts[i], n = t.pts[i + 1], a = rnd(6.28), d = rnd(-1.25, 1.25) * half, f = rnd(), l = Math.hypot(n.x - p.x, n.y - p.y) || 1, x = p.x + (n.x - p.x) * f - (n.y - p.y) / l * d, y = p.y + (n.y - p.y) * f + (n.x - p.x) / l * d; if (depthOf(x, y) > -46 || rnd() > (t.main ? 0.4 : 0.5)) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][(i + k) % 3], x, y, rnd(0.6, 1.05), a, low, false); if (!k && i % 8 === 3) plant(rnd() < 0.5 ? 'RockPath_Round_Thin' : 'RockPath_Round_Small_1', x * 0.4 + p.x * 0.6, y * 0.4 + p.y * 0.6, rnd(0.8, 1.05), a, low, false, null, 0, 0.02); } }
-  for (const p of plots.values()) { const m = new T.InstancedMesh(p.g, p.m, p.list.length); p.list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = p.cast; m.receiveShadow = true; if (p.m.userData.depth) m.customDepthMaterial = p.m.userData.depth; m.computeBoundingSphere(); lot(m); } plots.clear();
+  for (const t of World.map().trails) { if (t.spur) continue; const half = t.main ? ROUTE : SENTE; for (let i = 2; i < t.pts.length - 1; i++) for (let k = 0; k < (t.main ? 3 : 1); k++) { const p = t.pts[i], n = t.pts[i + 1], a = rnd(6.28), d = rnd(-1.25, 1.25) * half, f = rnd(), l = Math.hypot(n.x - p.x, n.y - p.y) || 1, x = p.x + (n.x - p.x) * f - (n.y - p.y) / l * d, y = p.y + (n.y - p.y) * f + (n.x - p.x) / l * d; if (depthOf(x, y) > -46 || rnd() > (t.main ? 0.4 : 0.5) || City.inCity(x, y, 1.04)) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][(i + k) % 3], x, y, rnd(0.6, 1.05), a, low, false); if (!k && i % 8 === 3) plant(rnd() < 0.5 ? 'RockPath_Round_Thin' : 'RockPath_Round_Small_1', x * 0.4 + p.x * 0.6, y * 0.4 + p.y * 0.6, rnd(0.8, 1.05), a, low, false, null, 0, 0.02); } }
+  town(feet); for (const p of plots.values()) { const m = new T.InstancedMesh(p.g, p.m, p.list.length); p.list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = p.cast; m.receiveShadow = true; if (p.m.userData.depth) m.customDepthMaterial = p.m.userData.depth; m.computeBoundingSphere(); lot(m); } plots.clear();
   // Herbe : de vrais brins, fondus dans la couleur du sol
   const herbe = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); herbe.onBeforeCompile = (s) => { Object.assign(s.uniforms, { t: uTime, hero: uHero, uShade, uWorld, uClear: uArena }); s.vertexShader = 'uniform float t; uniform vec3 hero; varying float vO;\n' + SHADE + s.vertexShader.replace('#include <project_vertex>', `vec4 iw = instanceMatrix*vec4(transformed, 1.); float k = uv.y; iw.x += (sin(t*1.7 + iw.x*.55 + iw.z*.4) + .5*sin(t*3.9 + iw.x*1.9))*.06*k; vec2 away = iw.xz - hero.xz; float d = length(away); iw.xz += normalize(away + .001)*smoothstep(1.,.1,d)*.5*k; iw.y -= smoothstep(1.,.1,d)*.22*k; vO = ombre(vec3(iw.x, 0., iw.z)); vec4 mvPosition = modelViewMatrix*iw; gl_Position = projectionMatrix*mvPosition;`); s.fragmentShader = 'varying float vO;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.4,.5,.6), vec3(1.), vO);'); };
   const cells = new Map(), c = new T.Color(), A = new T.Color('#4f8d4f'), B = new T.Color('#b2bd5a'), tufts = [sprig(6, 0.42), sprig(8, 0.6)];
-  for (let i = 0; i < 330000; i++) { const x = rnd(80, W.WIDTH - 80), y = rnd(80, W.HEIGHT - 80), o = openness(x, y); if (o < -105 || depthOf(x, y) > -38 || rnd() > (o > 34 ? 0.34 : 0.42) * (0.4 + noise(x * 0.006, y * 0.006) * 1.3)) continue; const tall = rnd() < 0.22 ? 1 : 0, id = `${Math.floor(x / 760)},${Math.floor(y / 760)},${tall}`; let l = cells.get(id); if (!l) cells.set(id, l = []); l.push([x, y, rnd(tall ? 0.4 : 0.24, tall ? 0.64 : 0.42)]); }
+  for (let i = 0; i < 330000; i++) { const x = rnd(80, W.WIDTH - 80), y = rnd(80, W.HEIGHT - 80), o = openness(x, y); if (o < -105 || depthOf(x, y) > -38 || rnd() > (o > 34 ? 0.34 : 0.42) * (0.4 + noise(x * 0.006, y * 0.006) * 1.3) || (City.inCity(x, y, 1.03) && City.pave(x, y) < 12)) continue; const tall = rnd() < 0.22 ? 1 : 0, id = `${Math.floor(x / 760)},${Math.floor(y / 760)},${tall}`; let l = cells.get(id); if (!l) cells.set(id, l = []); l.push([x, y, rnd(tall ? 0.4 : 0.24, tall ? 0.64 : 0.42)]); }
   for (const [id, l] of cells) { const m = new T.InstancedMesh(tufts[+id.at(-1)], herbe, l.length); l.forEach(([x, y, s], i) => { at.position.set(x * M, height(x, y) - 0.03, y * M); at.rotation.set(0, x % 6.28, 0); at.scale.set(s * 1.15, s, s * 1.15); at.updateMatrix(); m.setMatrixAt(i, at.matrix); m.setColorAt(i, c.copy(A).lerp(B, noise(x * 0.004 + 3, y * 0.004)).multiplyScalar(0.92 + (x % 1) * 0.16)); }); m.computeBoundingSphere(); lot(m); blades.push(m); }
   return feet;
 }
@@ -150,13 +176,14 @@ function bridges() {
 }
 
 /* ---------- Lanternes le long des sentiers ---------- */
-let haloTex, lampPool, torch; const lamps = [];
+let haloTex, lampPool, townPool, torch; const lamps = [];
 function halo(size, color) { if (!haloTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.85)'); r.addColorStop(0.3, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); haloTex = new T.CanvasTexture(c); } const s = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); s.scale.setScalar(size * 2); s.material.toneMapped = false; return s; }
 function lanterns() {
   const post = Decor.lampPost(), pool = lampPool = new T.MeshBasicMaterial({ map: haloTex || (halo(1, '#fff'), haloTex), color: '#ffc46a', transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), disc = new T.PlaneGeometry(5.4, 5.4).rotateX(-Math.PI / 2);
+  for (const [x, y] of glowAt) { const o = new T.Group(), h = halo(0.9, '#ffb95e'), l = new T.Mesh(disc, townPool ||= pool.clone()); h.position.y = 2.67; l.position.y = 0.05; l.scale.setScalar(0.85); o.add(h, l); o.position.set(x * M, 0, y * M); o.userData.g = post; scene.add(o); lamps.push(o); }
   for (const t of World.map().trails.filter((k) => k.main)) for (let i = 9; i < t.pts.length - 6; i += 17) {
     const p = t.pts[i], n = t.pts[i + 1], d = Math.hypot(n.x - p.x, n.y - p.y) || 1, s = (i / 17 | 0) % 2 ? 1 : -1, x = p.x - (n.y - p.y) / d * s * (ROUTE + 34), y = p.y + (n.x - p.x) / d * s * (ROUTE + 34); if (depthOf(x, y) > -60 || openness(x, y) < -60) continue;
-    const o = post.clone(true), h = halo(1.5, '#ffc56b'), l = new T.Mesh(disc, pool); h.position.set(0.7, 1.82, 0); l.position.set(0.7, 0.09, 0); o.add(h, l); o.position.set(x * M, height(x, y), y * M); if (p.x < x) o.rotation.y = Math.PI; o.userData.g = post; scene.add(o); lamps.push(o);
+    if (City.inCity(x, y, 1.06)) continue; const o = post.clone(true), h = halo(1.5, '#ffc56b'), l = new T.Mesh(disc, pool); h.position.set(0.7, 1.82, 0); l.position.set(0.7, 0.09, 0); o.add(h, l); o.position.set(x * M, height(x, y), y * M); if (p.x < x) o.rotation.y = Math.PI; o.userData.g = post; scene.add(o); lamps.push(o);
   }
 }
 
@@ -184,7 +211,7 @@ export function size(w, h) { const L = LEVELS[level]; ratio = Math.min(Math.max(
 const SUN = [new T.Color('#ffe6c0'), new T.Color('#ff9a5c')], SKY = [new T.Color('#a9d3ea'), new T.Color('#c9a5c4')], hz = new T.Color();
 export function hour(jour, soir) {
   renderer.toneMappingExposure = uDay.value = jour; sun.color.copy(SUN[0]).lerp(SUN[1], soir * 0.75); skyL.color.copy(SKY[0]).lerp(SKY[1], soir * 0.7);
-  hz.copy(haze0).lerp(SUN[1], soir * 0.25).lerp(BLEU, (1 - jour) * 0.9); scene.background.copy(hz); scene.fog.color.copy(hz); uLeaf.value.set(sun.color.r * 0.77 + skyL.color.r * 0.534 + 0.17, sun.color.g * 0.77 + skyL.color.g * 0.534 + 0.13, sun.color.b * 0.77 + skyL.color.b * 0.534 + 0.094); if (lampPool) lampPool.opacity = 0.26 + 0.5 * (1 - jour); torch.material.opacity = 0.42 * (1 - jour);
+  hz.copy(haze0).lerp(SUN[1], soir * 0.25).lerp(BLEU, (1 - jour) * 0.9); scene.background.copy(hz); scene.fog.color.copy(hz); uLeaf.value.set(sun.color.r * 0.77 + skyL.color.r * 0.534 + 0.17, sun.color.g * 0.77 + skyL.color.g * 0.534 + 0.13, sun.color.b * 0.77 + skyL.color.b * 0.534 + 0.094); if (lampPool) lampPool.opacity = 0.26 + 0.5 * (1 - jour); Decor.dusk(jour); if (townPool) townPool.opacity = 0.05 + 0.6 * (1 - jour); torch.material.opacity = 0.42 * (1 - jour);
 }
 /** Un dessin posé debout dans le décor, face à la caméra (lieux et monuments pas encore modélisés). */
 /** Un objet du monde : modèle 3D s'il existe, sinon ancien dessin dressé. x, y : unités de la carte. */
@@ -220,7 +247,7 @@ export function render(dt, cam, list, center = null) {
   for (const b of boards.values()) b.visible = b.userData.seen === turn - 1 || b.userData.seen === turn;
   // Même point de vue que la caméra du jeu : inclinaison, recul, focale, et point de fuite décalé
   const x = cam.x * M, z = cam.y * M, D = cam.D * M; camera.aspect = cam.w / cam.h; camera.fov = 2 * Math.atan(cam.h / 2 / cam.F) * 57.29578; camera.position.set(x - cam.sin * D * COS * 1, D * SIN, z + cam.cos * D * COS); camera.up.set(0, 1, 0); camera.lookAt(x, 0, z); camera.setViewOffset(cam.w, cam.h, 0, cam.h / 2 - cam.cy, cam.w, cam.h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  uView.value.set(p.root.position.x, p.root.position.y + 0.9, p.root.position.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = center ? center.open : 0.07; uInk.value = 1.1; uCape.value.set(p.pace * 0.5, 0, uTime.value * (3 + p.pace * 6));
+  uView.value.set(p.root.position.x, p.root.position.y + 0.9, p.root.position.z).applyMatrix4(camera.matrixWorldInverse); uView.value.z *= -1; uOpen.value = center ? center.open : City.inCity(p.root.position.x / M, p.root.position.z / M) ? 0.1 : 0.07; uInk.value = 1.1; uCape.value.set(p.pace * 0.5, 0, uTime.value * (3 + p.pace * 6));
   sun.position.set(x - 15, 30, z - 13); sun.target.position.set(x, 0, z - 3); fill.position.set(x + 5, 9, z + 14); fill.target.position.set(x, 0, z); dust.position.set(x, 0, z); if (turn % 8 === 1) near(x, z, 15 + 24 * camera.aspect);
   for (const l of lamps) { l.visible = !(center && Math.hypot(l.position.x - center.x * M, l.position.z - center.y * M) < 8) && Math.abs(l.position.x - x) < 26 && Math.abs(l.position.z - z) < 40; }
   torch.visible = !center && torch.material.opacity > 0.02; torch.position.set(p.root.position.x, 0.12, p.root.position.z); shadows(); Spells.step(center ? dt : 9, camera); renderer.render(scene, camera);

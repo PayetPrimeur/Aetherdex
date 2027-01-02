@@ -7,7 +7,7 @@ export const TIPS = [
   { id: 'cueillir', when: (c) => world(c) && /^(node|glow)-/.test(c.near || ''), at: '#prompt', text: 'Touche la bulle pour le prendre.' },
   { id: 'menu', when: (c) => world(c) && c.S.story.on, at: '#dock [data-to="hameau"]', text: 'Menu ouvre tous les autres lieux, sans bouger.' },
   { id: 'minicarte', when: (c) => world(c) && c.S.campaign.best > 1 && c.sees('#mini'), at: '#mini', text: 'Le point doré, c\'est ton objectif. Touche pour voir toute la carte.' },
-  { id: 'cercle', when: (c) => world(c) && c.near === 'cercle', at: '#prompt', text: 'Le Cercle réveille l\'écho des héros tombés.' },
+  { id: 'cercle', when: (c) => world(c) && c.near === 'cercle', at: '#prompt', text: 'Le sanctuaire réveille l\'écho des héros tombés.' },
   { id: 'appel', when: (c) => c.view === 'spheres' && !c.dialog && c.sees('.pulls'), at: '.pulls', text: 'Une clé, un appel. Dix d\'un coup, c\'est plus de chances d\'un héros rare.' },
   { id: 'pitie', when: (c) => c.view === 'spheres' && !c.dialog && Object.values(c.S.mons).length > 0 && c.sees('.pity'), at: '.pity', text: 'Jauge pleine : le meilleur est garanti.' },
   { id: 'equipe', when: (c) => c.view === 'collection' && !c.dialog && c.sees('.rangs'), at: '.rangs', text: 'Cinq combattent : deux devant pour protéger, trois derrière.' },

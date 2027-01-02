@@ -1,4 +1,4 @@
-// Le monde de la Dernière Lanterne : une grande forêt vue de haut. Le campement est au sud, les zones l'entourent, la brume couvre celles qui sont fermées.
+// Le monde de la Dernière Lanterne : une grande forêt vue de haut. La ville est au sud (plan dans city.js), les zones l'entourent, la brume couvre celles qui sont fermées.
 // Ajouter une zone = une ligne dans ZONES avec son centre : sentiers, clairières, décor, ennemis et brume se construisent autour (systems/terrain.js).
 export const WIDTH = 27200;
 export const HEIGHT = 27200;
@@ -34,14 +34,14 @@ export const RIVERS = [
   { w: 112, via: [[0, 13000], { zone: 3, t: 0.78 }, { zone: 4, t: 0.8 }, [27200, 11000]] },
   { w: 92, via: [[8600, 9800], { zone: 0, t: 0.24 }, [21200, 27200]] },
 ];
-// from = premier palier de campagne de la zone. at : centre sur la carte. landmark : monument, qui sert aussi de point de voyage.
+// from = premier palier de campagne de la zone. at : centre sur la carte. landmark : monument géant, aussi point de voyage. at : où il se dresse par rapport à sa clairière ; walls : ses murs [dx, dy, rayon].
 export const ZONES = [
-  { id: 'lisiere',  name: 'La Lisière pâle',        from: 1,  at: [13240, 18440], landmark: { name: 'La Porte de sève' } },
-  { id: 'souches',  name: 'Les Souches chantantes', from: 6,  at: [5360, 17360], landmark: { name: 'La Souche-mère' } },
-  { id: 'gue',      name: 'Le Gué sans fond',       from: 11, at: [5540, 8420], landmark: { name: 'La Cloche noyée' } },
-  { id: 'cairns',   name: 'Le Champ des cairns',    from: 21, at: [13960, 10020], landmark: { name: 'Le Doyen assis' } },
-  { id: 'cendres',  name: 'Les Vergers de cendre',  from: 36, at: [22020, 14680], landmark: { name: 'Le Soleil mordu' } },
-  { id: 'seuil',    name: 'Le Seuil blanc',         from: 51, at: [20580, 4840], landmark: { name: 'L\'Arche d\'aurore' } },
+  { id: 'lisiere',  name: 'La Lisière pâle',        from: 1,  at: [13240, 18440], landmark: { name: 'La Porte de sève', at: [-290, -215], walls: [[-200, 0, 80], [200, 0, 80], [0, 45, 125], [-110, 10, 60], [110, 10, 60]] } },
+  { id: 'souches',  name: 'Les Souches chantantes', from: 6,  at: [5360, 17360], landmark: { name: 'La Souche-mère', at: [-145, -320], walls: [[0, 0, 262], [0, 270, 62]] } },
+  { id: 'gue',      name: 'Le Gué sans fond',       from: 11, at: [5540, 8420], landmark: { name: 'La Cloche noyée', at: [285, -240], walls: [[0, 0, 285]] } },
+  { id: 'cairns',   name: 'Le Champ des cairns',    from: 21, at: [13960, 10020], landmark: { name: 'Le Doyen assis', at: [-145, -320], walls: [[0, 0, 282], [-245, 165, 40], [245, 160, 40]] } },
+  { id: 'cendres',  name: 'Les Vergers de cendre',  from: 36, at: [22020, 14680], landmark: { name: 'Le Soleil mordu', at: [0, -425], walls: [[-180, 0, 110], [-60, 20, 130], [60, 20, 130], [190, 20, 115], [120, 130, 75]] } },
+  { id: 'seuil',    name: 'Le Seuil blanc',         from: 51, at: [20580, 4840], landmark: { name: 'L\'Arche d\'aurore', at: [-105, -290], walls: [[-250, -40, 70], [250, -40, 70], [-170, 0, 80], [170, 0, 80], [0, 70, 185]] } },
 ].map((z, i, all) => {
   const b = BIOMES[0], k = i / (all.length - 1), traces = Object.fromEntries(Object.entries(b.traces).map(([t, n]) => [t, n * (0.4 + k * 4)]));
   return { ...z, biome: b.id, ground: b.ground, path: b.path, air: b.air, night: b.night[0].map((v, j) => v + (b.night[1][j] - v) * k), under: traces };
@@ -55,23 +55,19 @@ export const PROP_R = { morsure: 0, soleil: 17, sapinneige: 19, calcine: 15, cha
 /** Versions dessinées de chaque plante, 3 par défaut (js/ui/flora.js). */
 export const VARS = { fleurs: 6, hortensia: 4, rosier: 4, baies: 4, buisson: 4, herbe: 4, spores: 4 };
 export const CAMP = { x: 13600, y: 25200, r: 800 };
-export const SPAWN = { x: CAMP.x, y: CAMP.y + 190 };
-export const HOUSE = 0.8;                                    // taille des bâtiments
-/** Lieux du campement. name : écrit au-dessus du lieu, en un mot simple. view = écran ouvert ; r = collision ; reach = distance d'interaction. */
+export const SPAWN = { x: CAMP.x - 20, y: CAMP.y + 330 };
+/** Lieux de la ville (plan complet dans city.js). name : écrit au-dessus, en un mot simple. view = écran ouvert ; model : son modèle et sa taille (rien = un grand bâtiment du plan) ;
+    spot : où l'on se place pour s'en servir. */
 export const PLACES = [
-  { id: 'lanterne', name: 'Coffre', view: 'arene',      x: 0,    y: -40,    r: 40, spot: [-46, 100] },
-  { id: 'cercle',   name: 'Invoquer', view: 'spheres',    x: -455, y: -440, r: 0 },
-  { id: 'tente',    name: 'Équipe', view: 'collection', x: 575,  y: 90,  r: 56 },
-  { id: 'forge',    name: 'Forge', view: 'equipement', x: -570, y: 205,  r: 46 },
-  { id: 'arche',    name: 'Donjons', view: 'donjons',    x: 500, y: -480,  r: 44 },
-  { id: 'tableau',  name: 'Quêtes', view: 'quetes',     x: 235,  y: 150,  r: 30 },
-].map((p) => ({ ...p, x: CAMP.x + p.x, y: CAMP.y + p.y, r: p.r * HOUSE }));
-/** Le hameau : une place sous l'arbre-lanterne, et des clairières au bout de petits sentiers. [dx, dy, rayon, détour du sentier] */
-export const GLADES = { place: [0, 60, 290, 0], cercle: [-455, -395, 215, 70], arche: [500, -425, 205, -60], tente: [575, 130, 205, 60], forge: [-570, 215, 225, -70], sud: [40, 520, 200, 40], ouest: [-300, 585, 150, 60], est: [385, 560, 150, -60] };
-/** Ce qui fait vivre le hameau : [modèle, dx, dy, angle, échelle, rayon solide]. */
-export const HAMLET = [['maison1', -330, 540, 0.35, 0.8, 100], ['maison2', 420, 515, -0.4, 0.78, 100], ['puits', 60, 560, 0, 1, 34], ['etal', -215, 170, 0.5, 1, 48], ['charrette', -400, 330, 1.9, 0.9, 40], ['lampadaire', -170, -250, 0, 1, 10], ['lampadaire', 255, -250, 0, 1, 10], ['lampadaire', 330, 60, 0, 1, 10], ['lampadaire', -330, 100, 0, 1, 10], ['lampadaire', 60, 350, 0, 1, 10], ['cloture', -690, 330, 0.25, 1, 0], ['cloture', -590, 375, 0.1, 1, 0], ['cloture', -490, 380, -0.15, 1, 0], ['linge', 500, 640, 0.2, 1, 0], ['banc', 130, 215, 2.6, 1, 16], ['banc', -120, 215, -2.7, 1, 16], ['jardin', -200, 640, 0.2, 1, 0], ['jardin', 300, 650, -0.1, 1, 0], ['bois', -720, 160, 0.4, 1, 30], ['tonneaux', -455, 130, 0, 1, 24], ['tonneaux', 700, 200, 1, 1, 24]];
-/** Murs des bâtiments : cercles [dx, dy, rayon] autour du lieu. */
-export const WALLS = { forge: [[28, -95, 78], [112, 8, 34], [-68, 26, 24], [40, 30, 20]], cercle: [[-10, -14, 92]], arche: [[-44, -52, 74], [40, -52, 74]], tente: [[0, -44, 96]], lanterne: [[52, -40, 40], [-46, 14, 40], [-46, 82, 36]], tableau: [[0, 0, 40]] };
+  { id: 'lanterne', name: 'Coffre', view: 'arene',      x: 0,     y: -60,   r: 50, spot: [-76, 210], model: ['blanterne', 1.5] },
+  { id: 'cercle',   name: 'Invoquer', view: 'spheres',  x: -1330, y: -790,  r: 0, spot: [0, 330], model: ['bcercle', 2] },
+  { id: 'tente',    name: 'Équipe', view: 'collection', x: 1300,  y: 150,   r: 20, spot: [0, 20] },
+  { id: 'forge',    name: 'Forge', view: 'equipement',  x: -1462, y: 190,   r: 20, spot: [0, 20] },
+  { id: 'arche',    name: 'Donjons', view: 'donjons',   x: 830,   y: -1060, r: 0, spot: [0, 190], model: ['barche', 1.9] },
+  { id: 'tableau',  name: 'Quêtes', view: 'quetes',     x: 300,   y: 235,   r: 30, model: ['btableau', 1.25] },
+].map((p) => ({ ...p, x: CAMP.x + p.x, y: CAMP.y + p.y }));
+/** Murs des lieux : cercles [dx, dy, rayon] autour du lieu. Ceux des maisons et des remparts sont dans city.js. */
+export const WALLS = { forge: [], tente: [], cercle: [[0, 0, 262]], arche: [[-205, -50, 105], [205, -50, 105], [0, -190, 200], [-300, -40, 60], [300, -40, 60]], lanterne: [[86, -66, 66], [-68, 128, 50]], tableau: [[0, 0, 50]] };
 
 // Ressources à ramasser. every = heures avant de repousser.
 export const NODES = {
