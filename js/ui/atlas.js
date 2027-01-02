@@ -58,6 +58,7 @@ function mist() {
   // Découpé une fois pour toutes sur la côte : rien à recouper à chaque image
   const big = veil = document.createElement('canvas'), g = big.getContext('2d'), e = 1000 / AW; big.width = 1000; big.height = Math.round(AH * e); g.setTransform(e, 0, 0, e, -X0 * e, -Y0 * SY * e); g.clip(shore()); g.imageSmoothingQuality = 'high'; g.drawImage(c, X0, Y0 * SY, AW, AH);
   puffs = []; for (let i = 0; i < 260 && puffs.length < 46; i++) { const x = h(i, 1) * W.WIDTH, y = h(i, 2) * W.HEIGHT, s = 2100 + h(i, 3) ** 2 * 4300, z = World.zoneAt(x, y); if (!shut(x, y) || !shut(x - s * 0.3, y) || !shut(x + s * 0.3, y)) continue; const [a, b] = W.ZONES[z].at; if (Math.hypot(x - a, (y - b + 200) * 1.5) < 1500 + s * 0.45 || puffs.some((p) => Math.hypot(p.x - x, (p.y - y) * 2.4) < (p.s + s) * 0.3)) continue; puffs.push({ x, y, s, flip: h(i, 4) > 0.5 }); }
+  for (let i = 0; i < 60 && puffs.length < 64; i++) { const x = X0 + h(i, 11) * AW, y = Y0 + h(i, 12) * 9000, s = 3200 + h(i, 13) * 3600; if (x < 2500 || puffs.some((p) => Math.hypot(p.x - x, (p.y - y) * 2.2) < (p.s + s) * 0.32)) continue; puffs.push({ x, y, s, flip: h(i, 14) > 0.5 }); }
   puffs.sort((a, b) => a.y - b.y); return veil;
 }
 let shores = null;
@@ -70,8 +71,8 @@ export const page = (marks, foot = '') => `<div class="scene carte"><header><h1>
 export function mount(root, marks, again) {
   if (!root || root.dataset.set) return; root.dataset.set = 1; live?.off(); const cv = root.querySelector('.sol'), q = cv.getContext('2d'), els = [...root.querySelectorAll('.mq')], at = marks.find((m) => m.me) || marks[0];
   let w = 0, hh = 0, dpr = 1, min = 0.01, raf = 0, fly = null, light = false, lag = 0, then = 0, calm = 0;
-  const TOP = 28, size = () => { w = root.clientWidth; hh = root.clientHeight; dpr = light ? 1 : Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = hh * dpr; min = Math.min(w / 30200, (hh - 70) / 46000); };
-  const lock = (v, a, b, span, c) => (b - a <= span * 2 ? c : clamp(v, a + span, b - span)), hold = () => { view.k = clamp(view.k, min, NEAR); view.x = lock(view.x, X0, X1, w / 2 / view.k, MID.x); view.y = lock(view.y, Y0 * SY, Y1 * SY, (hh / 2 - TOP) / view.k, MID.y); };
+  const TOP = 28, size = () => { w = root.clientWidth; hh = root.clientHeight; dpr = light ? 1 : Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = hh * dpr; min = hh > w ? Math.max(w / AW, (hh - 56) / AH) : (hh - 70) / 56000; };
+  const lock = (v, a, b, span, c) => (b - a <= span * 2 ? c : clamp(v, a + span, b - span)), hold = () => { view.k = clamp(view.k, min, NEAR); view.x = lock(view.x, X0, X1, w / 2 / view.k, (X0 + X1) / 2); view.y = lock(view.y, Y0 * SY, Y1 * SY, (hh / 2 - TOP) / view.k, (Y0 + Y1) / 2 * SY); };
   /** Si le téléphone peine pendant un geste, on dessine plus simplement, puis tout redevient net dès qu'on s'arrête. */
   const pace = () => { const t = performance.now(), d = t - then; then = t; if (d < 700) lag = lag * 0.75 + d * 0.25; if (lag > 27 && !light) { light = true; size(); } clearTimeout(calm); if (light) calm = setTimeout(() => { light = false; lag = 0; then = 0; size(); draw(); calm = 0; }, 170); };
   function paint() {
@@ -91,7 +92,7 @@ export function mount(root, marks, again) {
     q.strokeStyle = INK; q.lineWidth = 1.6; for (const b of World.map().bridges) { const a = b.pts[0], c = b.pts.at(-1), x = X((a.x + c.x) / 2), y = Y((a.y + c.y) / 2); if (!seen(x, y, 30) || !World.isOpen(World.zoneAt(a.x, a.y)) || near < 1.6) continue; const g = Math.atan2((c.y - a.y) * SY, c.x - a.x), L = Math.max(7, Math.hypot(c.x - a.x, (c.y - a.y) * SY) * k * 0.5), e = Math.max(3.4, 110 * k); q.save(); q.translate(x, y); q.rotate(g); q.fillStyle = '#c79a62'; q.fillRect(-L, -e, L * 2, e * 2); q.strokeRect(-L, -e, L * 2, e * 2); q.beginPath(); for (let i = -L + 4; i < L; i += 5) { q.moveTo(i, -e); q.lineTo(i, e); } q.lineWidth = 0.9; q.stroke(); q.restore(); q.lineWidth = 1.6; }
     // Montagnes et bosquets, du fond vers l'avant. Les bosquets se remplissent à mesure qu'on s'approche.
     const lv = near < 1.35 ? 0 : near < 2.2 ? 1 : near < 4 ? 2 : 3 - light, px = clamp(10 + (near - 1) * 3.4, 10, 38); let n = 0;
-    const hill = ([x, y, s, v, z]) => { const a = X(x), b = Y(y), m = s * k * 1.12; if (!seen(a, b, m)) return; const c = mount3(v, z), e = h(x, y) > 0.5 ? -1 : 1, t = m * (0.66 + h(y, x) * 0.22); q.save(); q.translate(a, b); q.scale(e, 1); q.drawImage(c, -m / 2, -t * 0.94, m, t); q.restore(); };
+    const hill = ([x, y, s, v, z]) => { const a = X(x), b = Y(y), m = s * k * 1.12; if (!seen(a, b, m)) return; if (z < -1 && s < 1400) return; q.globalAlpha = z < -1 ? 0.5 : 1; const c = mount3(v, z < -1 ? 1 : z), e = h(x, y) > 0.5 ? -1 : 1, t = m * (0.66 + h(y, x) * 0.22); q.save(); q.translate(a, b); q.scale(e, 1); q.drawImage(c, -m / 2, -t * 0.94, m, t); q.restore(); q.globalAlpha = 1; };
     for (const t of trees) { while (n < peaks.length && peaks[n][1] <= t.y) hill(peaks[n++]); if (t.l > lv || !World.isOpen(t.z)) continue; const x = X(t.x), y = Y(t.y); if (!seen(x, y, 30)) continue; const s = px * t.s; q.drawImage(stamp(t.k), x - s / 2, y - s * 0.86, s, s); } while (n < peaks.length) hill(peaks[n++]);
     // Zones fermées : croquis pâle, puis bancs de nuages
     q.globalAlpha = 0.6; q.drawImage(ms, X(X0), Y(Y0), AW * k, AH * k); q.globalAlpha = 1;

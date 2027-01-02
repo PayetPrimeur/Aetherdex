@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, fbm, lerp, noise, rnd, smooth } from './light.js';
 import { nameOf, toneOf, ROCS } from './bois.js';
+import { stone } from './roc.js';
 import { FLORA, NOISE, SHADE, uShade, uWorld, painted, sprig, uArena, uDay, uHero, uLeaf, uNz, uOpen, uPace, uTime, uView } from './models.js';
 import { alive, uCape, uInk } from './people.js';
 import { TONS } from './painter.js';
@@ -139,7 +140,7 @@ function forest() {
 /* ---------- Ponts, passerelles et gués ---------- */
 function bridges() {
   for (const b of World.map().bridges) {
-    if (b.kind === 'gue') { for (const s of World.stones(b)) { const [f] = FLORA.Rock_Medium_2, m = new T.Mesh(f.g, painted('Rocks_Diffuse', { moss: 0.3 })); m.scale.set(0.27, 0.22, 0.27); m.position.set(s.x * M, -0.42, s.y * M); m.rotation.y = s.x; m.castShadow = m.receiveShadow = true; scene.add(m); } continue; }
+    if (b.kind === 'gue') { for (const s of World.stones(b)) { const m = new T.Mesh(stone(0.52, 0.3, 0.44, Math.round(s.x) % 97, { top: 0.82, cut: 8, crown: 2, bevel: 0.07 }), painted('Rocks_Diffuse', { moss: 0.45 })); m.position.set(s.x * M, -0.2, s.y * M); m.rotation.y = s.x; m.castShadow = m.receiveShadow = true; scene.add(m); } continue; }
     const n = b.pts.length, P = (k) => { const f = clamp(k) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i, u = b.pts[i], v = b.pts[i + 1]; return { x: lerp(u.x, v.x, t), y: lerp(u.y, v.y, t), a: Math.atan2(v.x - u.x, v.y - u.y) }; }, len = b.pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - b.pts[i - 1].x, p.y - b.pts[i - 1].y) : 0), 0) + 70, H = (k) => World.rise(b, k) * M + 0.1;
     // Il dépasse un peu sur chaque rive
     const E = (k) => { const e = 35 / len, p = P((k - e) / (1 - 2 * e)), end = k < e ? (k - e) * len : k > 1 - e ? (k - 1 + e) * len : 0; return { x: p.x + Math.sin(p.a) * end, y: p.y + Math.cos(p.a) * end, a: p.a }; }, w = b.w * M;
@@ -202,7 +203,7 @@ function folk(dt, list) {
   for (const f of list) {
     let p = people.get(f.id); if (p && p.key !== f.key) { p.who.dispose(); people.delete(f.id); p = null; }
     if (!p) { const who = alive(f.look, f.idle, f.arme); scene.add(who.root); people.set(f.id, p = { who, root: who.root, key: f.key, face: f.face, tall: (f.tall || 1) * 2.7 }); who.root.traverse((q) => { if (q.isLight) q.layers.enable(1); }); }
-    p.seen = turn; p.root.visible = true; p.root.position.set(f.x * M, Math.max(0, height(f.x, f.y)) * 0 + (f.h || 0) * M, f.y * M); { const t = f.tall || 1; p.root.scale.set(t, t * (p.who.hero ? 1.2 : 1.08), t); } const d = Math.atan2(Math.sin(f.face - p.face), Math.cos(f.face - p.face)); p.face += d * Math.min(1, dt * 11); p.root.rotation.y = p.face; p.lean = (p.lean || 0) + ((f.joy ? -0.34 : f.bow ? 0.62 : p.who.hero ? -0.24 : -0.15 * Math.min(1, p.pace || 0)) - (p.lean || 0)) * Math.min(1, dt * (f.bow || p.lean > 0.05 ? 13 : 5)); p.root.rotation.x = p.lean; if (!!f.joy !== !!p.joy) { p.joy = f.joy; p.root.traverse((q) => { if (q.name === 'arme' || q.name === 'lame') q.visible = !f.joy; }); } p.pace = p.who.move(dt, f.pace || 0); if (f.shot && p.shot !== f.shot.id) { p.shot = f.shot.id; p.who.act(f.shot.clip, f.shot.last, f.shot.stay, f.shot.loop); } p.who.hold(dt); if (f.hide) p.root.visible = false; if (f.tip) p.root.rotation.z = f.tip; else p.root.rotation.z = 0;
+    p.seen = turn; p.root.visible = true; p.root.position.set(f.x * M, Math.max(0, height(f.x, f.y)) * 0 + (f.h || 0) * M, f.y * M); { const t = f.tall || 1; p.root.scale.set(t, t * (p.who.hero ? 1.2 : 1.08) * (f.sy || 1), t); } const d = Math.atan2(Math.sin(f.face - p.face), Math.cos(f.face - p.face)); p.face += d * Math.min(1, dt * 11); p.root.rotation.y = p.face; p.lean = (p.lean || 0) + ((f.joy ? -0.34 : f.bow ? 0.62 : p.who.hero ? -0.24 : -0.15 * Math.min(1, p.pace || 0)) - (p.lean || 0)) * Math.min(1, dt * (f.bow || p.lean > 0.05 ? 13 : 5)); p.root.rotation.x = p.lean; if (!!f.joy !== !!p.joy) { p.joy = f.joy; p.root.traverse((q) => { if (q.name === 'arme' || q.name === 'lame') q.visible = !f.joy; }); } p.pace = p.who.move(dt, f.pace || 0, f.stride); if (f.shot && p.shot !== f.shot.id) { p.shot = f.shot.id; p.who.act(f.shot.clip, f.shot.last, f.shot.stay, f.shot.loop); } p.who.hold(dt); if (f.hide) p.root.visible = false; if (f.tip) p.root.rotation.z = f.tip; else p.root.rotation.z = 0;
   }
   for (const [id, p] of people) if (p.seen !== turn) { p.root.visible = false; if (people.size > 26) { p.who.dispose(); people.delete(id); } }
 }

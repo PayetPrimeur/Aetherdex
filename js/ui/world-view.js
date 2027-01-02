@@ -352,7 +352,7 @@ function draw3d(dt) {
   // Le héros : son regard suit ses pas
   const mx = was ? p.x - was.x : 0, my = was ? p.y - was.y : 0, go = Math.hypot(mx, my), jump = Alive.air(); if (go > 0.4) me.face = Math.atan2(mx, my); was = { x: p.x, y: p.y };
   const sp = speech(); if (sp && sp.who) me.face = Math.atan2(sp.x - p.x, sp.y - p.y);
-  folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, bow: me.bow > 0.14, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
+  folk.push({ id: 'heros', key: 'heros', look: HERO, x: p.x, y: p.y, h: World.lift(p.x, p.y) + jump.h, face: me.face ?? 0, bow: me.bow > 0.14, stride: jump.stride, sy: jump.sy, pace: me.moving ? Math.min(1, go / Math.max(0.001, dt) / W.SPEED) : 0 });
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.place('p' + q.kind, q.x, q.y, q.s, (q.x % 7) * 0.12 - 0.4); });
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
   for (const l of lids) { l.t += dt; three.place(['tresor1', 'tresor2', 'tresor3', 'tresor'][Math.min(3, Math.floor(l.t * 11))], l.x, l.y, l.k * (l.t > 1.5 ? Math.max(0.01, 1 - (l.t - 1.5) * 4) : 1), 0.15); } while (lids[0]?.t > 1.75) lids.shift();
@@ -604,7 +604,7 @@ function mapHtml() {
     ...W.ZONES.map((z, i) => ({ x: z.at[0], y: z.at[1] - 240, html: World.isOpen(i) ? `<button class="lieu-n${Math.hypot(f.x - z.at[0], f.y - z.at[1]) < 2400 ? ' haut' : ''}" data-act="zoneInfo" data-i="${i}">${esc(z.name)}<small>${Explore.zoneLine(i)}</small></button>` : `<button class="lieu-n shut ${i === next ? 'next' : ''}" data-vers="1">${esc(z.name)}<small>${i === next ? (S.campaign.best >= z.from ? 'À suivre' : `À suivre : palier ${z.from}`) : `Palier ${z.from}`}</small></button>` })),
     ...World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => ({ x: l.x, y: l.y, html: `<button class="repere" data-act="travel" data-id="${l.id}" aria-label="Voyager vers ${esc(l.name)}"><img src="${artUrl(`lieux/repere-${l.id}`)}" alt=""><b>${esc(l.name)}</b></button>` })),
     ...(World.isOpen(World.zoneAt(f.x, f.y)) ? [pin(f, 'f', 'Combat')] : []),
-    { ...here, me: true, html: `<span class="moi" role="img" aria-label="Toi"><img src="${artUrl('rendus/pnj-heros-buste') || ''}" alt=""></span>` },
+    { ...here, me: true, html: `<span class="moi" role="img" aria-label="Toi"><img src="${artUrl('ui/hud-portrait') || ''}" alt=""></span>` },
   ], again = mapAgain; mapAgain = true;
   setTimeout(() => Atlas.mount($('.scene.carte'), marks, again), 0);
   return Atlas.page(marks, Explore.worldLine());
