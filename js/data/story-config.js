@@ -7,12 +7,14 @@ export const CHAPTERS = [
     say: ['Rentre chez toi. Si je m\'arrête, la porte s\'ouvre.', 'Cent ans de matins... Je n\'en ai regardé aucun.'] },
 ];
 
-// zone : -1 = campement, sinon rang de la zone. dx, dy : au campement seulement, décalage depuis la Lanterne.
+// zone : -1 = la ville, sinon rang de la zone. dx, dy : en ville seulement, décalage depuis la Lanterne.
 // idle : ce qu'il dit sans quête à donner. [avant, une fois ses quêtes finies, après le retour du matin]
 // cls, el, look : portrait provisoire (tenue de classe, élément, apparence comme dans characters.js).
 export const NPCS = {
   ysee:   { name: 'Ysée',     job: 'Allumeuse',             zone: -1, dx: -112, dy: 212, cls: 'lanternier', el: 'feu', look: 'f 3 carre roux bandeau',
     idle: ['La flamme tient. Tant qu\'elle tient, nous aussi. Tu as mangé, au moins ?', 'Basile faisait des brioches le dimanche. J\'allume son four quand même, ça réchauffe tout le monde.', 'Basile est rentré ! Il a oublié son nom, mais il a demandé où était la farine. Tu te rends compte ?'] },
+  hugon:  { name: 'Hugon',    job: 'Sonneur du beffroi',    zone: -1, dx: 285, dy: -414, cls: 'ferrelune', el: 'air', look: 'm 5 court gris barbe',
+    idle: ['HEIN ? Ah. Non, l\'horloge est pas cassée. Elle attend. C\'est pas pareil.', 'Je les compte tous les soirs, tes lanternes. TOUTES ALLUMÉES. J\'en dors presque.', 'TU L\'AS ENTENDUE ? J\'ai cassé la corde ! Soixante coups ! Ma plus belle corde !'] },
   tobin:  { name: 'Tobin',    job: 'Bûcheron sans forêt',   zone: 0, cls: 'ferrelune', el: 'terre', look: 'm 1 court brun barbe',
     idle: ['411. Il en manque toujours un. Me parle pas, je perds le fil.', '412. Je recompte quand même. Pour le plaisir.', 'J\'ai vu le matin. En entier. C\'est long. J\'ai bien aimé.'] },
   nerine: { name: 'Nérine',   job: 'Accordeuse de souches', zone: 1, cls: 'chanteracine', el: 'terre', look: 'f 2 vagues vert oreilles',
@@ -34,10 +36,18 @@ export const NPCS = {
 // {nom} devient le nom du héros. Une bulle : 110 caractères au plus (vérifié par les tests).
 // Dans tous les cas on revient ensuite parler au personnage.
 export const QUESTS = [
-  /* ---------- Hameau ---------- */
-  { id: 'compagnons', npc: 'ysee', kind: 'mons', goal: 5, title: 'La soupe pour cinq', todo: 'Appelle 5 compagnons au Cercle',
-    ask: ['Te voilà ! Viens t\'asseoir, tu trembles. Moi, c\'est Ysée. Ici, c\'est le dernier hameau encore éclairé.', 'Dehors, il y a la brume. Elle prend les gens. Ils oublient tout, même leur visage, et ils nous attaquent.', 'Mais toi, tu peux réveiller les héros d\'autrefois ! Appelles-en cinq au Cercle, tu veux bien ?'],
+  /* ---------- Hautelampe, la ville du départ ---------- */
+  { id: 'ville', npc: 'ysee', kind: 'find', goal: 4, title: 'Le tour de la ville', todo: 'Visite les 4 lieux de Hautelampe',
+    ask: ['Te voilà ! Tu trembles. Moi, c\'est Ysée. Et ici, c\'est Hautelampe, la dernière ville encore éclairée.', 'Dehors, il y a la brume. Elle prend les gens. Ils oublient tout, même leur visage, et ils nous attaquent.', 'Fais le tour pendant que la soupe chauffe. Le four, les statues, le beffroi, le sanctuaire. Tu me raconteras ?'],
+    spots: ['Le four de Basile. Il est chaud, et il est vide. Sur la porte, un mot : « Je reviens dimanche. »', 'L\'horloge s\'est arrêtée sur six heures. Dessous, quelqu\'un a gravé : « le dernier matin ».', 'Les cinq de la dernière nuit. À côté, un sixième socle, vide. Son nom a été gratté, avec soin.', 'Une coupole pleine d\'étoiles. Derrière la porte, quelqu\'un fredonne. Puis se tait.'],
+    end: ['Alors, elle te plaît ? Avant, les jours de marché, on ne pouvait pas poser un panier par terre.', 'Un sixième socle ? Il a toujours été là. On pose les seaux dessus. Tu veux du pain avec ta soupe ?'], reward: { gold: 200 } },
+  { id: 'compagnons', npc: 'ysee', kind: 'mons', goal: 5, title: 'La soupe pour cinq', todo: 'Appelle 5 compagnons au sanctuaire',
+    ask: ['Ce fredonnement, derrière la porte, je l\'entends aussi. Ce sont les héros d\'autrefois. Ils dorment.', 'Et toi, tu peux les réveiller ! Appelles-en cinq au sanctuaire, tu veux bien ? Je mets la table.'],
     end: ['Cinq ? Mais asseyez-vous, voyons, vous êtes gelés ! La soupe est pour trois, on va s\'arranger.', 'Passe-moi les carottes. Et mange aussi, toi. On ne sauve personne le ventre vide.'], reward: { gold: 300 } },
+  { id: 'lampes', npc: 'hugon', kind: 'find', goal: 3, verb: 'Rallumer', title: 'Trois dents qui manquent', todo: 'Rallume 3 lanternes dans les rues',
+    ask: ['HEIN ? Ah, un Appelé. Parle fort. Trente ans de cloche, ça use l\'oreille.', 'Trois lanternes sont mortes, dans les rues. Vu d\'en haut, on dirait une bouche à qui il manque des dents.', 'Moi, j\'ai les genoux qui sonnent plus fort que la cloche. TU Y VAS ?'],
+    spots: ['La mèche prend. Derrière un volet, quelqu\'un applaudit. Le volet se referme aussitôt.', 'Sur le verre, un prénom écrit au doigt : Basile. La suie l\'a gardé tout ce temps.', 'La flamme hésite, puis monte. Là-haut, au beffroi, la cloche répond. Une seule fois.'],
+    end: ['Je les vois. Toutes les trois. Ma femme disait qu\'une ville, ça se compte en fenêtres.', 'Le jour où le matin revient, je sonne jusqu\'à casser la corde. Allez, file. Ysée te cherche.'], reward: { gold: 200, cles: 1 } },
   { id: 'sentier', npc: 'ysee', kind: 'stage', goal: 3, title: 'Le grand au tablier', todo: 'Gagne 2 combats sur le sentier',
     ask: ['Tu as vu la nuit finir d\'un coup ? Il n\'y a plus de matin. Le Mangeur d\'aubes les prend tous.', 'Il se cache loin, au bout de six zones de brume. Mais on peut commencer par le sentier, au nord.', 'Ceux qui t\'attaqueront, on les appelle les Égarés. Ce sont des gens d\'ici, tu sais.', 'S\'il y en a un grand, avec un tablier, vas-y doucement. C\'est Basile. C\'était notre boulanger.'],
     end: ['Tu ne l\'as pas vu ? Non. Ce n\'est pas grave. Je garde son four propre, de toute façon.', 'Va voir Tobin, dans la Lisière. Il grogne, mais il sait rallumer la première lanterne.'], reward: { cles: 1 } },

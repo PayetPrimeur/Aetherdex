@@ -37,7 +37,7 @@ import './ui/settings-view.js';
 
 // Chaque vue expose render(conteneur) et leave(). « on » = sujets d'état qui la redessinent.
 const VIEWS = {
-  hameau:     { label: 'Le Hameau',  mod: Hameau,     on: ['stage', 'quests'] },
+  hameau:     { label: 'Menu',  mod: Hameau,     on: ['stage', 'quests'] },
   collection: { label: 'Équipe',     mod: Collection, on: ['mons', 'team'] },
   echos:      { label: 'Échos',      mod: Collection.Echos, on: ['mons', 'team'] },
   spheres:    { label: 'Invoquer',   mod: Gacha,      on: [] },
@@ -109,7 +109,7 @@ function guide() {
 }
 /** Premiers pas : le guide (coach.js) explique la suite, chose par chose. */
 function arrive() {
-  World.banner('Le Campement', '');
+  World.banner('Hautelampe', '');
 }
 
 async function start() {

@@ -6,6 +6,7 @@ import { sfx } from '../core/audio.js';
 import { fmt } from '../core/formulas.js';
 import { TYPES } from '../data/types.js';
 import * as W from '../data/world-config.js';
+import * as City from '../data/city.js';
 import * as World from '../systems/world.js';
 import * as Story from '../systems/story.js';
 import { NPCS } from '../data/story-config.js';
@@ -59,11 +60,11 @@ function gather() {
   if (World.isOpen(World.zoneAt(at.x, at.y))) list.push({
     id: 'foe', x: at.x, y: at.y, reach: 125, foe: enc, name: enc.title || (enc.boss) ? enc.title || `Gardien du palier ${s}` : `Palier ${s}`,
     tag: enc.title || (enc.boss ? 'Gardien' : `Palier ${s}`), hot: true, verb: S.team.some(Boolean) ? 'Combattre' : 'Équipe vide', sub: `${fmt(teamStats().power)} contre ${fmt(enc.power)}`,
-    run: () => { if (!prepare()) { toast('Va d\'abord au Cercle d\'appel pour former une équipe.'); } },
+    run: () => { if (!prepare()) { toast('Va d\'abord au sanctuaire : Invoquer.'); } },
   });
   const q = Story.current(), st = Story.stateOf(q);
   for (const [id, c] of Object.entries(NPCS)) if (World.isOpen(c.zone)) list.push({ id: 'pnj-' + id, npc: id, tag: c.name, ...Story.npcPos(id), reach: 84, name: c.name, sub: c.job, verb: `Parler à ${c.name}`, sign: q?.npc === id && st !== 'cours' ? st : null, run: () => talk(id) });
-  for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => look(k.i) });
+  for (const k of Story.spots(q)) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: q.verb || 'Regarder', run: () => look(k.i) });
   for (const k of Story.tales()) if (Math.hypot(k.x - S.world.x, k.y - S.world.y) < 300) list.push({ ...k, spot: true, reach: 74, name: 'Quelque chose ici', verb: 'Regarder', run: () => tale(k.tale.who) });
   const gd = Story.guardian();
   if (gd) { const e = K.encounter('gardien', gd.chapter.id); list.push({ id: 'gardien', tag: gd.chapter.boss, hot: true, x: gd.x, y: gd.y, reach: 150, foe: e, name: gd.chapter.boss, verb: 'Affronter', sub: `${fmt(teamStats().power)} contre ${fmt(e.power)}`, run: () => { if (!prepare('gardien', gd.chapter.id)) toast(K.blocker('gardien', gd.chapter.id) || 'Un combat est déjà en cours.'); } }); }
@@ -161,7 +162,7 @@ function update(dt) {
   if (near?.id !== prev || near?.verb !== shownVerb) prompt();
   if (near && goalAct === near.id) { goal = goalAct = null; near.run(); }
   const z = World.zoneAt(p.x, p.y);
-  if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? 'Le Campement' : W.ZONES[z].name); }
+  if (z !== lastZone) { lastZone = z; pips(); banner(z < 0 ? City.CITY.name : W.ZONES[z].name); }
 }
 /** Le héros se tourne, se penche et prend : un geste, jamais un simple passage. */
 export function stoop(at, take) { if (me.bow > 0) return; me.face = Math.atan2(at.x - S.world.x, at.y - S.world.y); me.bow = 0.5; goal = goalAct = null; setTimeout(take, calm.matches ? 0 : 190); }
@@ -337,7 +338,10 @@ async function wake3d(tries = 2) {
 action('reload', () => location.reload());
 const STILL = new Set(['barque', 'geantdort', 'source', 'horloge', 'escalier', 'aurore', 'voute']);
 /** Chaque lieu se tourne un peu vers le centre du camp. */
-const FACE = { cercle: 0.5, tente: -0.45, forge: 0.35, arche: 0.55, tableau: -0.4 };
+const FACE = { cercle: 0.22, arche: 0, tableau: -0.3 };
+/** Un lieu de la ville, et ce qui y bouge : ailes du moulin, eau de la fontaine. */
+const putPlace = (t) => { if (t.model) three.place(t.model[0], t.x, t.y, t.model[1], FACE[t.id] || 0); };
+const living = (inside) => { for (const [k, x, y, a, s, h] of City.LIVING) if (inside(City.CENTER.x + x, City.CENTER.y + y, 320)) three.place(k, City.CENTER.x + x, City.CENTER.y + y, s, a, h); };
 /** La lumière du moment. En combat, la nuit reste claire : on doit tout lire. */
 function light(least = 0) { const h = skyAt(Date.now() / 1000, Story.beaten(1)); if (h.jour < least) h.jour = least; sky = sky ? { jour: sky.jour + Math.max(-0.02, Math.min(0.05, h.jour - sky.jour)), soir: sky.soir + Math.max(-0.02, Math.min(0.02, h.soir - sky.soir)) } : h; three.hour(sky.jour, sky.soir); }
 let sky = null;
@@ -356,16 +360,16 @@ function draw3d(dt) {
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300)) three.place('p' + q.kind, q.x, q.y, q.s, (q.x % 7) * 0.12 - 0.4); });
   for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) three.place('n' + n.kind, n.x, n.y, 1.05, n.kind === 'coffre' ? 0.15 : n.x % 6);
   for (const l of lids) { l.t += dt; three.place(['tresor1', 'tresor2', 'tresor3', 'tresor'][Math.min(3, Math.floor(l.t * 11))], l.x, l.y, l.k * (l.t > 1.5 ? Math.max(0.01, 1 - (l.t - 1.5) * 4) : 1), 0.15); } while (lids[0]?.t > 1.75) lids.shift();
-  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.x, l.y, 200)) three.place('m' + l.id, l.x, l.y, 1.05);
+  for (const l of World.landmarks) if (World.isOpen(l.zone) && inside(l.gx, l.gy, 700)) three.place('m' + l.id, l.gx, l.gy);
   Alive.scene(g, items, floors, three); Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked: solid, place: three.place, mark, project: C.project });
-  for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
-  for (const v of Villagers.tick(dt, p, three.health().level > 1 ? 4 : 6)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
+  living(inside); for (const t of W.PLACES) if (inside(t.x, t.y, 480)) putPlace(t);
+  for (const v of Villagers.tick(dt, p, three.health().level > 1 ? 5 : 8)) if (inside(v.x, v.y, 60)) folk.push({ id: v.id, key: v.id, look: v.look, idle: v.idle, x: v.x, y: v.y, face: v.face, pace: v.pace });
   const full = chest().full, quests = readyCount(), pin = (x, y, h, c) => overs.push(() => { const o = C.project(x, y, h); if (o) mark(o.x, o.y, c); });
   for (const t of things()) {
     if (!inside(t.x, t.y, 200)) continue;
     const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0 && t.id !== nearId() && !document.body.classList.contains('open-menu')) tags.push(t);
     const near = far < 260 ? Math.atan2(p.x - t.x, p.y - t.y) : 0.3;
-    if (t.view) { three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.sx, t.sy, t.id === 'lanterne' ? 112 : 126); }
+    if (t.view) { if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) pin(t.sx, t.sy, t.id === 'lanterne' ? 112 : 126); }
     else if (t.gate) { three.place('barche', t.x, t.y, 0.8); if (t.verb === 'Reprendre') pin(t.x, t.y, 122); }
     else if (t.lamp) { three.place('blanterne', t.x, t.y, 0.7); if (t.ready) pin(t.x, t.y, 168); }
     else if (t.npc) { folk.push({ id: t.id, key: t.id, look: FOLK[t.npc], idle: 'Idle_Talking_Loop', x: t.x, y: t.y, face: near }); if (t.sign && !sp) pin(t.x, t.y, 118, t.sign === 'rendre' ? '#9ff0b4' : '#ffd257'); }
@@ -388,8 +392,8 @@ function draw3d(dt) {
 let warmed = null;
 function duel3d(dt) {
   const A = Duel.center(), inside = (x, y, m = 200) => { const q = C.project(x, y); return !!q && q.v < C.FAR && Math.abs(q.x - VW / 2) < VW / 2 + m * q.s && q.y > -80 && q.y < VH + 260 * q.s; };
-  for (const l of World.landmarks) if (inside(l.x, l.y, 300) && !Duel.inArena(l.x, l.y)) three.place('m' + l.id, l.x, l.y, 1.05);
-  for (const t of W.PLACES) if (inside(t.x, t.y, 300)) three.place('b' + t.id, t.x, t.y, 1, FACE[t.id] || 0); for (const [k, x, y, a, s] of W.HAMLET) if (inside(W.CAMP.x + x, W.CAMP.y + y, 260)) three.place(k, W.CAMP.x + x, W.CAMP.y + y, s, a);
+  for (const l of World.landmarks) if (inside(l.gx, l.gy, 700) && !Duel.inArena(l.gx, l.gy)) three.place('m' + l.id, l.gx, l.gy);
+  living(inside); for (const t of W.PLACES) if (inside(t.x, t.y, 480)) putPlace(t);
   World.propsIn(cam.x - 900, cam.y - C.FAR, cam.x + 900, cam.y + 700, (q) => { if (STILL.has(q.kind) && inside(q.x, q.y, 300) && !Duel.inArena(q.x, q.y)) three.place('p' + q.kind, q.x, q.y, q.s, 0); });
   Duel.solid(true); three.flies([]); if (A !== warmed) { warmed = A; three.warm(); } for (const s of Duel.takeSpells()) three.spell(s); three.mist(W.ZONES.map(() => 0)); light(1); three.render(dt, cam, Duel.cast(), { x: A.x, y: A.y, open: 0.34 });
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, VW, VH); const L = Duel.layers(g, dpr); L.ground(); g.setTransform(dpr, 0, 0, dpr, 0, 0); air(); Duel.over();
@@ -419,7 +423,7 @@ function draw() {
   Land.bridges(items, lights);
   if (!duel) for (const n of World.map().nodes) if (inside(n.x, n.y) && World.isReady(n)) { items.push([n.y, () => baked(Art.nodeArt(n.kind), n.x, n.y - (calm.matches ? 0 : Math.abs(Math.sin(clock * 2 + n.x)) * 3), 1.1), n.x]); lights.push([n.x, n.y, 62, 0.75, 16]); }
   if (!duel) Explore.draw({ g, items, floors, overs, lights, inside, clock, calm: calm.matches, baked, mark, project: C.project });
-  for (const l of World.landmarks) if ((duel ? !Duel.inArena(l.x, l.y) : World.isOpen(l.zone)) && inside(l.x, l.y, 200)) { items.push([l.y - 8, () => baked(Art.markArt(l.id), l.x, l.y, 1.05), l.x, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
+  for (const l of World.landmarks) if ((duel ? !Duel.inArena(l.x, l.y) : World.isOpen(l.zone)) && inside(l.gx, l.gy, 400)) { items.push([l.gy - 8, () => baked(Art.markArt(l.id), l.gx, l.gy, 3), l.gx, 'haut']); lights.push([l.x, l.y, 300, 0.95, 110]); }
   const full = chest().full, quests = readyCount();
   for (const t of duel ? [] : things()) {
     if (!inside(t.x, t.y, 200)) continue;
@@ -427,7 +431,7 @@ function draw() {
     // Un nom n'apparaît qu'en approchant, en fondu.
     const far = Math.hypot(t.x - p.x, t.y - p.y), reach = t.view || t.gate ? 300 : t.npc ? 210 : 300; t.show = Math.min(1, (reach - far) / 70); if (t.tag && t.show > 0) tags.push(t);
     if (t.view) {
-      items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, W.HOUSE); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
+      items.push([t.y, () => { baked(Art.placeArt(t.id), t.x, t.y, 0.8); if ((t.id === 'lanterne' && full) || (t.id === 'tableau' && quests)) mark(t.x, t.y - (t.id === 'lanterne' ? 210 : 96)); }, t.x, 'haut']);
       if (t.id === 'lanterne') lights.push([t.x + 36, t.y, 560 + Math.sin(clock * 3) * 7, 1, 120]); else lights.push([t.x, t.y, 130, 0.7, 40]);
     } else if (t.gate) {
       items.push([t.y, () => { baked(Art.placeArt('arche'), t.x, t.y, 0.72); if (t.verb === 'Reprendre') mark(t.x, t.y - 122); }, t.x, 'haut']); lights.push([t.x, t.y, 150, 0.75, 40]);
@@ -597,10 +601,10 @@ const PIN = { f: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 /** La carte (js/ui/atlas.js) : le lavis et l'encre là-bas, ici ce qu'on y pose. Les zones encore fermées gardent leur nom, et le palier qui les ouvre. */
 let mapAgain = false;
 function mapHtml() {
-  World.discover(); const f = World.stagePos(S.campaign.best), next = World.openCount(), here = { x: S.world.x, y: S.world.y }, pin = (o, k, t) => ({ x: o.x, y: o.y, far: k !== 'f', html: `<span class="pinm ${k}" role="img" aria-label="${t}">${PIN[k]}</span>` });
+  World.discover(); const f = World.stagePos(S.campaign.best), next = World.openCount(), here = City.inCity(S.world.x, S.world.y) ? { x: City.CITY.x, y: City.CITY.y + 1450 } : { x: S.world.x, y: S.world.y }, pin = (o, k, t) => ({ x: o.x, y: o.y, far: k !== 'f', html: `<span class="pinm ${k}" role="img" aria-label="${t}">${PIN[k]}</span>` });
   const marks = [
     ...Explore.mapDots().map((s) => pin(s, s.chest ? 'c' : 'x', s.chest ? 'Coffre' : 'Énigme')),
-    { ...W.CAMP, html: `<span class="repere hameau"><img src="${artUrl('lieux/repere-hameau')}" alt=""><b>Le Hameau</b></span>` },
+    { x: City.CITY.x, y: City.CITY.y, html: `<button class="repere hameau" data-act="travel" data-id="ville" aria-label="Aller à ${City.CITY.name}"><img src="${artUrl('lieux/repere-hameau')}" alt=""><b>${City.CITY.name}</b></button>` },
     ...W.ZONES.map((z, i) => ({ x: z.at[0], y: z.at[1] - 240, html: World.isOpen(i) ? `<button class="lieu-n${Math.hypot(f.x - z.at[0], f.y - z.at[1]) < 2400 ? ' haut' : ''}" data-act="zoneInfo" data-i="${i}">${esc(z.name)}<small>${Explore.zoneLine(i)}</small></button>` : `<button class="lieu-n shut ${i === next ? 'next' : ''}" data-vers="1">${esc(z.name)}<small>${i === next ? (S.campaign.best >= z.from ? 'À suivre' : `À suivre : palier ${z.from}`) : `Palier ${z.from}`}</small></button>` })),
     ...World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => ({ x: l.x, y: l.y, html: `<button class="repere" data-act="travel" data-id="${l.id}" aria-label="Voyager vers ${esc(l.name)}"><img src="${artUrl(`lieux/repere-${l.id}`)}" alt=""><b>${esc(l.name)}</b></button>` })),
     ...(World.isOpen(World.zoneAt(f.x, f.y)) ? [pin(f, 'f', 'Combat')] : []),

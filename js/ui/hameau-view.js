@@ -33,7 +33,8 @@ export function render(view) {
     ${LUEURS.map(([x, y, d, c, t]) => `<i class="lueur" style="${at(x - d / 2, y - d / 2, d, d)};--c:${c};--t:${t}s"></i>`).join('')}
     <canvas class="gestes" style="${at(0, SCENE.haut, SCENE.l, SCENE.h)}" aria-hidden="true"></canvas>
     ${Object.entries(PLACES).map(([k, [name, , , , x, y]]) => `<b class="nom ${shut(k) ? 'shut' : ''}" style="${at(x, y + SCENE.haut)}" aria-hidden="true">${shut(k) ? `<i class="cad">${drawing('verrou')}</i>` : ''}${name}${news[k] ? '<i class="pip"></i>' : ''}</b>`).join('')}
-    <div class="ham-top" style="--y:calc(${SCENE.haut + 52}px*var(--s))"><button data-act="back" aria-label="Reprendre la balade">${icon.back}</button><h1>Le Hameau</h1><button data-act="settings" aria-label="Réglages">${GEAR}</button></div></div>`;
+    <div class="ham-top" style="--y:calc(${SCENE.haut + 52}px*var(--s))"><button data-act="back" aria-label="Reprendre la balade">${icon.back}</button><h1>Hautelampe</h1><button data-act="settings" aria-label="Réglages">${GEAR}</button></div>
+    <button class="ham-ville" data-act="travel" data-id="ville" style="--y:calc(${SCENE.haut + 52}px*var(--s))"><img src="${artUrl('lieux/repere-hameau')}" alt="">Aller en ville</button></div>`;
   fit(); view.scrollTop = top; geste?.detruire(); geste = Gestes.monter($('.gestes', view));
   view.onpointerdown = (e) => { const b = e.target.closest?.('.lieu:not(.shut)'); if (b) geste?.jouer(b.dataset.k, 1.1); };
 }

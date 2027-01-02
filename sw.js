@@ -1,6 +1,6 @@
 // Généré par tools/build.mjs : ne pas modifier à la main.
 // Le jeu tourne depuis sa copie locale, complète ; une nouvelle version se prépare derrière, puis remplace l'ancienne d'un bloc.
-const CACHE = 'aetherdex-5e62dd65c3';
+const CACHE = 'aetherdex-5b1c57eb3c';
 const FILES = [
  "./",
  "art/fonds/air.webp",
@@ -203,6 +203,8 @@ const FILES = [
  "art/rendus/pnj-eteint.webp",
  "art/rendus/pnj-heros-buste.webp",
  "art/rendus/pnj-heros.webp",
+ "art/rendus/pnj-hugon-buste.webp",
+ "art/rendus/pnj-hugon.webp",
  "art/rendus/pnj-jorn-buste.webp",
  "art/rendus/pnj-jorn.webp",
  "art/rendus/pnj-nerine-buste.webp",
@@ -243,6 +245,7 @@ const FILES = [
  "art/rendus/velda.webp",
  "art/rendus/vesperine-buste.webp",
  "art/rendus/vesperine.webp",
+ "art/rendus/ville.webp",
  "art/rendus/zephora-buste.webp",
  "art/rendus/zephora.webp",
  "art/ui/coffre-eclats.webp",
@@ -338,6 +341,7 @@ const FILES = [
  "js/data/atlas.js",
  "js/data/banners.js",
  "js/data/characters.js",
+ "js/data/city.js",
  "js/data/classes.js",
  "js/data/daily-config.js",
  "js/data/dungeons.js",
@@ -423,6 +427,7 @@ const FILES = [
  "js/ui/world-art.js",
  "js/ui/world-view.js",
  "js/ui3d/bois.js",
+ "js/ui3d/colosses.js",
  "js/ui3d/costume.js",
  "js/ui3d/decor.js",
  "js/ui3d/light.js",
@@ -434,6 +439,7 @@ const FILES = [
  "js/ui3d/people.js",
  "js/ui3d/roc.js",
  "js/ui3d/spells.js",
+ "js/ui3d/ville.js",
  "js/ui3d/wardrobe.js",
  "js/ui3d/world3d.js",
  "js/vendor/three.module.min.js",

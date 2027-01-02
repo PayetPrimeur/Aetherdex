@@ -280,7 +280,7 @@ const walk = () => { const G = 20, N = Wc.WIDTH / G, seen = new Uint8Array(N * N
 await test('monde : la brume retient dans les zones ouvertes, puis tout devient accessible à pied', () => {
   newGame(); const first = walk(); S.campaign.best = 60; S.zones.lit = ['lisiere']; const w = walk(); assert(first.n > 5000 && w.n > first.n * 2.4, `${first.n} ${w.n}`);
   newGame(); const p = { ...Wc.SPAWN }; for (const goal of Wc.ZONES.slice(1)) for (let i = 0; i < 1500; i++) { const dx = goal.at[0] - p.x, dy = goal.at[1] - p.y, d = Math.hypot(dx, dy) || 1; Wd.move(p, dx / d * 5, dy / d * 5); assert(Wd.zoneAt(p.x, p.y) <= 0); }
-  for (const pl of Wc.PLACES) assert(w.near(pl, 80), pl.id); for (const [k, s] of Object.entries(Wd.map().slots)) { assert(w.near(s, 60), k); for (const f of s.fires || []) assert(w.near(f, 30), k); } for (const n of [...Wd.map().nodes, ...Wd.map().glows]) assert(w.near(n, 30), n.id);
+  for (const pl of Wc.PLACES) assert(w.near({ x: pl.x + (pl.spot?.[0] || 0), y: pl.y + (pl.spot?.[1] || 0) }, 80), pl.id); for (const [k, s] of Object.entries(Wd.map().slots)) { assert(w.near(s, 60), k); for (const f of s.fires || []) assert(w.near(f, 30), k); } for (const n of [...Wd.map().nodes, ...Wd.map().glows]) assert(w.near(n, 30), n.id);
 });
 await test('monde : la carte se découvre en marchant, un monument trouvé sert au voyage', () => {
   newGame(); Wd.place(); assert(Wd.discover() && !Wd.discover()); const n = S.world.seen.split('1').length - 1; assert(n > 5 && n < 30);
@@ -422,8 +422,10 @@ await test('histoire : données complètes, personnages et lieux accessibles à 
 });
 await test('histoire : le chapitre entier se joue, sans saut ni double récompense, et survit à une sauvegarde', () => {
   newGame(); P.firstClass('Romain'); assert.equal(St.objective().text, 'Parle à Ysée'); assert.equal(St.finish(), null);
-  assert(St.accept()); assert(!St.accept()); assert.equal(St.stateOf(), 'cours'); assert.match(St.objective().text, /compagnons, 0 sur 5/);
+  assert(St.accept()); assert(!St.accept()); assert.equal(St.stateOf(), 'cours'); assert.match(St.objective().text, /0 sur 4/); assert.equal(St.spots().length, 4); for (const x of St.spots()) assert(St.find(x.i)); assert.equal(St.finish().id, 'ville'); assert(St.accept()); assert.match(St.objective().text, /compagnons, 0 sur 5/);
   S.res.cles = 10; G.pull('perso', 10); assert.equal(St.stateOf(), 'rendre'); const gold = S.res.gold; assert.equal(St.finish().id, 'compagnons'); assert.equal(S.res.gold, gold + 300); assert.equal(St.finish(), null);
+  assert(St.accept()); assert.equal(St.current().id, 'lampes'); for (const x of St.spots()) assert(St.find(x.i)); assert(St.finish());
+  for (const [done, on, want] of [[['compagnons'], null, 'lampes'], [['compagnons'], 'sentier', 'sentier'], [['compagnons', 'sentier'], 'bois', 'bois'], [[], 'compagnons', 'compagnons'], [[], null, 'ville']]) { const o = JSON.parse(JSON.stringify(S)); o.story.done = done; o.story.on = on; const k = hydrate(o).story; assert.equal(QUESTS.find((q) => !k.done.includes(q.id)).id, want); }
   assert(St.accept()); S.campaign.best = 3; assert(St.finish()); assert(St.accept());
   assert.deepEqual(St.progress(St.current()), { n: 0, goal: 4 }); Wd.map().nodes.filter((n) => n.zone === 0).slice(0, 4).forEach((n) => Wd.pickNode(n)); assert(St.finish());
   assert(St.accept()); assert.equal(St.current().id, 'brouillon'); for (const x of St.spots()) assert(St.find(x.i)); assert(!St.memoryOf('liorelle').open); assert(St.finish()); assert(St.memoryOf('liorelle').open);

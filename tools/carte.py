@@ -1,5 +1,5 @@
 # Photographie le monde 3D vu du ciel : art/lieux/carte.webp (la carte) et art3d/ombres.webp (les ombres, peintes à l'avance pour la fluidité).
-# À relancer si la carte ou un bâtiment change (MAP_VERSION). Deux passages, dans cet ordre : « ombres » en argument (les ombres), puis sans argument (la carte, qui s'en sert).
+# À relancer si la carte, la ville (js/data/city.js) ou un monument change. Deux passages, dans cet ordre : « ombres » en argument (les ombres), puis sans argument (la carte, qui s'en sert).
 # Demande WebKitGTK (webkit2gtk-driver, xvfb), selenium, Pillow et un serveur local : python3 -m http.server 8125
 #   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 xvfb-run -a python3 tools/carte.py
 import base64, glob, io, sys, time
@@ -19,7 +19,7 @@ try:
         for r in range(N):
             for c in range(N):
                 for i in range(2):   # la première passe attend les textures
-                    u = R("""const [n, c, r, m] = A; for (const t of WC.PLACES) m3.place('b' + t.id, t.x, t.y, 1, 0); for (const [k, x, y, a, s] of WC.HAMLET) m3.place(k, WC.CAMP.x + x, WC.CAMP.y + y, s, a); for (const l of WO.landmarks) m3.place('m' + l.id, l.x, l.y, 1.05); for (const q of WO.map().props) m3.place('p' + q.kind, q.x, q.y, q.s, 0); return m3.photo(n, c, r, m);""", N, c, r, mask)
+                    u = R("""const [n, c, r, m] = A; for (const t of WC.PLACES) if (t.model) m3.place(t.model[0], t.x, t.y, t.model[1], 0); for (const l of WO.landmarks) m3.place('m' + l.id, l.gx, l.gy); for (const q of WO.map().props) m3.place('p' + q.kind, q.x, q.y, q.s, 0); return m3.photo(n, c, r, m);""", N, c, r, mask)
                     if r or c: break
                 if u.startswith('ERR'): raise SystemExit(u)
                 print(r, c, round(time.time() - t), R("return JSON.stringify(m3.stats())"), flush=True)

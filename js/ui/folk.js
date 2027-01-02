@@ -4,6 +4,7 @@ const base = { corps: 0, taille: 2, carrure: 0, coiffe: 5, barbe: 0, cheveux: 1,
 export const HERO = (() => { try { return { ...base, ...JSON.parse(localStorage.getItem('aetherdex-heros-5') || '{}') }; } catch { return base; } })();
 export const FOLK = {
   ysee: { corps: 1, taille: 2, carrure: 0, coiffe: 1, barbe: 0, cheveux: 7, peau: 1, yeux: 2, habit: 0, tenue: 6, cape: 0 },
+  hugon: { corps: 0, taille: 1, carrure: 2, coiffe: 4, barbe: 1, cheveux: 6, peau: 1, yeux: 1, habit: 2, tenue: 5, cape: 1 },
   tobin: { corps: 0, taille: 4, carrure: 2, coiffe: 3, barbe: 1, cheveux: 1, peau: 2, yeux: 0, habit: 2, tenue: 2, cape: 1 },
   nerine: { corps: 1, taille: 1, carrure: 0, coiffe: 2, barbe: 0, cheveux: 4, peau: 4, yeux: 2, habit: 2, tenue: 7, cape: 0 },
   aldo: { corps: 0, taille: 0, carrure: 3, coiffe: 4, barbe: 1, cheveux: 5, peau: 1, yeux: 1, habit: 2, tenue: 1, cape: 1 },

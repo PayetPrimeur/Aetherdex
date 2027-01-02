@@ -96,7 +96,7 @@ export function objective() {
   if (st !== 'cours') return { ...npcPos(q.npc), text: st === 'rendre' ? `Reviens voir ${NPCS[q.npc].name}` : `Parle à ${NPCS[q.npc].name}` };
   const p = progress(q), count = `${p.n} sur ${p.goal}`;
   const near = (list) => list.reduce((a, b) => (Math.hypot(b.x - S.world.x, b.y - S.world.y) < Math.hypot(a.x - S.world.x, a.y - S.world.y) ? b : a));
-  if (q.kind === 'mons') { const c = W.PLACES.find((k) => k.id === 'cercle'); return { x: c.x, y: c.y, text: `Appelle des compagnons, ${count}` }; }
+  if (q.kind === 'mons') { const c = W.PLACES.find((k) => k.id === 'cercle'); return { x: c.x + c.spot[0], y: c.y + c.spot[1], text: `Appelle des compagnons, ${count}` }; }
   if (q.kind === 'find') return { ...near(spots(q)), text: `${q.title}, ${count}` };
   if (q.kind === 'pick') { const left = World.map().nodes.filter((k) => k.zone === zoneOf(q) && !S.world.nodes[k.id]); return { ...near(left), text: `${q.title}, ${count}` }; }
   if (q.kind === 'exped') { const z = W.ZONES[zoneOf(q)].id; return { ...Zones.expedPos(z), text: EXTRAS[z].expedition.name }; }

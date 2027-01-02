@@ -2,6 +2,7 @@
 // Elle est construite à l'avance par tools/terre.mjs (trop long pour un téléphone) et rangée dans js/data/land.js.
 import * as W from '../data/world-config.js';
 import LAND from '../data/land.js';
+import * as City from '../data/city.js';
 
 /** Bosquet d'un point : grandes taches irrégulières d'environ 1000 de large, jamais deux semblables côte à côte. */
 export function groveAt(x, y) {
@@ -11,9 +12,9 @@ export function groveAt(x, y) {
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-/** Zone d'un point : -1 = campement. La plus proche, avec des frontières ondulées. */
+/** Zone d'un point : -1 = la ville. La plus proche, avec des frontières ondulées. */
 export function zoneAt(x, y) {
-  if (Math.hypot(x - W.CAMP.x, y - W.CAMP.y) < W.CAMP.r + 150 + Math.sin(x / 130) * 25) return -1;
+  if (City.ring(x, y) < 1.05 + Math.sin(x / 130) * 0.008) return -1;
   const a = x + Math.sin(y / 290) * 90 + Math.sin(y / 97) * 25, b = y + Math.sin(x / 330) * 90 + Math.sin(x / 110) * 25;
   let best = 0, gap = Infinity;
   W.ZONES.forEach((z, i) => { const d = (z.at[0] - a) ** 2 + (z.at[1] - b) ** 2; if (d < gap) { gap = d; best = i; } });
@@ -35,7 +36,14 @@ function open() {
   const along = (zone, t) => { const l = main[zone], k = Math.min(l.length - 1.001, Math.max(0, t * (l.length - 1))), i = Math.floor(k), f = k - i; return { x: l[i].x + (l[i + 1].x - l[i].x) * f, y: l[i].y + (l[i + 1].y - l[i].y) * f }; };
   /** Point au bord du sentier principal, à d du milieu. */
   const beside = (zone, t, d) => { const a = along(zone, t - 0.02), b = along(zone, t + 0.02), p = along(zone, t), n = dist(a, b) || 1; return { x: Math.round(p.x - (b.y - a.y) / n * d), y: Math.round(p.y + (b.x - a.x) / n * d) }; };
-  return { field: grid(LAND.field), wet: grid(LAND.wet), rivers: LAND.rivers.map((r) => ({ w: r.w, pts: pts(r.pts).map((p, i) => ({ ...p, w: r.wide[i] })) })), bridges: LAND.bridges.map(line), trails, discs: LAND.discs, slots: LAND.slots, props, nodes: LAND.nodes, glows: LAND.glows, along, beside };
+  // La ville (data/city.js) se pose sur la carte : sol dégagé, forêt repoussée, arbres de jardin, rues à la place des anciens sentiers
+  const field = grid(LAND.field), C = City.CITY, TALL = new Set(['chene', 'hetre', 'bouleau', 'pommier', 'cerisier', 'pin', 'sapin', 'erable', 'saule', 'peuplier', 'geant']), kept = props.filter((p) => City.ring(p.x, p.y) > (TALL.has(p.kind) && p.y > C.y + 500 ? 1.3 : 1.075));   // rien de haut au sud : la caméra regarde par là
+  for (let j = Math.floor((C.y - C.b * 1.3) / GRID); j <= Math.min(NY - 1, (C.y + C.b * 1.3) / GRID); j++) for (let i = Math.floor((C.x - C.a * 1.3) / GRID); i <= (C.x + C.a * 1.3) / GRID; i++) { const o = (1.045 - City.ring(i * GRID, j * GRID)) * C.b, k = j * NX + i; field[k] = Math.max(field[k], Math.min(260, o)); }
+  kept.push(...City.GREEN.map((g) => ({ kind: g.kind, x: Math.round(City.CENTER.x + g.x), y: Math.round(City.CENTER.y + g.y), s: g.s, v: g.v })));
+  // Un parvis devant chaque monument géant : la forêt s'écarte autour de lui, on n'en fait pas le tour par derrière
+  for (const z of W.ZONES) { const s = LAND.slots[`mark-${z.id}`], x = s.x + z.landmark.at[0], y = s.y + z.landmark.at[1], far = (px, py) => Math.hypot(px - x, (py - y) * (py < y ? 2.6 : 1)); for (let j = Math.floor((y - 300) / GRID); j <= (y + 520) / GRID; j++) for (let i = Math.floor((x - 520) / GRID); i <= (x + 520) / GRID; i++) { const k = j * NX + i, o = 430 - far(i * GRID, j * GRID); if (o > -60) field[k] = Math.max(field[k], Math.min(180, o)); } for (let i = kept.length - 1; i >= 0; i--) { const p = kept[i], d = Math.hypot(p.x - x, p.y - y); if (d < 330 || (TALL.has(p.kind) && p.y > y && d < 1000 && Math.abs(p.x - x) < 470) || (d < 430 && TALL.has(p.kind))) kept.splice(i, 1); } }
+  const roads = trails.filter((t) => !t.spur); for (const w of City.WAYS) { if (w.key === 'nord' || w.key === 'est') continue; const l = []; for (let i = 0; i < w.pts.length - 1; i++) { const [a, b] = [w.pts[i], w.pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 36)); for (let k = 0; k < n; k++) l.push({ x: City.CENTER.x + a[0] + (b[0] - a[0]) * k / n, y: City.CENTER.y + a[1] + (b[1] - a[1]) * k / n }); } roads.push({ zone: -1, w: w.w, spur: w.key, pts: l }); }
+  return { field, wet: grid(LAND.wet), rivers: LAND.rivers.map((r) => ({ w: r.w, pts: pts(r.pts).map((p, i) => ({ ...p, w: r.wide[i] })) })), bridges: LAND.bridges.map(line), trails: roads, discs: LAND.discs.filter((d) => d.key !== 'camp'), slots: { ...LAND.slots, ...City.SPOTS }, props: kept, nodes: LAND.nodes, glows: LAND.glows, along, beside };
 }
 export function sample(f, x, y) {
   const a = Math.min(NX - 1.001, Math.max(0, x / GRID)), b = Math.min(NY - 1.001, Math.max(0, y / GRID)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, k = j * NX + i;

@@ -45,7 +45,7 @@ let roads = null, roadsAt = -1;
 /** Les chemins, coupés là où commence la brume ; celui de la prochaine zone reste en pointillé. */
 function ways() {
   if (roadsAt === World.openCount()) return roads; roadsAt = World.openCount(); const next = roadsAt; roads = { on: [], next: [] };
-  for (const t of World.map().trails) { let cur = null, kind = null; for (const [i, p] of t.pts.entries()) { const z = World.zoneAt(p.x, p.y), k = World.isOpen(z) ? 'on' : z === next && t.main ? 'next' : null; if (k !== kind) { cur?.pts.push(p); cur = k ? { main: t.main, pts: i ? [t.pts[i - 1]] : [] } : null; if (cur) roads[k].push(cur); kind = k; } cur?.pts.push(p); } }
+  for (const t of World.map().trails) { if (t.spur) continue; let cur = null, kind = null; for (const [i, p] of t.pts.entries()) { const z = World.zoneAt(p.x, p.y), k = World.isOpen(z) ? 'on' : z === next && t.main ? 'next' : null; if (k !== kind) { cur?.pts.push(p); cur = k ? { main: t.main, pts: i ? [t.pts[i - 1]] : [] } : null; if (cur) roads[k].push(cur); kind = k; } cur?.pts.push(p); } }
   return roads;
 }
 /** Une image du jeu, qui fait redessiner la carte en arrivant. */
