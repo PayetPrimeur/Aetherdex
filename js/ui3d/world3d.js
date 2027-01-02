@@ -10,9 +10,11 @@ import { alive, uCape, uInk } from './people.js';
 import { TONS } from './painter.js';
 import * as Decor from './decor.js';
 import * as Spells from './spells.js';
+import { openRubans, ruban as ruban3, settleRubans } from './enigmes.js';
 import * as W from '../data/world-config.js';
 import * as World from '../systems/world.js';
 import * as City from '../data/city.js';
+import { KINDS, SITES } from '../data/explore-config.js';
 import { ROUTE, SENTE, depthOf, openness } from '../systems/terrain.js';
 import { PITCH } from '../ui/camera.js';
 
@@ -143,6 +145,8 @@ function mists() {
     float k = texture2D(veil, (g + (n - .5)*7.5)/vec2(${WW.toFixed(1)}, ${WH.toFixed(1)})).r, v = smoothstep(.52, .86, k + (n - .5)*.24); if (v < .01) discard;
     float up = gn(p*.42 - vec2(t*.07, -t*.03) + vec2(-.35, -.35)) - b, bord = smoothstep(1., .55, k); vec3 c = mix(vec3(.61,.65,.80), vec3(.83,.84,.93), smoothstep(.3,.72,n)); c += up*.42*smoothstep(.0,.5,v); c = mix(c, vec3(.93,.93,.98), smoothstep(.5,.8,b)*.45) + bord*.06; c = mix(c*vec3(.23,.29,.47), c, uDay); gl_FragColor = vec4(c, v*.985); }` })); veil.mesh = m; m.renderOrder = 6; m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m);
 }
+/** Sur un mécanisme : ni herbe ni cailloux. */
+let siteGrid = null; const onSite = (x, y) => { if (!siteGrid) { siteGrid = new Map(); for (const s of SITES) { const q = World.map().slots[s.id], r = KINDS[s.kind].room + 8; for (let i = Math.floor((q.x - r) / 250); i <= (q.x + r) / 250; i++) for (let j = Math.floor((q.y - r) / 250); j <= (q.y + r) / 250; j++) siteGrid.set(`${i},${j}`, [q.x, q.y, r]); } } const c = siteGrid.get(`${Math.floor(x / 250)},${Math.floor(y / 250)}`); return !!c && Math.hypot(x - c[0], y - c[1]) < c[2]; };
 function forest() {
   const st = { Rocks_Diffuse: painted('Rocks_Diffuse', { sol: true, moss: 0.55 }), PathRocks_Diffuse: painted('PathRocks_Diffuse', { sol: true, tint: '#dccbe0' }), Mushrooms: painted('Mushrooms', { sol: true }), Flowers: painted('Flowers', { sol: true, alpha: 0.4 }), Leaves: painted('Leaves', { sol: true, alpha: 0.4, tint: '#a9b98f' }) }, low = (m) => st[m], feet = [];
   for (const q of World.map().props) {
@@ -153,12 +157,12 @@ function forest() {
     else if (l) { const rock = l[0].startsWith('Rock'), s = l[1] * q.s; plant(l[0], q.x, q.y, s, turnY, low, rock || l[0].startsWith('Bush'), null, 0, q.kind === 'nenuphars' ? -height(q.x, q.y) - 0.38 : -0.03); if (rock || l[0].startsWith('Bush')) feet.push([q.x, q.y, 52 * q.s]); }
   }
   // Pierres plates et cailloux au bord des sentiers
-  for (const t of World.map().trails) { if (t.spur) continue; const half = t.main ? ROUTE : SENTE; for (let i = 2; i < t.pts.length - 1; i++) for (let k = 0; k < (t.main ? 3 : 1); k++) { const p = t.pts[i], n = t.pts[i + 1], a = rnd(6.28), d = rnd(-1.25, 1.25) * half, f = rnd(), l = Math.hypot(n.x - p.x, n.y - p.y) || 1, x = p.x + (n.x - p.x) * f - (n.y - p.y) / l * d, y = p.y + (n.y - p.y) * f + (n.x - p.x) / l * d; if (depthOf(x, y) > -46 || rnd() > (t.main ? 0.4 : 0.5) || City.inCity(x, y, 1.04)) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][(i + k) % 3], x, y, rnd(0.6, 1.05), a, low, false); if (!k && i % 8 === 3) plant(rnd() < 0.5 ? 'RockPath_Round_Thin' : 'RockPath_Round_Small_1', x * 0.4 + p.x * 0.6, y * 0.4 + p.y * 0.6, rnd(0.8, 1.05), a, low, false, null, 0, 0.02); } }
+  for (const t of World.map().trails) { if (t.spur) continue; const half = t.main ? ROUTE : SENTE; for (let i = 2; i < t.pts.length - 1; i++) for (let k = 0; k < (t.main ? 3 : 1); k++) { const p = t.pts[i], n = t.pts[i + 1], a = rnd(6.28), d = rnd(-1.25, 1.25) * half, f = rnd(), l = Math.hypot(n.x - p.x, n.y - p.y) || 1, x = p.x + (n.x - p.x) * f - (n.y - p.y) / l * d, y = p.y + (n.y - p.y) * f + (n.x - p.x) / l * d; if (depthOf(x, y) > -46 || rnd() > (t.main ? 0.4 : 0.5) || City.inCity(x, y, 1.04) || onSite(x, y)) continue; plant(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2'][(i + k) % 3], x, y, rnd(0.6, 1.05), a, low, false); if (!k && i % 8 === 3) plant(rnd() < 0.5 ? 'RockPath_Round_Thin' : 'RockPath_Round_Small_1', x * 0.4 + p.x * 0.6, y * 0.4 + p.y * 0.6, rnd(0.8, 1.05), a, low, false, null, 0, 0.02); } }
   town(feet); for (const p of plots.values()) { const m = new T.InstancedMesh(p.g, p.m, p.list.length); p.list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = p.cast; m.receiveShadow = true; if (p.m.userData.depth) m.customDepthMaterial = p.m.userData.depth; m.computeBoundingSphere(); lot(m); } plots.clear();
   // Herbe : de vrais brins, fondus dans la couleur du sol
   const herbe = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); herbe.onBeforeCompile = (s) => { Object.assign(s.uniforms, { t: uTime, hero: uHero, uShade, uWorld, uClear: uArena }); s.vertexShader = 'uniform float t; uniform vec3 hero; varying float vO;\n' + SHADE + s.vertexShader.replace('#include <project_vertex>', `vec4 iw = instanceMatrix*vec4(transformed, 1.); float k = uv.y; iw.x += (sin(t*1.7 + iw.x*.55 + iw.z*.4) + .5*sin(t*3.9 + iw.x*1.9))*.06*k; vec2 away = iw.xz - hero.xz; float d = length(away); iw.xz += normalize(away + .001)*smoothstep(1.,.1,d)*.5*k; iw.y -= smoothstep(1.,.1,d)*.22*k; vO = ombre(vec3(iw.x, 0., iw.z)); vec4 mvPosition = modelViewMatrix*iw; gl_Position = projectionMatrix*mvPosition;`); s.fragmentShader = 'varying float vO;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.4,.5,.6), vec3(1.), vO);'); };
   const cells = new Map(), c = new T.Color(), A = new T.Color('#4f8d4f'), B = new T.Color('#b2bd5a'), tufts = [sprig(6, 0.42), sprig(8, 0.6)];
-  for (let i = 0; i < 330000; i++) { const x = rnd(80, W.WIDTH - 80), y = rnd(80, W.HEIGHT - 80), o = openness(x, y); if (o < -105 || depthOf(x, y) > -38 || rnd() > (o > 34 ? 0.34 : 0.42) * (0.4 + noise(x * 0.006, y * 0.006) * 1.3) || (City.inCity(x, y, 1.03) && City.pave(x, y) < 12)) continue; const tall = rnd() < 0.22 ? 1 : 0, id = `${Math.floor(x / 760)},${Math.floor(y / 760)},${tall}`; let l = cells.get(id); if (!l) cells.set(id, l = []); l.push([x, y, rnd(tall ? 0.4 : 0.24, tall ? 0.64 : 0.42)]); }
+  for (let i = 0; i < 330000; i++) { const x = rnd(80, W.WIDTH - 80), y = rnd(80, W.HEIGHT - 80), o = openness(x, y); if (o < -105 || depthOf(x, y) > -38 || rnd() > (o > 34 ? 0.34 : 0.42) * (0.4 + noise(x * 0.006, y * 0.006) * 1.3) || onSite(x, y) || (City.inCity(x, y, 1.03) && City.pave(x, y) < 12)) continue; const tall = rnd() < 0.22 ? 1 : 0, id = `${Math.floor(x / 760)},${Math.floor(y / 760)},${tall}`; let l = cells.get(id); if (!l) cells.set(id, l = []); l.push([x, y, rnd(tall ? 0.4 : 0.24, tall ? 0.64 : 0.42)]); }
   for (const [id, l] of cells) { const m = new T.InstancedMesh(tufts[+id.at(-1)], herbe, l.length); l.forEach(([x, y, s], i) => { at.position.set(x * M, height(x, y) - 0.03, y * M); at.rotation.set(0, x % 6.28, 0); at.scale.set(s * 1.15, s, s * 1.15); at.updateMatrix(); m.setMatrixAt(i, at.matrix); m.setColorAt(i, c.copy(A).lerp(B, noise(x * 0.004 + 3, y * 0.004)).multiplyScalar(0.92 + (x % 1) * 0.16)); }); m.computeBoundingSphere(); lot(m); blades.push(m); }
   return feet;
 }
@@ -203,7 +207,7 @@ export function start(canvas) {
   bridges(); lanterns(); mists();
   torch = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: haloTex, color: '#ffb765', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); torch.renderOrder = 3; scene.add(torch);
   { const n = 90, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([rnd(-14, 14), rnd(0.4, 5), rnd(-14, 14)], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); dust = new T.Points(g, new T.PointsMaterial({ map: haloTex, color: '#ffe7a8', size: 0.3, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); dust.frustumCulled = false; scene.add(dust); }
-  Decor.open(scene); Spells.open(scene); camera.layers.enable(1); camera.layers.enable(2);
+  Decor.open(scene); openRubans(scene); Spells.open(scene); camera.layers.enable(1); camera.layers.enable(2);
 }
 export function size(w, h) { const L = LEVELS[level]; ratio = Math.min(Math.max(1, devicePixelRatio || 1), L.out); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); for (const m of blades) m.visible = L.grass; size.w = w; size.h = h; }
 
@@ -215,7 +219,9 @@ export function hour(jour, soir) {
 }
 /** Un dessin posé debout dans le décor, face à la caméra (lieux et monuments pas encore modélisés). */
 /** Un objet du monde : modèle 3D s'il existe, sinon ancien dessin dressé. x, y : unités de la carte. */
-export function place(key, x, y, s = 1, ry = 0, lift = 0) { if (!Decor.has(key)) return false; Decor.place(key, x * M, 0.02 + lift * M, y * M, s, ry); return true; }
+export function place(key, x, y, s = 1, ry = 0, lift = 0) { if (!Decor.has(key)) return false; return Decor.place(key, x * M, 0.02 + lift * M, y * M, s, ry); }
+/** Rayon, ombre ou rainure tendus entre deux points de la carte (js/ui3d/enigmes.js). lift, w : en pas. */
+export const ruban = (kind, a, b, lift, w, color, k) => ruban3(kind, { x: a.x * M, z: a.y * M }, { x: b.x * M, z: b.y * M }, lift * M, w * M, color, k);
 /** Sorts en volume du combat : { kind, el, x, y, h, power, wait, big }, en unités de la carte. */
 export const spell = (o) => Spells.cast({ ...o, x: o.x * M, z: o.y * M, h: (o.h || 50) * M, from: o.from && { x: o.from.x * M, z: o.from.y * M, h: o.from.h * M } });
 export const warm = () => Spells.warm(renderer, camera);
@@ -243,7 +249,7 @@ function shadows() {
 /** Dessine une image. cam : caméra du jeu. hero et les autres : voir folk(). */
 /** center : { x, y, open } pour un combat, où aucun héros ne se promène. */
 export function render(dt, cam, list, center = null) {
-  turn++; uTime.value += dt; Decor.settle(); const hero = list[0]; folk(dt, list); const p = center ? { pace: 0, root: { position: new T.Vector3(center.x * M, 0, center.y * M) } } : people.get(hero.id); uArena.value.set(center ? center.x * M : 0, center ? center.y * M : 0, center ? 9 : 0); if (center) uHero.value.set(0, -99, 0); else uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
+  turn++; uTime.value += dt; Decor.settle(); settleRubans(); const hero = list[0]; folk(dt, list); const p = center ? { pace: 0, root: { position: new T.Vector3(center.x * M, 0, center.y * M) } } : people.get(hero.id); uArena.value.set(center ? center.x * M : 0, center ? center.y * M : 0, center ? 9 : 0); if (center) uHero.value.set(0, -99, 0); else uHero.value.copy(p.root.position); uPace.value += (p.pace - uPace.value) * Math.min(1, dt * 6);
   for (const b of boards.values()) b.visible = b.userData.seen === turn - 1 || b.userData.seen === turn;
   // Même point de vue que la caméra du jeu : inclinaison, recul, focale, et point de fuite décalé
   const x = cam.x * M, z = cam.y * M, D = cam.D * M; camera.aspect = cam.w / cam.h; camera.fov = 2 * Math.atan(cam.h / 2 / cam.F) * 57.29578; camera.position.set(x - cam.sin * D * COS * 1, D * SIN, z + cam.cos * D * COS); camera.up.set(0, 1, 0); camera.lookAt(x, 0, z); camera.setViewOffset(cam.w, cam.h, 0, cam.h / 2 - cam.cy, cam.w, cam.h); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
