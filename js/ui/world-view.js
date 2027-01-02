@@ -600,9 +600,9 @@ function mapHtml() {
   World.discover(); const f = World.stagePos(S.campaign.best), next = World.openCount(), here = { x: S.world.x, y: S.world.y }, pin = (o, k, t) => ({ x: o.x, y: o.y, far: k !== 'f', html: `<span class="pinm ${k}" role="img" aria-label="${t}">${PIN[k]}</span>` });
   const marks = [
     ...Explore.mapDots().map((s) => pin(s, s.chest ? 'c' : 'x', s.chest ? 'Coffre' : 'Énigme')),
-    { ...W.CAMP, html: '<span class="lieu-n hameau">Le Hameau</span>' },
-    ...W.ZONES.map((z, i) => ({ x: z.at[0], y: z.at[1] - 240, html: World.isOpen(i) ? `<button class="lieu-n" data-act="zoneInfo" data-i="${i}">${esc(z.name)}<small>${Explore.zoneLine(i)}</small></button>` : `<button class="lieu-n shut ${i === next ? 'next' : ''}" data-vers="1">${esc(z.name)}<small>${i === next ? (S.campaign.best >= z.from ? 'À suivre' : `À suivre : palier ${z.from}`) : `Palier ${z.from}`}</small></button>` })),
-    ...World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => ({ x: l.x, y: l.y, html: `<button class="pinm gate-m" data-act="travel" data-id="${l.id}" aria-label="Voyager vers ${esc(l.name)}">${PIN.g}</button>` })),
+    { ...W.CAMP, html: `<span class="repere hameau"><img src="${artUrl('lieux/repere-hameau')}" alt=""><b>Le Hameau</b></span>` },
+    ...W.ZONES.map((z, i) => ({ x: z.at[0], y: z.at[1] - 240, html: World.isOpen(i) ? `<button class="lieu-n${Math.hypot(f.x - z.at[0], f.y - z.at[1]) < 2400 ? ' haut' : ''}" data-act="zoneInfo" data-i="${i}">${esc(z.name)}<small>${Explore.zoneLine(i)}</small></button>` : `<button class="lieu-n shut ${i === next ? 'next' : ''}" data-vers="1">${esc(z.name)}<small>${i === next ? (S.campaign.best >= z.from ? 'À suivre' : `À suivre : palier ${z.from}`) : `Palier ${z.from}`}</small></button>` })),
+    ...World.landmarks.filter((l) => World.found(l.id) && World.isOpen(l.zone)).map((l) => ({ x: l.x, y: l.y, html: `<button class="repere" data-act="travel" data-id="${l.id}" aria-label="Voyager vers ${esc(l.name)}"><img src="${artUrl(`lieux/repere-${l.id}`)}" alt=""><b>${esc(l.name)}</b></button>` })),
     ...(World.isOpen(World.zoneAt(f.x, f.y)) ? [pin(f, 'f', 'Combat')] : []),
     { ...here, me: true, html: `<span class="moi" role="img" aria-label="Toi"><img src="${artUrl('rendus/pnj-heros-buste') || ''}" alt=""></span>` },
   ], again = mapAgain; mapAgain = true;
